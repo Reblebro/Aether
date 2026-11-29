@@ -1,0 +1,13 @@
+#ifndef SETH_CORE_H
+#define SETH_CORE_H
+#include <stddef.h>
+#define URL_MAX 8192
+#define TAB_MAX 500
+#define SETH_ORIGIN "https://reblebro4200.tailf64164.ts.net"
+/* Explicit URLs never enter the custom namespace. */
+int resolve(const char *input, char *out, size_t n, int *alias);
+int valid_web_url(const char *input);
+int same_public_origin(const char *url);
+int save_urls(const char *path, const char *const *urls, size_t count);
+size_t read_urls(const char *path, char (*urls)[URL_MAX], size_t cap);
+#endif

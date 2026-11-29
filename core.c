@@ -1,0 +1,92 @@
+#define _POSIX_C_SOURCE 200809L
+#include "core.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <ctype.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+static int safe(const char *s) {
+    if (!s || !*s || strlen(s)>=URL_MAX) return 0;
+    for (const unsigned char *p=(const unsigned char*)s; *p; ++p)
+        if (*p<=32 || *p==127 || *p=='\\') return 0;
+    return 1;
+}
+static int authority(const char *s, size_t n) {
+    if (!n || n>300) return 0;
+    char b[301]; memcpy(b,s,n); b[n]=0;
+    char *host=b,*port=NULL;
+    if (*host=='[') {
+        char *end=strchr(host,']'); unsigned char ip[16];
+        if (!end) return 0;
+        *end=0; if (inet_pton(AF_INET6,host+1,ip)!=1) return 0;
+        if (end[1]) {if(end[1]!=':')return 0; port=end+2;}
+    } else {
+        char *colon=strchr(host,':'); if(colon){*colon=0;port=colon+1;}
+        if (!*host || strlen(host)>253) return 0;
+        size_t label=0;
+        for (unsigned char *p=(unsigned char*)host; *p; ++p) {
+            if (*p=='.') {if(!label || p[-1]=='-')return 0;label=0;continue;}
+            if (!((*p>='a'&&*p<='z')||(*p>='A'&&*p<='Z')||(*p>='0'&&*p<='9')||*p=='-'))return 0;
+            if (!label && *p=='-')return 0;
+            if (++label>63)return 0;
+        }
+        if (host[strlen(host)-1]=='-')return 0;
+    }
+    if(port){unsigned v=0;if(!*port)return 0;for(;*port;port++){if(*port<'0'||*port>'9')return 0;v=v*10u+(unsigned)(*port-'0');if(v>65535)return 0;}if(!v)return 0;}
+    return 1;
+}
+int valid_web_url(const char *s){
+    if(!safe(s))return 0;
+    const char *h=!strncasecmp(s,"https://",8)?s+8:!strncasecmp(s,"http://",7)?s+7:NULL;
+    return h && authority(h,strcspn(h,"/?#"));
+}
+int same_public_origin(const char *s){
+    if(!valid_web_url(s)||strncasecmp(s,"https://",8))return 0;
+    const char *h=s+8;size_t n=strcspn(h,"/?#");
+    const char *name=SETH_ORIGIN+8;size_t k=strlen(name);
+    return (n==k&&!strncasecmp(h,name,k))||(n==k+4&&!strncasecmp(h,name,k)&&!memcmp(h+k,":443",4));
+}
+int resolve(const char *in,char *out,size_t n,int *alias){
+    if(!in||!out||!n||!alias)return 0;
+    *alias=0;while(*in==' '||*in=='\t')in++;
+    size_t len=strlen(in);while(len&&(in[len-1]==' '||in[len-1]=='\t'))len--;
+    if(!len||len>=URL_MAX)return 0;
+    char s[URL_MAX];memcpy(s,in,len);s[len]=0;if(!safe(s))return 0;
+    const char *names[]={"reble.net","reble.4200","reblebro4200.net"};
+    size_t k=strcspn(s,"/?#");
+    for(int i=0;i<3;i++)if(k==strlen(names[i])&&!strncasecmp(s,names[i],k)){
+        const char *tail=s+k;if(tail[0]=='/'&&tail[1]=='/')return 0;
+        int z=snprintf(out,n,"%s%s%s",SETH_ORIGIN,*tail=='/'?"":"/",tail);
+        if(z<0||(size_t)z>=n||!valid_web_url(out))return 0;
+        *alias=i+1;return 1;
+    }
+    int z=snprintf(out,n,"%s%s",strstr(s,"://")?"":"https://",s);
+    return z>=0&&(size_t)z<n&&valid_web_url(out);
+}
+int save_urls(const char *path,const char *const *urls,size_t count){
+    if(count>TAB_MAX)return 0;
+    size_t n=strlen(path)+16;char *temp=malloc(n);if(!temp)return 0;
+    snprintf(temp,n,"%s.tmp.XXXXXX",path);int fd=mkstemp(temp);if(fd<0){free(temp);return 0;}
+    FILE *f=fdopen(fd,"w");int ok=f!=NULL;
+    if(f){for(size_t i=0;i<count;i++)if(valid_web_url(urls[i])&&fprintf(f,"%s\n",urls[i])<0)ok=0;
+        if(fflush(f)||fsync(fd))ok=0;
+        if(fclose(f))ok=0;
+    }else close(fd);
+    if(ok&&rename(temp,path))ok=0;
+    if(!ok)unlink(temp);
+    free(temp);return ok;
+}
+size_t read_urls(const char *path,char (*urls)[URL_MAX],size_t cap){
+    int fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);if(fd<0)return 0;
+    struct stat st;if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_uid!=getuid()||(st.st_mode&077)||st.st_size>(off_t)(TAB_MAX*URL_MAX)){close(fd);return 0;}
+    FILE *f=fdopen(fd,"r");if(!f){close(fd);return 0;}
+    char line[URL_MAX+2];size_t n=0;
+    while(n<cap&&fgets(line,sizeof line,f)){
+        size_t k=strlen(line);if(!k||line[k-1]!='\n'){int c;while((c=fgetc(f))!=EOF&&c!='\n'){}continue;}
+        line[k-1]=0;if(valid_web_url(line)){strcpy(urls[n++],line);}
+    }fclose(f);return n;
+}

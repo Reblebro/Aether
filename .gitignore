@@ -1,0 +1,6 @@
+/seth-browser
+/aether
+/core-test
+/seth-browser-abi
+*.o
+__pycache__/
