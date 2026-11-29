@@ -1,0 +1,29 @@
+{
+  "version": "0.2.3",
+  "core_checks": 31,
+  "lookalike_addresses": 100000,
+  "native_gtk_abi_smoke": {
+    "tabs": 500,
+    "webkit_loaded": false,
+    "lazy_placeholder_checks": "passed"
+  },
+  "installer_syntax": "passed",
+  "benchmark": {
+    "environment": "Xvfb; native shell; no WebKit",
+    "dormant_tabs": 499,
+    "warmup_seconds": 2,
+    "sample_seconds": 5,
+    "baseline": {
+      "version": "0.2.2",
+      "mean_pss_mib": 80.33,
+      "cpu_percent_one_core": 0.4
+    },
+    "current": {
+      "mean_pss_mib": 61.86,
+      "cpu_percent_one_core": 0.2
+    }
+  },
+  "official_gtk_header_build": "not tested",
+  "live_webkit": "not tested",
+  "hardware_energy": "not tested"
+}
