@@ -2,29 +2,42 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 [[ $EUID != 0 ]] || { echo 'Run as your regular desktop user, not root.'; exit 1; }
-if ! command -v cc >/dev/null || ! command -v make >/dev/null || ! command -v pkg-config >/dev/null || ! pkg-config --exists gtk+-3.0 || ! dpkg-query -W -f='${Status}' libwebkit2gtk-4.1-0 2>/dev/null | grep -q 'install ok installed'; then
+if ! command -v python3 >/dev/null || ! command -v cc >/dev/null || ! command -v make >/dev/null || ! command -v pkg-config >/dev/null || ! pkg-config --exists gtk+-3.0 || ! dpkg-query -W -f='${Status}' libwebkit2gtk-4.1-0 2>/dev/null | grep -q 'install ok installed'; then
   sudo apt-get update
-  sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-0
+  sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0
 fi
 make clean
 make core-test all
+python3 -m unittest -v test_update_aether
 if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
   G_DEBUG=fatal-warnings ./aether --self-test-ui
   G_DEBUG=fatal-warnings ./aether --private --self-test-ui
 fi
-# Keep the v0.2 storage paths and launcher compatible; do not migrate private data.
-root="$HOME/.local/share/seth-browser-v0.2"
+# Keep the existing browsing profile. Install only the app and its updater here.
+umask 077
+root="$HOME/.local/share/aether"
 mkdir -p "$root" "$HOME/.local/bin" "$HOME/.local/share/applications"
+[[ ! -L "$root" && -d "$root" && -O "$root" ]] || { echo 'Unsafe application directory.'; exit 1; }
+chmod 700 "$root"
 tmp=$(mktemp "$root/.aether.XXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
-install -m 755 aether "$tmp"
-mv -f -- "$tmp" "$root/seth-browser"
-install -m 644 benchmark.py README.md "$root/"
+install -m 700 aether "$tmp"
+mv -fT -- "$tmp" "$root/aether"
+install -m 600 update_aether.py README.md "$root/"
 cat > "$HOME/.local/bin/aether" <<'LAUNCH'
 #!/usr/bin/env bash
-exec "$HOME/.local/share/seth-browser-v0.2/seth-browser" "$@"
+root="$HOME/.local/share/aether"
+private=0
+for arg in "$@"; do
+  case "$arg" in --private|--version|--help|--self-test-ui) private=1;; esac
+done
+if [[ "$private" == 0 && -f "$root/update_aether.py" ]]; then
+  nohup python3 "$root/update_aether.py" </dev/null >/dev/null 2>&1 &
+fi
+exec "$root/aether" "$@"
 LAUNCH
 chmod 755 "$HOME/.local/bin/aether"
+# Preserve the older desktop entry identifier for existing pinned launchers.
 cat > "$HOME/.local/share/applications/io.github.reblebro.SethBrowserV02.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
@@ -40,4 +53,4 @@ Actions=Private;
 Name=Private session
 Exec="$HOME/.local/bin/aether" --private
 DESKTOP
-printf '\nAether installed. Existing v0.2 profile preserved.\nLaunch: ~/.local/bin/aether\n'
+printf '\nAether installed. Existing profile preserved. Stable updates checked on normal launch.\nLaunch: ~/.local/bin/aether\n'
