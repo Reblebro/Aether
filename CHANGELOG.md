@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.4 Connection hardening
+
+- Validate WebKit navigation decisions, including subframes; permit HTTP(S), about:blank and about:srcdoc, reject other schemes and new-window decisions. Response handling remains WebKit's responsibility.
+- Deny permission requests; disable hyperlink auditing and require a user gesture for media autoplay using WebKit settings.
+- Keep TLS fail-closed; report certificate failures, generic load failures and unencrypted HTTP in native status. Clear custom alias when origin is invalid or a load fails. No TLS exceptions.
+- Avoid a repeat submission of the exact currently loading URL; retain the explicit reload control. Reuse the existing WebKit context, caches and connection management, without introducing an extra proxy or DNS service.
+- Reject raw bidi controls in URLs; correct scheme detection when a bare address contains an embedded URL in the path or query.
+- 51 core checks and 100,000 lookalike addresses passed under normal and AddressSanitizer/UndefinedBehaviorSanitizer builds. Native GTK ABI build and 500-tab smoke test passed; no WebKit loaded. Live renderer integration, TLS failure UI, actual network savings and official GTK-header build remain unverified.
+- This conservative navigation policy may prevent some embedded content, blob/data navigation and external application links; permission-dependent websites may not work. No new runtime dependencies, app workers or timers.
+
+
 ## 0.2.3 Aether
 
 - Adopt Aether branding, keep Observatory styling and all existing custom names.

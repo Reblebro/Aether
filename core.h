@@ -8,6 +8,8 @@
 int resolve(const char *input, char *out, size_t n, int *alias);
 int valid_web_url(const char *input);
 int same_public_origin(const char *url);
+int navigation_allowed(const char *uri);
+int duplicate_navigation(const char *target,const char *current,int loading);
 int save_urls(const char *path, const char *const *urls, size_t count);
 size_t read_urls(const char *path, char (*urls)[URL_MAX], size_t cap);
 #endif

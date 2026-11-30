@@ -13,6 +13,12 @@ static int safe(const char *s) {
     if (!s || !*s || strlen(s)>=URL_MAX) return 0;
     for (const unsigned char *p=(const unsigned char*)s; *p; ++p)
         if (*p<=32 || *p==127 || *p=='\\') return 0;
+    /* Disallow raw bidi controls in the displayed URL; encoded paths still work. */
+    for (const unsigned char *p=(const unsigned char*)s; *p; ++p) {
+        if (*p==0xe2 && p[1]==0x80 && ((p[2]>=0xaa && p[2]<=0xae)||p[2]==0x8e||p[2]==0x8f)) return 0;
+        if (*p==0xe2 && p[1]==0x81 && p[2]>=0xa6 && p[2]<=0xa9) return 0;
+        if (*p==0xd8 && p[1]==0x9c) return 0;
+    }
     return 1;
 }
 static int authority(const char *s, size_t n) {
@@ -64,8 +70,15 @@ int resolve(const char *in,char *out,size_t n,int *alias){
         if(z<0||(size_t)z>=n||!valid_web_url(out))return 0;
         *alias=i+1;return 1;
     }
-    int z=snprintf(out,n,"%s%s",strstr(s,"://")?"":"https://",s);
+    int z=snprintf(out,n,"%s%s",(!strncasecmp(s,"https://",8)||!strncasecmp(s,"http://",7))?"":"https://",s);
     return z>=0&&(size_t)z<n&&valid_web_url(out);
+}
+/* Policy applies to navigations, not all resource requests. */
+int navigation_allowed(const char *uri){
+    return uri && (valid_web_url(uri)||!strcmp(uri,"about:blank")||!strcmp(uri,"about:srcdoc"));
+}
+int duplicate_navigation(const char *target,const char *current,int loading){
+    return loading && target && current && valid_web_url(target) && !strcmp(target,current);
 }
 int save_urls(const char *path,const char *const *urls,size_t count){
     if(count>TAB_MAX)return 0;
