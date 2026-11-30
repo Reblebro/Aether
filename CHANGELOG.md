@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7 Independent identity and automatic updates
+
+- Aether-only native interface, session terminology, cyan highlights and tighter instrument-panel controls. Existing profile directories and pinned desktop entry identity remain compatible.
+- Launch-time daily stable-release check; private launches and tests skip the network check. Validate the GitHub asset URL, size, SHA-256 digest and reported version. Stage and atomically replace the executable; retain one prior binary. No root access, forced restart, or profile changes.
+- Add ten updater regression tests and a tagged-release workflow with core, updater and native GTK smoke gates. Tests and release publication not yet executed in this development session. No live WebKit or network performance claim.
+
 ## 0.2.6 Private sessions
 
 - Add an explicitly selected ephemeral WebKit profile; verify the manager mode, leave the normal profile untouched, and disable local waypoint save/restore in private mode.
