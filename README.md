@@ -4,7 +4,7 @@ The Aether will allow you to browse the internet without bloat.
 
 A native C/GTK3 browser with a deep-space interface, manual Waypoint hibernation and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
-## Linux preview (0.2.5)
+## Linux preview (0.2.6)
 
 Close previous instances before installing. On Pop!_OS 24.04 or Ubuntu 24.04, run `bash install-linux.sh`. Launch Aether with `~/.local/bin/aether`. The existing v0.2 profile and launcher paths remain compatible. No server or DNS changes are made.
 
@@ -19,6 +19,10 @@ Aether checks WebKit navigation policy decisions, refuses non-web schemes except
 ### Defense-in-depth policy (0.2.5)
 
 Public HTTP navigation is blocked; exact loopback HTTP authorities remain available for local development. This is not a network firewall and does not guarantee all subresources are encrypted. Downloads are cancelled until a safe download UI exists. WebKit's Intelligent Tracking Prevention is enabled, persistent HTTP authentication credential storage disabled, and TLS policy checked at startup. File access relaxation, automatic clipboard access, fullscreen and other permissive settings are disabled. Profile leaf directories must be owned by the user, mode 0700, and not symlinks; existing unsafe profiles are refused rather than recursively modified. Waypoint input is bounded and embedded NULs rejected. Live WebKit behavior has not been validated; some settings may be redundant or version-dependent. Some sites and downloads will not work in this preview.
+
+### Private sessions (0.2.6)
+
+Launch the separate private session using `aether --private` or the desktop entry's Private session action. Its WebKit data manager is ephemeral and checked before use; it does not initialize the regular profile directories, save or restore waypoint URLs, or intentionally persist website cookies and storage. Normal mode preserves the existing profile and logins. Private mode also disables WebGL; both modes disable WebRTC, media streams and web console output to stdout, with WebRTC/media-stream settings checked before navigation. This may break video calls, peer-to-peer apps and WebGL-dependent sites in private mode. The browser does not disguise your public IP, browser fingerprint or logged-in account; websites and network operators can still observe their usual traffic metadata. OS-level caches, swap and crash artifacts are outside this guarantee. No live renderer or build validation for this version has been performed yet.
 
 ## Without bloat
 
