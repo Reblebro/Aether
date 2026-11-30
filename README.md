@@ -4,13 +4,17 @@ The Aether will allow you to browse the internet without bloat.
 
 A native C/GTK3 browser with a deep-space interface, manual tab suspension and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
-## Linux preview (0.2.7)
+## Linux preview (0.2.8)
 
 Close previous instances before installing. On Pop!_OS 24.04 or Ubuntu 24.04, run `bash install-linux.sh`. Launch Aether with `~/.local/bin/aether`. The existing v0.2 profile and launcher paths remain compatible. No server or DNS changes are made.
 
 Custom names `reble.net`, `reble.4200` and `reblebro4200.net` are local application aliases when entered without a scheme; the real HTTPS destination stays visible. Explicit URLs do not enter the custom namespace. These aliases do not confer public DNS ownership.
 
 Sleep tabs manually; unsaved forms, scripts, scroll and media state may be lost. Navigation history is restored where WebKit supports it. Saved session URLs are local and owner-only. Browser-engine processes may remain after a view is released. The browser is experimental; full live rendering, security and compatibility have not been validated. Do not run as root or disable the sandbox. Use a supported mainstream browser for sensitive accounts until validation is complete.
+
+## Horizon interface (0.2.8)
+
+Native orbital instrument artwork, a compact navigation console, an explicit connection-state indicator, and local engine/storage status cards. The artwork redraws on GTK expose/resize; no animation timers or browser renderer are added. HTTPS in the indicator describes the URL scheme, not a guarantee of website safety. Existing sessions and automatic update policy are unchanged. The new interface has not yet been compiled or visually tested in this development session.
 
 ## Connection security (experimental)
 
