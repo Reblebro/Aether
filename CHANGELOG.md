@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.6 Private sessions
+
+- Add an explicitly selected ephemeral WebKit profile; verify the manager mode, leave the normal profile untouched, and disable local waypoint save/restore in private mode.
+- Disable WebRTC and media streams in both modes; disable WebGL in private mode and verify these settings before loading pages. Disable web-console stdout output. No network anonymity or complete fingerprint protection is claimed.
+- Add a desktop Private session action and a private native-shell smoke invocation to the installer. Source changes only; build, smoke and live WebKit tests have not yet been run for this revision.
+
 ## 0.2.5 Defense in depth
 
 - Permit HTTPS navigation and exact loopback HTTP authorities (localhost, 127.0.0.1, [::1]); block other plaintext HTTP navigation and exclude those URLs from waypoint restoration and saving. This is a navigation policy, not a subresource/network firewall or DNS-rebinding defense.
