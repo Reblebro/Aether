@@ -2,15 +2,15 @@
 
 The Aether will allow you to browse the internet without bloat.
 
-A native C/GTK3 browser with a deep-space interface, manual Waypoint hibernation and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
+A native C/GTK3 browser with a deep-space interface, manual tab suspension and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
-## Linux preview (0.2.6)
+## Linux preview (0.2.7)
 
 Close previous instances before installing. On Pop!_OS 24.04 or Ubuntu 24.04, run `bash install-linux.sh`. Launch Aether with `~/.local/bin/aether`. The existing v0.2 profile and launcher paths remain compatible. No server or DNS changes are made.
 
 Custom names `reble.net`, `reble.4200` and `reblebro4200.net` are local application aliases when entered without a scheme; the real HTTPS destination stays visible. Explicit URLs do not enter the custom namespace. These aliases do not confer public DNS ownership.
 
-Sleep tabs manually; unsaved forms, scripts, scroll and media state may be lost. Navigation history is restored where WebKit supports it. Saved Waypoint URLs are local and owner-only. Browser-engine processes may remain after a view is released. The browser is experimental; full live rendering, security and compatibility have not been validated. Do not run as root or disable the sandbox. Use a supported mainstream browser for sensitive accounts until validation is complete.
+Sleep tabs manually; unsaved forms, scripts, scroll and media state may be lost. Navigation history is restored where WebKit supports it. Saved session URLs are local and owner-only. Browser-engine processes may remain after a view is released. The browser is experimental; full live rendering, security and compatibility have not been validated. Do not run as root or disable the sandbox. Use a supported mainstream browser for sensitive accounts until validation is complete.
 
 ## Connection security (experimental)
 
@@ -18,11 +18,17 @@ Aether checks WebKit navigation policy decisions, refuses non-web schemes except
 
 ### Defense-in-depth policy (0.2.5)
 
-Public HTTP navigation is blocked; exact loopback HTTP authorities remain available for local development. This is not a network firewall and does not guarantee all subresources are encrypted. Downloads are cancelled until a safe download UI exists. WebKit's Intelligent Tracking Prevention is enabled, persistent HTTP authentication credential storage disabled, and TLS policy checked at startup. File access relaxation, automatic clipboard access, fullscreen and other permissive settings are disabled. Profile leaf directories must be owned by the user, mode 0700, and not symlinks; existing unsafe profiles are refused rather than recursively modified. Waypoint input is bounded and embedded NULs rejected. Live WebKit behavior has not been validated; some settings may be redundant or version-dependent. Some sites and downloads will not work in this preview.
+Public HTTP navigation is blocked; exact loopback HTTP authorities remain available for local development. This is not a network firewall and does not guarantee all subresources are encrypted. Downloads are cancelled until a safe download UI exists. WebKit's Intelligent Tracking Prevention is enabled, persistent HTTP authentication credential storage disabled, and TLS policy checked at startup. File access relaxation, automatic clipboard access, fullscreen and other permissive settings are disabled. Profile leaf directories must be owned by the user, mode 0700, and not symlinks; existing unsafe profiles are refused rather than recursively modified. Session input is bounded and embedded NULs rejected. Live WebKit behavior has not been validated; some settings may be redundant or version-dependent. Some sites and downloads will not work in this preview.
 
 ### Private sessions (0.2.6)
 
-Launch the separate private session using `aether --private` or the desktop entry's Private session action. Its WebKit data manager is ephemeral and checked before use; it does not initialize the regular profile directories, save or restore waypoint URLs, or intentionally persist website cookies and storage. Normal mode preserves the existing profile and logins. Private mode also disables WebGL; both modes disable WebRTC, media streams and web console output to stdout, with WebRTC/media-stream settings checked before navigation. This may break video calls, peer-to-peer apps and WebGL-dependent sites in private mode. The browser does not disguise your public IP, browser fingerprint or logged-in account; websites and network operators can still observe their usual traffic metadata. OS-level caches, swap and crash artifacts are outside this guarantee. No live renderer or build validation for this version has been performed yet.
+Launch the separate private session using `aether --private` or the desktop entry's Private session action. Its WebKit data manager is ephemeral and checked before use; it does not initialize the regular profile directories, save or restore session URLs, or intentionally persist website cookies and storage. Normal mode preserves the existing profile and logins. Private mode also disables WebGL; both modes disable WebRTC, media streams and web console output to stdout, with WebRTC/media-stream settings checked before navigation. This may break video calls, peer-to-peer apps and WebGL-dependent sites in private mode. The browser does not disguise your public IP, browser fingerprint or logged-in account; websites and network operators can still observe their usual traffic metadata. OS-level caches, swap and crash artifacts are outside this guarantee. No live renderer or build validation for this version has been performed yet.
+
+## Automatic updates (0.2.7)
+
+One-time installation of this version installs a user-local updater. Normal launches start a nonblocking check for the latest published stable GitHub release, at most once per 24 hours. Private sessions, version queries and native tests do not start it. The updater requires a newer numeric release tag, the fixed Linux x86_64 asset name, the exact GitHub download URL, the SHA-256 digest published by GitHub and the expected byte length. It stages the executable in the private install directory, checks its reported version, retains the prior executable and atomically replaces the binary for the next launch. It never runs a remote installer, requests root, or changes browser profiles. If a release or digest is unavailable, the existing version remains installed. The trust boundary is the GitHub repository/release account and HTTPS; this is not independent code signing. Only the application binary is updated automatically; system WebKit updates remain with the operating system.
+
+A tag of the form vX.Y.Z triggers the release workflow, which builds, runs core and updater regression tests and both native UI smoke tests, and publishes the binary only after those checks succeed. Full live WebKit integration is not covered. Untagged commits are not downloadable stable releases. This new workflow and updater have not yet been executed in this development session.
 
 ## Without bloat
 
