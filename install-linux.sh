@@ -10,6 +10,7 @@ make clean
 make core-test all
 if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
   G_DEBUG=fatal-warnings ./aether --self-test-ui
+  G_DEBUG=fatal-warnings ./aether --private --self-test-ui
 fi
 # Keep the v0.2 storage paths and launcher compatible; do not migrate private data.
 root="$HOME/.local/share/seth-browser-v0.2"
@@ -33,5 +34,10 @@ Exec="$HOME/.local/bin/aether"
 Icon=web-browser
 Terminal=false
 Categories=Network;WebBrowser;
+Actions=Private;
+
+[Desktop Action Private]
+Name=Private session
+Exec="$HOME/.local/bin/aether" --private
 DESKTOP
 printf '\nAether installed. Existing v0.2 profile preserved.\nLaunch: ~/.local/bin/aether\n'
