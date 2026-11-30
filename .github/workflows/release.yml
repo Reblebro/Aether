@@ -1,0 +1,37 @@
+name: Build stable Aether release
+on:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install system build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth
+      - name: Build and check version
+        run: |
+          make core-test all
+          python3 -m unittest -v test_update_aether
+          bash -n install-linux.sh
+          test "$(./aether --version)" = "Aether ${GITHUB_REF_NAME#v}"
+          python3 -c 'import os,update_aether as u; u.version(os.environ["GITHUB_REF_NAME"])'
+      - name: Test native interface
+        run: |
+          G_DEBUG=fatal-warnings xvfb-run -a ./aether --self-test-ui
+          G_DEBUG=fatal-warnings xvfb-run -a ./aether --private --self-test-ui
+      - name: Publish tested Linux binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp aether aether-linux-x86_64
+          gh release create "$GITHUB_REF_NAME" aether-linux-x86_64 --verify-tag --title "Aether ${GITHUB_REF_NAME#v}" --notes "Linux x86_64 preview: core, updater and native shell tests passed. Live WebKit integration remains unverified."
