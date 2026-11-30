@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.8 Horizon
+
+- Native Cairo orbital instrument, new start page, compact system-state cards, illuminated navigation and distinct active tabs.
+- Connection indicator distinguishes HTTPS scheme, HTTP, loading, suspended tabs and failures without asserting site trust. Home control opens a separate start tab.
+- No additional runtime dependency beyond GTK/Cairo, no new background loops or network requests. Existing updater and profiles unchanged.
+- Source committed; official GTK-header build, UI smoke and live WebKit checks not yet run for this revision.
+
 ## 0.2.7 Independent identity and automatic updates
 
 - Aether-only native interface, session terminology, cyan highlights and tighter instrument-panel controls. Existing profile directories and pinned desktop entry identity remain compatible.
