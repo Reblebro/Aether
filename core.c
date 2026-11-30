@@ -73,9 +73,28 @@ int resolve(const char *in,char *out,size_t n,int *alias){
     int z=snprintf(out,n,"%s%s",(!strncasecmp(s,"https://",8)||!strncasecmp(s,"http://",7))?"":"https://",s);
     return z>=0&&(size_t)z<n&&valid_web_url(out);
 }
+/* Plain HTTP is reserved for exact loopback authorities, not arbitrary LAN hosts. */
+int secure_web_url(const char *uri){
+    if(!valid_web_url(uri))return 0;
+    if(!strncasecmp(uri,"https://",8))return 1;
+    const char *host=uri+7;size_t n=strcspn(host,"/?#");
+    const char *local[]={"localhost","127.0.0.1","[::1]"};
+    for(size_t i=0;i<sizeof local/sizeof local[0];i++){
+        size_t k=strlen(local[i]);
+        if(n>=k&&!strncasecmp(host,local[i],k)&&(n==k||host[k]==':'))return 1;
+    }
+    return 0;
+}
+/* Check the Aether-owned profile directory itself, not arbitrary XDG ancestors. */
+int private_directory(const char *path){
+    int fd=open(path,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
+    if(fd<0)return 0;
+    struct stat st;int ok=!fstat(fd,&st)&&S_ISDIR(st.st_mode)&&st.st_uid==getuid()&&(st.st_mode&0777)==0700;
+    close(fd);return ok;
+}
 /* Policy applies to navigations, not all resource requests. */
 int navigation_allowed(const char *uri){
-    return uri && (valid_web_url(uri)||!strcmp(uri,"about:blank")||!strcmp(uri,"about:srcdoc"));
+    return uri && (secure_web_url(uri)||!strcmp(uri,"about:blank")||!strcmp(uri,"about:srcdoc"));
 }
 int duplicate_navigation(const char *target,const char *current,int loading){
     return loading && target && current && valid_web_url(target) && !strcmp(target,current);
@@ -85,7 +104,7 @@ int save_urls(const char *path,const char *const *urls,size_t count){
     size_t n=strlen(path)+16;char *temp=malloc(n);if(!temp)return 0;
     snprintf(temp,n,"%s.tmp.XXXXXX",path);int fd=mkstemp(temp);if(fd<0){free(temp);return 0;}
     FILE *f=fdopen(fd,"w");int ok=f!=NULL;
-    if(f){for(size_t i=0;i<count;i++)if(valid_web_url(urls[i])&&fprintf(f,"%s\n",urls[i])<0)ok=0;
+    if(f){for(size_t i=0;i<count;i++)if(secure_web_url(urls[i])&&fprintf(f,"%s\n",urls[i])<0)ok=0;
         if(fflush(f)||fsync(fd))ok=0;
         if(fclose(f))ok=0;
     }else close(fd);
@@ -97,9 +116,15 @@ size_t read_urls(const char *path,char (*urls)[URL_MAX],size_t cap){
     int fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);if(fd<0)return 0;
     struct stat st;if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_uid!=getuid()||(st.st_mode&077)||st.st_size>(off_t)(TAB_MAX*URL_MAX)){close(fd);return 0;}
     FILE *f=fdopen(fd,"r");if(!f){close(fd);return 0;}
-    char line[URL_MAX+2];size_t n=0;
-    while(n<cap&&fgets(line,sizeof line,f)){
-        size_t k=strlen(line);if(!k||line[k-1]!='\n'){int c;while((c=fgetc(f))!=EOF&&c!='\n'){}continue;}
-        line[k-1]=0;if(valid_web_url(line)){strcpy(urls[n++],line);}
+    char line[URL_MAX];size_t n=0,k=0,total=0;int bad=0,c;
+    while(n<cap&&n<TAB_MAX&&total<(size_t)TAB_MAX*URL_MAX&&(c=fgetc(f))!=EOF){
+        total++;
+        if(c=='\n'){
+            line[k]=0;
+            if(!bad&&secure_web_url(line))strcpy(urls[n++],line);
+            k=0;bad=0;continue;
+        }
+        if(!c||k>=sizeof line-1)bad=1;
+        else if(!bad)line[k++]=(char)c;
     }fclose(f);return n;
 }

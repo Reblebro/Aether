@@ -54,10 +54,25 @@ CHECK(!duplicate_navigation(SETH_ORIGIN "/",SETH_ORIGIN "/",0));
 CHECK(!duplicate_navigation(SETH_ORIGIN "/a",SETH_ORIGIN "/b",1));
 CHECK(!duplicate_navigation(NULL,SETH_ORIGIN "/",1));
 CHECK(!duplicate_navigation("file:///x","file:///x",1));
-char dir[]="/tmp/seth-test.XXXXXX";CHECK(mkdtemp(dir)!=NULL);char path[256];snprintf(path,sizeof path,"%s/session",dir);
+CHECK(secure_web_url("https://example.org/"));
+CHECK(secure_web_url("http://localhost:8766/"));
+CHECK(secure_web_url("http://127.0.0.1:8780/"));
+CHECK(secure_web_url("http://[::1]:8080/"));
+CHECK(!secure_web_url("http://example.org/"));
+CHECK(!secure_web_url("http://localhost.evil.org/"));
+CHECK(!secure_web_url("http://127.0.0.1.evil.org/"));
+CHECK(!secure_web_url("http://127.1/"));
+CHECK(!secure_web_url("http://2130706433/"));
+CHECK(!secure_web_url("http://192.168.1.1/"));
+CHECK(!secure_web_url("http://[::ffff:127.0.0.1]/"));
+CHECK(!navigation_allowed("http://example.org/"));
+CHECK(!secure_web_url(NULL));
+char dir[]="/tmp/seth-test.XXXXXX";CHECK(mkdtemp(dir)!=NULL);CHECK(private_directory(dir));CHECK(!chmod(dir,0755)&&!private_directory(dir));CHECK(!chmod(dir,0700)&&private_directory(dir));char path[256];snprintf(path,sizeof path,"%s/session",dir);
 const char *urls[]={"https://example.org","file:///etc/passwd",SETH_ORIGIN "/"};
 CHECK(save_urls(path,urls,3));struct stat st;CHECK(!stat(path,&st)&&(st.st_mode&0777)==0600);
 char restored[3][URL_MAX];CHECK(read_urls(path,restored,3)==2&&!strcmp(restored[0],urls[0])&&!strcmp(restored[1],urls[2]));
-CHECK(!chmod(path,0644)&&read_urls(path,restored,3)==0);unlink(path);rmdir(dir);
+CHECK(!chmod(path,0644)&&read_urls(path,restored,3)==0);CHECK(!chmod(path,0600));
+FILE *f=fopen(path,"wb");CHECK(f!=NULL);const char malformed[]="https://evil.org/\0hidden\nhttps://example.org/\nhttp://public.example/\n";CHECK(fwrite(malformed,1,sizeof malformed-1,f)==sizeof malformed-1);CHECK(!fclose(f));CHECK(read_urls(path,restored,3)==1&&!strcmp(restored[0],"https://example.org/"));
+unlink(path);CHECK(!symlink(dir,path));CHECK(!private_directory(path));CHECK(read_urls(path,restored,3)==0);unlink(path);rmdir(dir);
 for(int i=0;i<100000;i++){char s[100];snprintf(s,sizeof s,"reble.net.evil%d.org",i);assert(resolve(s,u,sizeof u,&a)&&a==0);}
 printf("%u checks + 100,000 lookalike addresses passed\n",tests);return 0;}

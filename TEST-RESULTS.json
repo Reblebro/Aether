@@ -1,6 +1,6 @@
 {
-  "version": "0.2.4",
-  "core_checks": 51,
+  "version": "0.2.5",
+  "core_checks": 75,
   "lookalike_addresses": 100000,
   "core_sanitizers": [
     "address",

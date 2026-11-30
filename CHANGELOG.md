@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.5 Defense in depth
+
+- Permit HTTPS navigation and exact loopback HTTP authorities (localhost, 127.0.0.1, [::1]); block other plaintext HTTP navigation and exclude those URLs from waypoint restoration and saving. This is a navigation policy, not a subresource/network firewall or DNS-rebinding defense.
+- Configure WebKit Intelligent Tracking Prevention, disable persistent HTTP authentication credential storage, and check the configured TLS, tracking and credential policies before creating a renderer context.
+- Explicitly retain web-origin security and disable permissive local-file access, JavaScript clipboard access and automatic windows, fullscreen, developer extras and DNS prefetch settings. Some engine-version-dependent settings may be no-ops.
+- Cancel engine download requests until a safe download manager is available.
+- Refuse profile directories whose final component is a symlink, is not owned by the current user, or lacks exact owner-only 0700 permissions; no recursive ancestor validation or defense against same-user modification.
+- Bound waypoint parsing by both record and total byte limits; reject embedded NULs without skipping the next valid record.
+- 75 core checks, 100,000 lookalike addresses, ASan/UBSan runs and 500-tab native GTK ABI smoke test passed. Official GTK-header compilation and live WebKit integration remain untested. No measured network or energy improvement claimed.
+- No added runtime dependencies, application timers or permanent workers. Compatibility trade-offs include HTTP-only sites, downloads, fullscreen and sites relying on disabled capabilities.
+
+
 ## 0.2.4 Connection hardening
 
 - Validate WebKit navigation decisions, including subframes; permit HTTP(S), about:blank and about:srcdoc, reject other schemes and new-window decisions. Response handling remains WebKit's responsibility.
