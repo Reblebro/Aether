@@ -1,0 +1,50 @@
+name: Swarm W1 exact Vector review bundle
+on:
+  push:
+    branches: [swarm/aether-quadrant-01/w1]
+    paths:
+      - .github/workflows/swarm-w1-vector-package.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: swarm-w1-vector-package
+  cancel-in-progress: false
+jobs:
+  exact-bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-candidate
+          run-id: 46766826947
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Reproduce exact migration-tested manifest and package
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019
+          test "$(stat -c %s candidate/aether-linux-x86_64)" = 130840
+          echo 'cd5227f49624bb16898dec1fa2314246849b8a461a5a6961d81cf8d09e852bd4  candidate/aether-linux-x86_64' | sha256sum -c -
+          python3 -B tools/package-photon.py --binary candidate/aether-linux-x86_64 --out aether-vector-review --commit "$(git rev-parse HEAD)" > manifest.sha256
+          test "$(cat manifest.sha256)" = d293a81eeb744ae6f6edd839bcc2869922f9867fad9079558505380bf959f8d9
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - aether-vector-review | gzip -n > aether-vector-review.tar.gz
+          mkdir verified
+          tar -xzf aether-vector-review.tar.gz -C verified
+          python3 -B -c 'import managed_bundle as b; from pathlib import Path; print(b.verify(Path("verified/aether-vector-review"),Path("manifest.sha256").read_text().strip())["tag"])'
+          sha256sum aether-vector-review.tar.gz > archive.sha256
+          cat manifest.sha256 archive.sha256
+          stat -c %s aether-vector-review.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aether-vector-review-bundle
+          path: |
+            aether-vector-review.tar.gz
+            manifest.sha256
+            archive.sha256
+          if-no-files-found: error
