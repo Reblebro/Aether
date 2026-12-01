@@ -1,0 +1,182 @@
+{
+  "version": "0.3.11",
+  "source": "a7fe06b4922f5c88ba42b9c73fc829f44af94a79",
+  "baseline": "90a92900b638de33357a4f543ec582b823456183",
+  "binary": {
+    "artifact": 15509524306,
+    "bytes": 107008,
+    "sha256": "32e13d0c72d503e2595254faf72d35b531ce9f6e9e30c1e10b176582e6be231b",
+    "matchedArtifact": 15512330472
+  },
+  "product": {
+    "run": 46690545050,
+    "passed": 6,
+    "publish": "skipped",
+    "windowsArtifact": 15509709609,
+    "core": 105,
+    "lookalikes": 100000,
+    "policy": 32,
+    "python": 51,
+    "burst": {
+      "events": 100,
+      "coalesced": 99,
+      "cancelled": 1,
+      "flush": 0
+    },
+    "mediaArtifacts": [
+      15511331256,
+      15511976067,
+      15512225909
+    ]
+  },
+  "measurement": {
+    "run": 46690885261,
+    "commit": "047ff31ac41cda8afc9c199d18b88f9218b13e4a",
+    "fixtureSha256": "a8d21adc99a4bf19d30b994cbb6746d13a229fbd6d212c6a10762554f9804186",
+    "scope": "dedicated user cgroup-v2; no PSS substitution; CPU percent one core",
+    "predecessor": {
+      "artifact": 15511861901,
+      "shortCPU": [
+        19.072386,
+        19.332753
+      ],
+      "shortValid": [
+        4,
+        5
+      ],
+      "longCPU": [
+        22.805803,
+        23.102687
+      ],
+      "longValid": [
+        5,
+        5
+      ],
+      "shortIdle": [
+        0.292886,
+        0.288357
+      ],
+      "longIdle": [
+        0.375564,
+        0.382381
+      ],
+      "shortPSS": [
+        241.479793,
+        240.019681
+      ],
+      "longPSS": [
+        309.536621,
+        308.041178
+      ],
+      "shortStartup": [
+        453.201126,
+        467.489445
+      ],
+      "longStartup": [
+        812.247045,
+        806.725858
+      ],
+      "frameP95P99": [
+        17,
+        17
+      ],
+      "order": "Photon,Apex; overlapping CPU ranges"
+    },
+    "rivals": {
+      "Chrome": {
+        "artifact": 15512785526,
+        "short": [
+          16.379143,
+          25.173983
+        ],
+        "long": [
+          19.119389,
+          40.391833
+        ],
+        "pss": [
+          308.27238,
+          599.765869
+        ]
+      },
+      "Edge": {
+        "artifact": 15512531732,
+        "short": [
+          17.9893,
+          13.867
+        ],
+        "shortValid": [
+          4,
+          5
+        ],
+        "long": [
+          17.8677,
+          31.7136
+        ],
+        "pss": [
+          308.8493,
+          null
+        ]
+      },
+      "Firefox": {
+        "artifact": 15511706119,
+        "short": [
+          17.1139,
+          19.8153
+        ],
+        "long": [
+          22.9778,
+          39.684
+        ],
+        "pss": [
+          307.8532,
+          668.2251
+        ]
+      }
+    },
+    "pending": [
+      "Brave",
+      "Opera GX"
+    ],
+    "rivalOrder": "Apex,rival"
+  },
+  "media": {
+    "run": 46691431807,
+    "commit": "778ec600b87b0f587c77c502d47fdaef6e6282c6",
+    "h2641080p60": {
+      "artifact": 15512181581,
+      "defaultBrowserPlusDisplayCPU": 215.9226,
+      "delivery": 0.999940787179835,
+      "audioActiveFraction": 1,
+      "fallback": "stalled at 0.068715s; failed"
+    },
+    "h264720p30": {
+      "artifact": 15511956780,
+      "fallback": "stalled at 0.134882s; failed",
+      "createdFactories": [
+        "avdec_h264",
+        "avdec_aac",
+        "webkitglvideosink",
+        "glupload",
+        "glcolorconvert",
+        "pulsesink"
+      ],
+      "fallbackConfirmedByLog": true,
+      "activeDecoder": null
+    },
+    "av1TraceArtifact": 15511416361,
+    "vp9": "pending",
+    "scope": "exact Photon binary both arms; not integrated Apex; virtual audio only; reject global fallback"
+  },
+  "probe": {
+    "localAssertions": 6,
+    "sha256": "51ed3827b83a79d877c66a268477cbbfb1d96ea1fd337e297719ad6f3e2028ea",
+    "physical": false
+  },
+  "gates": {
+    "short35": "not met",
+    "video25": "not met",
+    "overall": "not measured",
+    "release": false,
+    "ownerInstall": false
+  }
+}
