@@ -44,7 +44,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox
       - name: Build matched baseline and current binaries
         run: |
           git worktree add --detach "$RUNNER_TEMP/aether-before" 1d97b71bdf514c0b21cfb1c96a7352e76a55622d
@@ -72,6 +72,15 @@ jobs:
         run: |
           xvfb-run -a python3 -u tools/live-fixture.py
           xvfb-run -a python3 -u tools/live-fixture.py --software-rendering
+      - name: Verify real image clipboard and related popup flow
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/aether-compat-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/compatibility-fixture.py
+          '
       - name: Verify actual staged activation from previous version
         run: |
           git worktree add --detach "$RUNNER_TEMP/aether-activation-before" 7ed28bf625fa04945c9f0357ae5e4e7c7a75434f
@@ -174,7 +183,7 @@ jobs:
   media-regression:
     uses: ./.github/workflows/weightless-media.yml
   publish-preview:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/cross-platform/windows-preview'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/cross-platform/windows-preview' || github.ref == 'refs/heads/hotfix/0.3.13')
     needs: [linux, windows, linux-live-and-benchmark, media-regression]
     runs-on: ubuntu-24.04
     permissions:
@@ -207,7 +216,7 @@ jobs:
           test -s "Aether-v$version-Windows-x86_64.exe"
           test -s aether-linux-x86_64
           sha256sum "Aether-v$version-Windows-x86_64.exe" aether-linux-x86_64 > SHA256SUMS.txt
-          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether $version Windows compatibility preview" --notes "Experimental, opt-in cross-platform preview. Linux and Windows CI gates passed, including matched Linux shell measurements, live WebKit fixture and Windows installed-browser checks. Windows installer is unsigned; automatic Windows installation and rollback, physical-device verification and full parity remain incomplete. Stable Linux is unchanged."
+          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether $version compatibility hotfix" --notes "Opt-in preview. User-triggered related windows and explicit Ctrl+Alt+V image-paste fallback on Linux. Local real clipboard and popup regression passed; actual Google/GitHub sign-in and ChatGPT upload remain unverified.  Linux and Windows CI gates passed, including matched Linux shell measurements, live WebKit fixture and Windows installed-browser checks. Windows installer is unsigned; automatic Windows installation and rollback, physical-device verification and full parity remain incomplete. Stable Linux is unchanged."
           gh release upload "$tag" "Aether-v$version-Windows-x86_64.exe" aether-linux-x86_64 SHA256SUMS.txt
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp | jq --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("ambiguous release") end' > assets.json
           python3 - <<'PY'
