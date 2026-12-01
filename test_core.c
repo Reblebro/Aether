@@ -73,6 +73,15 @@ CHECK(save_urls(path,urls,3));struct stat st;CHECK(!stat(path,&st)&&(st.st_mode&
 char restored[3][URL_MAX];CHECK(read_urls(path,restored,3)==2&&!strcmp(restored[0],urls[0])&&!strcmp(restored[1],urls[2]));
 CHECK(!chmod(path,0644)&&read_urls(path,restored,3)==0);CHECK(!chmod(path,0600));
 FILE *f=fopen(path,"wb");CHECK(f!=NULL);const char malformed[]="https://evil.org/\0hidden\nhttps://example.org/\nhttp://public.example/\n";CHECK(fwrite(malformed,1,sizeof malformed-1,f)==sizeof malformed-1);CHECK(!fclose(f));CHECK(read_urls(path,restored,3)==1&&!strcmp(restored[0],"https://example.org/"));
+/* Automatic open-tab checkpoints and manual snapshots use independent files. */
+char auto_path[256];snprintf(auto_path,sizeof auto_path,"%s/open-tabs.txt",dir);
+const char *opened[]={"https://chatgpt.com/","https://www.google.com/","https://example.org/a"};
+CHECK(save_urls(auto_path,opened,3));
+CHECK(read_urls(auto_path,restored,3)==3&&!strcmp(restored[0],opened[0])&&!strcmp(restored[2],opened[2]));
+CHECK(read_urls(path,restored,3)==1&&!strcmp(restored[0],"https://example.org/"));
+CHECK(save_urls(auto_path,opened,0)&&read_urls(auto_path,restored,3)==0);
+CHECK(read_urls(path,restored,3)==1);
+unlink(auto_path);
 unlink(path);CHECK(!symlink(dir,path));CHECK(!private_directory(path));CHECK(read_urls(path,restored,3)==0);unlink(path);rmdir(dir);
 for(int i=0;i<100000;i++){char s[100];snprintf(s,sizeof s,"reble.net.evil%d.org",i);assert(resolve(s,u,sizeof u,&a)&&a==0);}
 printf("%u checks + 100,000 lookalike addresses passed\n",tests);return 0;}
