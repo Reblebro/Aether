@@ -1,3 +1,9 @@
+# 0.3.16 Vector review candidate
+
+- Explicit stable/preview staging; preserve approved activation and rollback. Recover a consumed staging slot and verify identity after health checks.
+- Guard first explicit versioned-bundle migration against downgrades; add historical install and successor regression coverage.
+- Import diagnostic-only text and memory tools. No new performance gain claimed.
+
 # 0.3.11 review candidate
 
 - Coalesce duplicate title/history signals per tab; cancel pending updates on teardown. Guard redundant tooltip, entry and sensitivity changes. Add aggregate opt-in scheduler counters and burst regression.
