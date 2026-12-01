@@ -26,7 +26,10 @@ try{
     Require(Directory.GetFiles(root,"*.part").Length==0&&Directory.GetFiles(root,"*.pending").Length==0,"failed writes leave no staged or partial files");
     using(var c=new CancellationTokenSource()){c.CancelAfter(30);await Reject<OperationCanceledException>(()=>store.StageAsync(spec,new StalledStream(),c.Token),"stalled transfer cancellation");}
     Require(Directory.GetFiles(root,"*.part").Length==0,"cancelled transfer cleaned");
-    string interrupted=Path.Combine(root,"incoming-"+Guid.NewGuid().ToString("N")+".part");File.WriteAllText(interrupted,"interrupted");
+    string interrupted=Path.Combine(root,"incoming-"+Guid.NewGuid().ToString("N")+".part");
+    var acl=new FileSecurity();var sid=WindowsIdentity.GetCurrent().User!;acl.SetOwner(sid);acl.SetAccessRuleProtection(true,false);
+    foreach(var allowed in new[]{sid,new SecurityIdentifier(WellKnownSidType.LocalSystemSid,null)})acl.AddAccessRule(new FileSystemAccessRule(allowed,FileSystemRights.FullControl,AccessControlType.Allow));
+    using(var interruptedFile=new FileInfo(interrupted).Create(FileMode.CreateNew,FileSystemRights.FullControl,FileShare.None,4096,FileOptions.None,acl)){interruptedFile.Write("interrupted"u8);}
     using(var busy=new FileStream(Path.Combine(root,"stage.lock"),FileMode.Open,FileAccess.ReadWrite,FileShare.None)){
         await Reject<IOException>(()=>store.StageAsync(spec,new MemoryStream(good)),"concurrent staging denied");
     }

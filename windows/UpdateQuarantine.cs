@@ -64,14 +64,20 @@ internal sealed class UpdateQuarantine
         if(!f.Exists||(f.Attributes&(FileAttributes.ReparsePoint|FileAttributes.Directory))!=0)throw new UnauthorizedAccessException("Unsafe quarantine file");
         CheckAcl(f.GetAccessControl(AccessControlSections.Owner|AccessControlSections.Access),false);
     }
+    private FileStream CreateOwnedFile(string path,int bufferSize,FileOptions options)
+    {
+        // An elevated token can default to the Administrators owner SID even
+        // under a user-owned directory. Set the intended owner at creation,
+        // never widen the ACL or repair a pre-existing unknown file.
+        var security=new FileSecurity();security.SetOwner(owner);security.SetAccessRuleProtection(true,false);
+        foreach(var sid in new[]{owner,system})security.AddAccessRule(new FileSystemAccessRule(sid,FileSystemRights.FullControl,AccessControlType.Allow));
+        return new FileInfo(path).Create(FileMode.CreateNew,FileSystemRights.FullControl,FileShare.None,bufferSize,options,security);
+    }
     private FileStream Acquire()
     {
         CheckRoot();string path=Path.Combine(root.FullName,"stage.lock");
-        if(File.Exists(path))CheckFile(path);
-        var handle=new FileStream(path,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
-        // The root is restricted to the current SID and SYSTEM. No same-user
-        // adversary guarantee; never treat a path as an execution authority.
-        return handle;
+        if(File.Exists(path)){CheckFile(path);return new FileStream(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None);}
+        return CreateOwnedFile(path,4096,FileOptions.None);
     }
     private void RecoverInterrupted()
     {
@@ -101,7 +107,7 @@ internal sealed class UpdateQuarantine
         if(File.Exists(final)){await VerifyFile(final,spec,token);return final;}
         string temp=Path.Combine(root.FullName,"incoming-"+Guid.NewGuid().ToString("N")+".part");
         try{
-            using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,FileOptions.Asynchronous|FileOptions.WriteThrough)){
+            using(var output=CreateOwnedFile(temp,65536,FileOptions.Asynchronous|FileOptions.WriteThrough)){
                 using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 byte[] buffer=new byte[65536];long count=0;int n;
                 while((n=await source.ReadAsync(buffer.AsMemory(),token))!=0){

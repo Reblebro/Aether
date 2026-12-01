@@ -7,3 +7,5 @@ Quarantine stages one non-executable .pending payload from a bounded input strea
 No automatic installer execution, signature bypass, test root in production, or actual release assets staged. Authenticode publisher identity, signature chain validation, restricted network redirect/download, production staging integration, startup verification, installation/rollback, and trusted launcher migration remain unimplemented. Do not wire this into automatic activation before those gates pass.
 
 Command: dotnet run --project tools/windows-staging-tests/Tests.csproj -c Release. Check exact CI results before merging; if ACL behavior differs under real Windows, refine fail-closed tests and implementation. No physical device evidence.
+
+First fixture run https://github.com/Reblebro/Aether/actions/runs/46566914644 failed closed on the default owner of a newly created temporary file (CheckAcl). The follow-up explicitly assigns the current SID and protected current-SID/SYSTEM ACL on creation for lock and partial payload files; no pre-existing file ACL is relaxed. Rerun all fixtures before adoption.
