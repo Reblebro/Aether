@@ -88,6 +88,7 @@ def activate(root,version_reader,health):
             atomic_copy(candidate,binary,0o700)
             if not hash_equals(binary,spec["sha256"]) or version_reader(binary)!=version:raise ValueError("installed identity mismatch")
             health(binary)
+            if not hash_equals(binary,spec["sha256"]):raise ValueError("installed identity changed during health probe")
             preview.write_json(root/ACTIVE,dict(spec,health="normal/private isolated live smoke passed"))
             unlink_durable(root/JOURNAL)
         except BaseException:

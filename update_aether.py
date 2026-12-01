@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Aether stable-release updater. No source builds, remote scripts or root access."""
+"""Aether release staging helper. No unattended activation, source builds or root access."""
 import fcntl
 import hashlib
 import json
@@ -155,13 +155,13 @@ def run(root, force=False, channel=None):
     st = binary.lstat()
     if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o022:
         raise ValueError("unsafe installed executable")
-    fd = os.open(root / ".update.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-    with os.fdopen(fd, "r+") as lock:
+    import contextlib
+    with contextlib.ExitStack() as stack:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            activation.lock(root / ".update.lock", stack)
         except BlockingIOError:
             return
-        if (root/activation.JOURNAL).exists():
+        if (root/activation.JOURNAL).exists() or (root/activation.JOURNAL).is_symlink():
             write_status(root,"Interrupted activation; run aether --recover-update")
             return
         if channel is not None:
@@ -184,14 +184,13 @@ def run(root, force=False, channel=None):
             if len(data) > MAX_META:
                 raise ValueError("release metadata too large")
             current=preview.installed_key(root,binary,installed)
-            if selected=="preview" or current[3]==0:
-                releases=json.loads(data)
-                if selected=="stable":releases=[releases]
-                spec=preview.choose(releases,current,selected)
-                result=preview.stage(root,spec,open_url) if spec else "No newer eligible release"
-            else:
-                spec = asset_spec(json.loads(data), installed)
-                result = fetch_binary(spec, root, binary) if spec else "Current stable version"
+            # Both channels use the same staging-only contract as the UI.
+            # In particular the normal launcher must never replace a stable
+            # executable before the owner explicitly approves activation.
+            releases=json.loads(data)
+            if selected=="stable":releases=[releases]
+            spec=preview.choose(releases,current,selected)
+            result=preview.stage(root,spec,open_url) if spec else "No newer eligible release"
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
             result = "Update unavailable or rejected; installed version retained"
         write_status(root, result)

@@ -1,0 +1,27 @@
+name: Swarm W1 delivery regression
+on:
+  push:
+    branches: [swarm/aether-quadrant-01/w1]
+    paths:
+      - update_aether.py
+      - preview_channel.py
+      - managed_activation.py
+      - test_swarm_w1_delivery.py
+      - .github/workflows/swarm-w1-delivery.yml
+permissions:
+  contents: read
+concurrency:
+  group: swarm-w1-delivery
+  cancel-in-progress: false
+jobs:
+  transaction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          test "$(id -u)" -ne 0
+          python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation test_swarm_w1_delivery
+          bash -n install-linux.sh

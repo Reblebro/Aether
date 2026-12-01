@@ -93,8 +93,18 @@ def stage(root,spec,open_url):
         try:previous=read_json(receipt)
         except FileNotFoundError:previous=None
         if previous==spec and pending.stat().st_size==spec["size"] and digest_file(pending)==spec["sha256"]:return "Already staged "+spec["tag"]+"; activation not enabled"
-        # Retain a different verified payload until explicit owner action.
-        if previous and previous.get("sha256")==digest_file(pending):return "Other release already staged; activation not enabled"
+        # Retain a different verified payload unless it is the exact release
+        # already activated. A crash after journal removal but before staging
+        # cleanup must not permanently occupy the single staging slot.
+        if previous and previous.get("sha256")==digest_file(pending):
+            try:active=read_json(root/"active-release.json")
+            except FileNotFoundError:active=None
+            consumed=(isinstance(active,dict) and
+                      active.get("tag")==previous.get("tag") and
+                      active.get("sha256")==previous.get("sha256") and
+                      owned(root/"aether").st_size==previous.get("size") and
+                      digest_file(root/"aether")==previous.get("sha256"))
+            if not consumed:return "Other release already staged; activation not enabled"
         # Interrupted unverified slot: no execution; replace only after download verifies.
     fd,name=tempfile.mkstemp(prefix=".preview-incoming-",dir=root)
     try:
