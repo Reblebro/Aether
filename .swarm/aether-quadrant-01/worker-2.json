@@ -3,17 +3,18 @@
   "session": "aether-quadrant-01",
   "worker": 2,
   "state": "working",
-  "updated_utc": "2026-12-01T23:32:28.129Z",
-  "revision": 9,
+  "updated_utc": "2026-12-01T23:33:40.091Z",
+  "revision": 10,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w2",
-  "code_head": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
+  "code_head": "1dfbca338ff75578f8aa286fe3667f66b02e50b7",
   "owned_files": [
     "tools/compatibility-fixture.py",
     "tools/test_swarm_w2_paste.py",
     ".github/workflows/swarm-w2-clipboard.yml (unique lane-specific test only)",
     "tools/swarm-w2-clipboard-owner.c",
-    "tools/swarm-w2-extended-fixture.py"
+    "tools/swarm-w2-extended-fixture.py",
+    "windows/BrowserWindow.cs (popup-specific view initialization and native popup fixture only)"
   ],
   "owned_symbols": [
     "browser.c: ImagePaste",
@@ -31,7 +32,12 @@
     "browser.c: paste_trace_error",
     "browser.c: paste_trace",
     "browser.c: image_paste_world",
-    "browser.c: AETHER_PASTE_WORLD"
+    "browser.c: AETHER_PASTE_WORLD",
+    "BrowserWindow.Page.Popup",
+    "BrowserWindow.InitializeView",
+    "BrowserWindow.OpenRelatedPopup",
+    "BrowserWindow.Navigate (extraction of view initialization only)",
+    "BrowserWindow.RunTest (popup fixture only)"
   ],
   "goal": "Preserve native paste; harden explicit image fallback against destination/focus changes, mixed content and repeated dispatch; prove local upload behavior.",
   "done": [
@@ -43,10 +49,12 @@
     "Native diagnostic proved missing captured JS state, not an expired five-second timer or failed PNG read. Exact reason for state disappearance still unresolved (focus cancellation versus isolated-world lifetime).",
     "Located upstream WebKitGTK bug 325114, fixed 321801@main/4b76c46dfef5 and 2.54 backport a177813af8c85c78f2cb32b5381953bc16ad8443. Official WebKitGTK 2.54.1 release notes explicitly list in-memory clipboard image support. Runner 2.52.6 native trusted empty events are consistent with upstream defect; newer engine not yet tested. Added delayed mixed-MIME GTK owner C fixture source (not yet compiled).",
     "Resumed after message-stream interruption. Reverified upstream bug 325114 and official 2.54.1 release notes; staged extended mixed MIME, delayed focus, concurrent shortcut, same-URI reload and tab-destruction fixture with native callback cleanup witnesses. Four local extracted Python synchronization-helper checks passed.",
-    "Ascension: verified Latest v0.2.13, newest preview v0.3.14-preview.1, W1 integration f46b6bf2 seven product gates green with historical fallback. Prior world-retention run cancelled during apt dependency fetch, no compile or runtime test."
+    "Ascension: verified Latest v0.2.13, newest preview v0.3.14-preview.1, W1 integration f46b6bf2 seven product gates green with historical fallback. Prior world-retention run cancelled during apt dependency fetch, no compile or runtime test.",
+    "Found Windows popup handler creates unrelated tab and blocks about:blank, losing opener required by common OAuth flows. Integration source has same exact BrowserWindow.cs blob 7b1859a6e048c6743ca228640ea30a02df466497."
   ],
   "next": [
-    "Rerun one bounded native compatibility workflow with expanded fixture on existing supported 26.04 sandbox runner; capture dependency receipts and classified JS errors."
+    "Observe native Linux run 46770843056",
+    "Implement supported WebView2 NewWindow deferral/related view, preserve URI policy and private profile, verify via native popup fixture."
   ],
   "blockers": [
     "Native replacement not accepted: prior two-phase patch failed with AETHER_PASTE_STATE_MISSING; world-retention hypothesis awaits native evidence.",
@@ -123,6 +131,12 @@
       "recipient": 1,
       "subject": "Ascension: Latest v0.2.13 confirmed; W2 retains existing lane. Rerunning one native gate after infrastructure cancellation. User authorizes W1 alone to publish stable after mandatory gates, not W2.",
       "dependency": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Claim Windows BrowserWindow.cs popup initialization/event and popup test only; not updater or shared workflow. Current handler breaks opener by separate Navigate and blocks about:blank. Preparing independent candidate; request native Windows fixture validation before import.",
+      "dependency": "7b1859a6e048c6743ca228640ea30a02df466497",
       "acknowledgement": "sent"
     }
   ],
