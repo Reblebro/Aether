@@ -20,7 +20,7 @@ jobs:
           test "$(id -u)" -ne 0
           test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
-          git worktree add --detach "$RUNNER_TEMP/aether-competitive-base" 6aa7fa4561f944a564084b9c333dac442f221b36
+          git worktree add --detach "$RUNNER_TEMP/aether-competitive-base" bc29316734a0326490a9a5069e29ffd6c593ef9d
           make -C "$RUNNER_TEMP/aether-competitive-base" all
           make all
           python3 -m py_compile tools/competitive.py

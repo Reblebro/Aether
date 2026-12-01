@@ -254,6 +254,20 @@ static int wake(Tab *t){
  GtkWidget *v=wk.view_new(wk.ctx);if(!v){say("Could not create renderer.");return 0;}
  void *settings=wk.settings(v);if(!settings){g_object_unref(g_object_ref_sink(v));say("Cannot configure renderer safely.");return 0;}
  wk.audit(settings,FALSE);wk.autoplay(settings,TRUE);
+#ifdef AETHER_RENDER_PROBE
+ /* Experiment-only build: compare the supported software rendering policy.
+  * Do not change production defaults or weaken WebKit security settings. */
+ GParamSpec *accel=g_object_class_find_property(G_OBJECT_GET_CLASS(settings),"hardware-acceleration-policy");
+ if(!accel||!G_IS_PARAM_SPEC_ENUM(accel)){g_object_unref(g_object_ref_sink(v));say("Acceleration policy unavailable");return 0;}
+ GEnumClass *accel_enum=G_ENUM_CLASS(g_type_class_ref(G_PARAM_SPEC_VALUE_TYPE(accel)));
+ GEnumValue *never=g_enum_get_value_by_nick(accel_enum,"never");
+ if(!never){g_type_class_unref(accel_enum);g_object_unref(g_object_ref_sink(v));say("Software policy unavailable");return 0;}
+ int expected_policy=never->value,actual_policy=-1;
+ g_object_set(G_OBJECT(settings),"hardware-acceleration-policy",expected_policy,NULL);
+ g_object_get(G_OBJECT(settings),"hardware-acceleration-policy",&actual_policy,NULL);
+ g_type_class_unref(accel_enum);
+ if(actual_policy!=expected_policy){g_object_unref(g_object_ref_sink(v));say("Software policy could not be verified");return 0;}
+#endif
  /* All properties are from WebKitGTK 4.1; preserve web origin isolation. */
  g_object_set(G_OBJECT(settings),"disable-web-security",FALSE,"allow-file-access-from-file-urls",FALSE,
    "allow-universal-access-from-file-urls",FALSE,"javascript-can-access-clipboard",FALSE,
@@ -505,7 +519,7 @@ int main(int argc,char **argv){
  fixture_phase=g_getenv("AETHER_FIXTURE_PHASE");
  if(!fixture_phase||(!g_getenv("XDG_DATA_HOME"))||(!g_getenv("XDG_STATE_HOME"))||(!g_getenv("XDG_CACHE_HOME")))return 2;
 #endif
- const char *initial=NULL;int dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--open")&&i+1<argc)initial=argv[++i];else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.5");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.5: --private | --open ADDRESS | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
+ const char *initial=NULL;int dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--open")&&i+1<argc)initial=argv[++i];else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.6");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.6: --private | --open ADDRESS | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
  if(!gtk_init_check(NULL,NULL)){fputs("GTK display unavailable. Run from graphical desktop.\n",stderr);return 1;}
  char state_dir[PATH_MAX];if(snprintf(state_dir,sizeof state_dir,"%s/seth-browser-v0.2",g_get_user_state_dir())>=(int)sizeof state_dir||snprintf(state_path,sizeof state_path,"%s/tabs.txt",state_dir)>=(int)sizeof state_path||snprintf(data_path,sizeof data_path,"%s/seth-browser-v0.2/webkit",g_get_user_data_dir())>=(int)sizeof data_path||snprintf(cache_path,sizeof cache_path,"%s/seth-browser-v0.2/webkit",g_get_user_cache_dir())>=(int)sizeof cache_path)return 1;
  umask(077);if(!test_mode&&!private_mode&&(g_mkdir_with_parents(state_dir,0700)||g_mkdir_with_parents(data_path,0700)||g_mkdir_with_parents(cache_path,0700)||!private_directory(state_dir)||!private_directory(data_path)||!private_directory(cache_path))){fputs("Unsafe or unavailable profile directories; expected owner-only 0700 directories, not symlinks. No profile data changed.\n",stderr);return 1;}
@@ -521,8 +535,8 @@ int main(int argc,char **argv){
      fputs("Aether: normal profile is busy or unsafe. Close the existing normal window.\n",stderr);if(profile_lock>=0)close(profile_lock);return 1;
    }
  }
- window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.5 | Private session":"Aether 0.3.5 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
- GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?"PRIVATE SESSION  ·  0.3.5":"0.3.5");gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
+ window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.6 | Private session":"Aether 0.3.6 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
+ GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?"PRIVATE SESSION  ·  0.3.6":"0.3.6");gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
  GtkCssProvider *css=gtk_css_provider_new();
  if(!gtk_css_provider_load_from_data(css,AETHER_CSS,-1,NULL)){fputs("Aether interface failed to load.\n",stderr);return 1;}
  gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(css),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);g_object_unref(css);

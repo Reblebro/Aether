@@ -50,13 +50,24 @@ def snapshot(sid,marker,known):
         more={pid for pid,(parent,*_) in entries.items() if parent in selected}
         if more<=selected:break
         selected|=more
-    current={};pss=0;missing=0
+    current={};pss=0;missing=0;roles={};detail=[]
     for pid in selected:
         _,_,born,ticks=entries[pid];current[(pid,born)]=ticks
+        proc=pathlib.Path(f"/proc/{pid}")
         try:
-            pss+=int(next(x.split()[1] for x in pathlib.Path(f"/proc/{pid}/smaps_rollup").read_text().splitlines() if x.startswith("Pss:")))
+            name=(proc/"comm").read_text().strip()
+            argv=(proc/"cmdline").read_bytes().split(b"\0")
+            types=[x[7:].decode(errors="replace") for x in argv if x.startswith(b"--type=")]
+            role=types[0] if types else name
+        except OSError:role="unknown"
+        roles[(pid,born)]=role
+        memory=None
+        try:
+            memory=int(next(x.split()[1] for x in (proc/"smaps_rollup").read_text().splitlines() if x.startswith("Pss:")))/1024
+            pss+=memory*1024
         except (OSError,StopIteration,ValueError):missing+=1
-    return current,pss/1024 if current and not missing else None,missing
+        detail.append({"pid":pid,"starttime":born,"role":role,"pss_mib":memory,"cpu_ticks":ticks})
+    return current,pss/1024 if current and not missing else None,missing,roles,detail
 
 def summary(values):
     if not values:return None
@@ -86,16 +97,20 @@ def trial(server,label,binary,count,repeat):
                     if "error" in receipts:raise RuntimeError(receipts["error"][1]["message"])
                     if "done" in receipts:break
                     if p.poll() is not None:raise RuntimeError(f"browser exited {p.returncode}")
-                    now,pss,missing=snapshot(p.pid,marker,known);known.update(now);sample_time=time.monotonic()
+                    now,pss,missing,roles,detail=snapshot(p.pid,marker,known);known.update(now);sample_time=time.monotonic()
                     phase="scroll" if "scroll" in receipts else "idle" if "ready" in receipts else "startup"
                     complete=prev is not None and bool(now) and set(prev)==set(now)
                     cpu=(100*sum(max(0,t-prev[k]) for k,t in now.items())/os.sysconf("SC_CLK_TCK")/(sample_time-prev_time)) if complete else None
-                    result["samples"].append({"phase":phase,"seconds":sample_time-start,"pss_mib":pss,"cpu_percent_one_core":cpu,"processes":len(now),"missing_pss":missing,"cpu_complete":complete})
+                    role_cpu={}
+                    if complete:
+                        for k,t in now.items():
+                            role=roles[k];role_cpu[role]=role_cpu.get(role,0)+100*max(0,t-prev[k])/os.sysconf("SC_CLK_TCK")/(sample_time-prev_time)
+                    result["samples"].append({"phase":phase,"seconds":sample_time-start,"pss_mib":pss,"cpu_percent_one_core":cpu,"processes":len(now),"missing_pss":missing,"cpu_complete":complete,"role_cpu":role_cpu if complete else None,"process_detail":detail})
                     prev=now;prev_time=sample_time;time.sleep(.4)
                 with server.lock:receipts=dict(server.receipts)
                 if "done" not in receipts or "ready" not in receipts or "scroll" not in receipts:raise RuntimeError("fixture deadline or missing receipts")
                 ready=receipts["ready"][1];done=receipts["done"][1];frames=done["frames_ms"]
-                if not done["ok"] or ready["visibility"]!="visible" or len(frames)<2 or done["elapsed_ms"]>10000:raise RuntimeError("visual/content/frame assertion failed")
+                if not done["ok"] or ready["visibility"]!="visible" or ready["client"]!=[798,418] or ready["dpr"]!=1 or len(frames)<2 or done["elapsed_ms"]>10000:raise RuntimeError("visual/content/frame assertion failed")
                 result.update(status="passed",ready=ready,done=done,first_interactive_page_ms=1000*(receipts["ready"][0]-start),
                     frame_ms={f"p{int(pct*100)}":percentile(frames,pct) for pct in (.5,.95,.99)},late_over_25ms=sum(x>25 for x in frames),late_over_50ms=sum(x>50 for x in frames),frame_count=len(frames))
                 for phase in ("idle","scroll"):
@@ -109,7 +124,7 @@ def trial(server,label,binary,count,repeat):
             except (RuntimeError,KeyError,ValueError,TypeError) as exc:result["error"]=str(exc)
             finally:
                 # Clean only our process session and positively identified helpers.
-                now,_,_=snapshot(p.pid,marker,known)
+                now,_,_,_,_=snapshot(p.pid,marker,known)
                 for pid,born in now:
                     try:
                         st=pathlib.Path(f"/proc/{pid}/stat").read_text().rsplit(")",1)[1].split()
@@ -122,13 +137,14 @@ def trial(server,label,binary,count,repeat):
         return result
 
 def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--aether",default="./aether");ap.add_argument("--baseline");ap.add_argument("--repeats",type=int,default=5);ap.add_argument("--sizes",type=int,nargs="+",default=[30,1500]);ap.add_argument("--output",default="competitive-results.json");args=ap.parse_args()
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--aether",default="./aether");ap.add_argument("--baseline");ap.add_argument("--aether-only",action="store_true");ap.add_argument("--repeats",type=int,default=5);ap.add_argument("--sizes",type=int,nargs="+",default=[30,1500]);ap.add_argument("--output",default="competitive-results.json");args=ap.parse_args()
     if os.getuid()==0 or os.geteuid()==0 or "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" in os.environ:ap.error("ordinary user and enabled renderer sandbox required")
     if not 1<=args.repeats<=20 or any(n not in (30,300,1500) for n in args.sizes):ap.error("invalid repeats or sizes")
     if not os.environ.get("DISPLAY"):ap.error("graphical X11 session required")
     browsers={"Aether":str(pathlib.Path(args.aether).resolve())}
     if args.baseline:browsers["Aether baseline"]=str(pathlib.Path(args.baseline).resolve())
     for label,names in (("Firefox",["firefox"]),("Chrome",["google-chrome","google-chrome-stable"]),("Chromium",["chromium","chromium-browser"])):
+        if args.aether_only:continue
         for name in names:
             binary=shutil.which(name)
             if binary:browsers[label]=binary;break
@@ -160,6 +176,13 @@ def main():
                 for metric in ("first_interactive_page_ms","idle_pss_mib","scroll_pss_mib","idle_cpu_percent_one_core","scroll_cpu_percent_one_core","late_over_25ms","late_over_50ms"):
                     vals=[t[metric] for t in passed if t.get(metric) is not None]
                     metrics[metric]={"valid_trials":len(vals),"stats":summary(vals)}
+                role_rows={}
+                for t in passed:
+                    samples=[s["role_cpu"] for s in t["samples"] if s["phase"]=="scroll" and s["role_cpu"] is not None]
+                    if len(samples)<3:continue
+                    for role in set().union(*(set(s) for s in samples)):
+                        role_rows.setdefault(role,[]).append(statistics.mean(s.get(role,0) for s in samples))
+                metrics["scroll_role_cpu"]={role:{"valid_trials":len(vals),"stats":summary(vals)} for role,vals in role_rows.items()}
                 for key in ("p50","p95","p99"):metrics["frame_ms_"+key]={"valid_trials":len(passed),"stats":summary([t["frame_ms"][key] for t in passed])}
                 group[name]={"passed":len(passed),"failed":len(runs)-len(passed),"metrics":metrics}
             report["summaries"][str(count)]=group

@@ -4,7 +4,11 @@ The Aether will allow you to browse the internet without bloat.
 
 A native C/GTK3 browser with a deep-space interface, manual tab suspension and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
-## Cross-platform development candidate (0.3.5)
+## Cross-platform development candidate (0.3.6)
+
+v0.3.5-preview.1 published and passed cross-platform and competitive workflows. See TEST-RESULTS.json for inspected valid trial counts, memory and CPU ranges; software graphics, unequal Chrome content width and invalid samples limit comparisons. v0.3.6 adds opt-in Linux preview discovery and non-executable staging, with explicit channel preference; **preview activation is not yet implemented**. Stable remains the default. Existing installations must migrate the updater and its companion module through a trusted install. The normal release renderer default is unchanged; a separate experiment binary compares the system WebKit software policy against the default, with per-process CPU receipts. No candidate performance gain claimed before measurements.
+
+## Historical cross-platform candidate (0.3.5)
 
 The v0.3.4 preview is published with all existing functional gates passed. v0.3.5 migrates hosted live validation to Ubuntu 26.04 after a successful stock-runner WebKit probe and reduces avoidable live palette polling: first automatic check after 12 seconds, then adaptive 60–300 second delays, with explicit refresh from the palette button. A local compiled policy simulation produces 14 scheduled checks rather than 60 in one unchanged-palette hour (ideal immediate responses; not measured energy). Private and fixture modes retain no automatic polling. Actual startup and scroll impact still require the matched renderer benchmark; no superiority claim. The separate Windows quarantine prototype passed controlled ACL/integrity tests but is not part of production activation.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.6 Competitive convergence candidate
+
+- Explicit Linux stable/preview preference, strict ordered release identity, digest/length/ELF checks and non-executable preview quarantine with local receipt. No automatic preview activation or updater self-replacement yet.
+- Correct fixture scrollbar width across engines, require common content geometry and record per-process CPU/PSS attribution. Test separate software rendering policy binary; production default unchanged.
+- Preserve functional gates and stable distribution.
+
+
 ## 0.3.5 Resource housekeeping and modern sandbox candidate
 
 - Defer automatic palette sync until 12 seconds after startup, increase unchanged/offline intervals up to five minutes, retain explicit user refresh. Add deterministic policy regression checks.

@@ -14,6 +14,7 @@ import tempfile
 import time
 import urllib.parse
 import urllib.request
+import preview_channel as preview
 
 REPO = "Reblebro/Aether"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -144,7 +145,7 @@ def write_status(root, value):
         Path(name).unlink(missing_ok=True)
 
 
-def run(root, force=False):
+def run(root, force=False, channel=None):
     if os.getuid() == 0 or os.geteuid() == 0 or platform.system() != "Linux" or platform.machine() != "x86_64":
         return
     if not private_root(root):
@@ -159,6 +160,10 @@ def run(root, force=False):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return
+        if channel is not None:
+            preview.select(root,channel)
+            force=True
+        selected=preview.selected(root)
         status_file = root / "update-status.json"
         if not force:
             try:
@@ -169,12 +174,17 @@ def run(root, force=False):
                 pass
         try:
             installed = binary_version(binary)
-            with open_url(API, "application/vnd.github+json") as response:
+            endpoint=API if selected=="stable" else f"https://api.github.com/repos/{REPO}/releases?per_page=100"
+            with open_url(endpoint, "application/vnd.github+json") as response:
                 data = response.read(MAX_META + 1)
             if len(data) > MAX_META:
                 raise ValueError("release metadata too large")
-            spec = asset_spec(json.loads(data), installed)
-            result = fetch_binary(spec, root, binary) if spec else "Current stable version"
+            if selected=="preview":
+                spec=preview.choose(json.loads(data),preview.installed_key(root,binary,installed),selected)
+                result=preview.stage(root,spec,open_url) if spec else "No newer eligible preview or stable release"
+            else:
+                spec = asset_spec(json.loads(data), installed)
+                result = fetch_binary(spec, root, binary) if spec else "Current stable version"
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
             result = "Update unavailable or rejected; installed version retained"
         write_status(root, result)
@@ -182,6 +192,11 @@ def run(root, force=False):
 
 if __name__ == "__main__":
     try:
-        run(Path(__file__).resolve().parent, force="--check-now" in sys.argv[1:])
+        import argparse
+        parser=argparse.ArgumentParser(description=__doc__)
+        parser.add_argument("--check-now",action="store_true")
+        parser.add_argument("--channel",choices=("stable","preview"))
+        args=parser.parse_args()
+        run(Path(__file__).resolve().parent,force=args.check_now,channel=args.channel)
     except (OSError, ValueError, subprocess.SubprocessError):
         sys.exit(1)

@@ -8,7 +8,7 @@ if ! command -v curl >/dev/null || ! command -v python3 >/dev/null || ! command 
 fi
 make clean
 make core-test all
-python3 -m unittest -v test_update_aether test_launcher
+python3 -m unittest -v test_update_aether test_launcher test_preview_channel
 if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
   G_DEBUG=fatal-warnings ./aether --self-test-ui
   G_DEBUG=fatal-warnings ./aether --private --self-test-ui
@@ -23,7 +23,7 @@ tmp=$(mktemp "$root/.aether.XXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
 install -m 700 aether "$tmp"
 mv -fT -- "$tmp" "$root/aether"
-install -m 600 update_aether.py README.md "$root/"
+install -m 600 update_aether.py preview_channel.py README.md "$root/"
 cat > "$HOME/.local/bin/aether" <<'LAUNCH'
 #!/usr/bin/env bash
 root="$HOME/.local/share/aether"
