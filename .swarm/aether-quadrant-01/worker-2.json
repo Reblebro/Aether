@@ -2,19 +2,20 @@
   "schema": 1,
   "session": "aether-quadrant-01",
   "worker": 2,
-  "state": "working",
-  "updated_utc": "2026-12-01T23:33:40.091Z",
-  "revision": 10,
+  "state": "review_ready",
+  "updated_utc": "2026-12-01T23:38:14.016Z",
+  "revision": 11,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w2",
-  "code_head": "1dfbca338ff75578f8aa286fe3667f66b02e50b7",
+  "code_head": "a3ff6f8026495291d80b136369abdfcce6070b7d",
   "owned_files": [
     "tools/compatibility-fixture.py",
     "tools/test_swarm_w2_paste.py",
     ".github/workflows/swarm-w2-clipboard.yml (unique lane-specific test only)",
     "tools/swarm-w2-clipboard-owner.c",
     "tools/swarm-w2-extended-fixture.py",
-    "windows/BrowserWindow.cs (popup-specific view initialization and native popup fixture only)"
+    "windows/BrowserWindow.cs (popup-specific view initialization and native popup fixture only)",
+    ".github/workflows/swarm-w2-windows-popup.yml (lane-only)"
   ],
   "owned_symbols": [
     "browser.c: ImagePaste",
@@ -37,7 +38,10 @@
     "BrowserWindow.InitializeView",
     "BrowserWindow.OpenRelatedPopup",
     "BrowserWindow.Navigate (extraction of view initialization only)",
-    "BrowserWindow.RunTest (popup fixture only)"
+    "BrowserWindow.RunTest (popup fixture only)",
+    "BrowserWindow.RemoveRelatedPopup",
+    "BrowserWindow.RunPopupFixture",
+    "BrowserWindow.InitializeView.SourceChanged"
   ],
   "goal": "Preserve native paste; harden explicit image fallback against destination/focus changes, mixed content and repeated dispatch; prove local upload behavior.",
   "done": [
@@ -50,18 +54,18 @@
     "Located upstream WebKitGTK bug 325114, fixed 321801@main/4b76c46dfef5 and 2.54 backport a177813af8c85c78f2cb32b5381953bc16ad8443. Official WebKitGTK 2.54.1 release notes explicitly list in-memory clipboard image support. Runner 2.52.6 native trusted empty events are consistent with upstream defect; newer engine not yet tested. Added delayed mixed-MIME GTK owner C fixture source (not yet compiled).",
     "Resumed after message-stream interruption. Reverified upstream bug 325114 and official 2.54.1 release notes; staged extended mixed MIME, delayed focus, concurrent shortcut, same-URI reload and tab-destruction fixture with native callback cleanup witnesses. Four local extracted Python synchronization-helper checks passed.",
     "Ascension: verified Latest v0.2.13, newest preview v0.3.14-preview.1, W1 integration f46b6bf2 seven product gates green with historical fallback. Prior world-retention run cancelled during apt dependency fetch, no compile or runtime test.",
-    "Found Windows popup handler creates unrelated tab and blocks about:blank, losing opener required by common OAuth flows. Integration source has same exact BrowserWindow.cs blob 7b1859a6e048c6743ca228640ea30a02df466497."
+    "Found Windows popup handler creates unrelated tab and blocks about:blank, losing opener required by common OAuth flows. Integration source has same exact BrowserWindow.cs blob 7b1859a6e048c6743ca228640ea30a02df466497.",
+    "Native Linux gate 46771260493 job143085057739 SUCCESS exact source 79f102fbf, WebKitGTK 2.52.6. Normal and private: pixel-exact 92-byte 13x11 synthetic PNG local upload, protected fields, second editor, mixed image/text clipboard, delayed focus cancel, overlapping request one event, same-URI reload cancel, confirmed tab destruction/new renderer, trusted ordinary text, HTML and URI observation, local cross-site popup/opener/state/cookies. Native Ctrl+V image still not supported by this engine; observed trusted empty text.",
+    "Windows product candidate 34d3cb319 implements supported related WebView2 popup deferral, same profile and no separate navigation, close handling and native pointer fixture. Windows lane workflow at a3ff6f80 run46771515587 pending; not safe to integrate yet."
   ],
   "next": [
-    "Observe native Linux run 46770843056",
-    "Implement supported WebView2 NewWindow deferral/related view, preserve URI policy and private profile, verify via native popup fixture."
+    "W1: integrate exact Linux clipboard function patch from validated source, retaining W1 version and other worker changes; import validated fixture/test-owner/mock test and run on combined head.",
+    "W2: inspect Windows popup run 46771515587; fix if failed; independent Windows import only after green."
   ],
   "blockers": [
-    "Native replacement not accepted: prior two-phase patch failed with AETHER_PASTE_STATE_MISSING; world-retention hypothesis awaits native evidence.",
-    "Run 46766919717 has not reached build/test; package installation still in progress at last observed checkpoint.",
-    "Local environment lacks GTK3/WebKit development libraries; expanded fixture has not been compiled/executed natively.",
-    "Native ordinary image paste on WebKitGTK 2.52.6 not supported by observed fixture; upstream 2.54.1 fix not yet tested in Aether.",
-    "Actual ChatGPT upload, public OAuth provider compatibility and owner account login remain unverified."
+    "Linux native Ctrl+V image remains unverified on patched WebKitGTK 2.54.1+; 2.52.6 image-only native event empty. Explicit synthetic Ctrl+Alt+V fallback green.",
+    "Windows related popup new patch pending native validation.",
+    "Actual owner ChatGPT attachment acceptance and real provider login remain manual witnesses; no credential collection or provider bypass."
   ],
   "dependencies": [
     {
@@ -137,6 +141,12 @@
       "recipient": 1,
       "subject": "Claim Windows BrowserWindow.cs popup initialization/event and popup test only; not updater or shared workflow. Current handler breaks opener by separate Navigate and blocks about:blank. Preparing independent candidate; request native Windows fixture validation before import.",
       "dependency": "7b1859a6e048c6743ca228640ea30a02df466497",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "ASCENSION LINUX NATIVE GREEN: import exact tested 79f102fbf clipboard block and native fixture/owner/mock blobs; run combined gate. W2 Windows separate pending run, exclude until green. Proposed 0.3.17 accepted as W1 version decision.",
+      "dependency": "79f102fbf7a93b54d56f65aec6d5edc6756ccb6a",
       "acknowledgement": "sent"
     }
   ],
@@ -238,6 +248,28 @@
       "job": 143069979484,
       "conclusion": "cancelled",
       "observation": "9 minute job timeout during apt; no browser build/test or artifact"
+    },
+    {
+      "source": "1dfbca338ff75578f8aa286fe3667f66b02e50b7",
+      "run": 46770843056,
+      "job": 143083616834,
+      "conclusion": "failure",
+      "observation": "Product fallback and focus/overlap/reload assertions passed normal; fixture failed to accept native close confirmation, therefore no fresh ready. Fixed test harness only; product blob unchanged."
+    },
+    {
+      "source": "79f102fbf7a93b54d56f65aec6d5edc6756ccb6a",
+      "run": 46771260493,
+      "job": 143085057739,
+      "conclusion": "success",
+      "kind": "native GTK3/WebKitGTK 2.52.6 Linux",
+      "observation": "Both normal and private extended native trials; make all, 21 mock DOM cases, Python compile, strict GTK clipboard-owner C compile, real Xvfb/openbox sandbox test passed",
+      "artifact": 15552322288
+    },
+    {
+      "source": "a3ff6f8026495291d80b136369abdfcce6070b7d",
+      "run": 46771515587,
+      "conclusion": "pending",
+      "kind": "Windows WebView2 related popup gate"
     }
   ],
   "artifacts": [
@@ -245,71 +277,90 @@
       "id": 15549425529,
       "sha256": "92e6661812b737d11acb9346462518cbd7e7b63d208ddebc88db86dcb53bd5f6",
       "bytes": 1082
+    },
+    {
+      "id": 15551817336,
+      "sha256": "eb6148129a3765d95a1b7431f338667ece34b3ac3b4b4d9f7b59753dfa384720",
+      "bytes": 1964,
+      "scope": "failed fixture evidence"
+    },
+    {
+      "id": 15552322288,
+      "sha256": "a94c8a444ebe990d587bc82c85f9290244b7f887910e183d3d2ef5aa5ff0a21c",
+      "bytes": 2513,
+      "scope": "passing native extended compatibility evidence"
     }
   ],
   "metrics": [],
   "handoff": {
     "base": "62750460274af8402772f0d025a2d16550be2680",
-    "tip": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
-    "tree": "e9428f5a1dbbbb82b62c7bad77c1f5155eede5fc",
-    "files": [
-      {
-        "path": ".github/workflows/swarm-w2-clipboard.yml",
-        "blob": "8109887ee3852244981ce105c9ab6510cca74edf",
-        "status": "added",
-        "additions": 41,
-        "deletions": 0
-      },
-      {
-        "path": "browser.c",
-        "blob": "0b8f84c90e7abbcde7bdee43dd8f7a2354bfa87f",
-        "status": "modified",
-        "additions": 65,
-        "deletions": 14
-      },
-      {
-        "path": "tools/compatibility-fixture.py",
-        "blob": "9666f5b4d28a7d139aa39fff10e43358a70564bb",
-        "status": "modified",
-        "additions": 86,
-        "deletions": 14
-      },
-      {
-        "path": "tools/swarm-w2-clipboard-owner.c",
-        "blob": "ce4d4053e06fcaaf684547fce373b7532cec3fc2",
-        "status": "added",
-        "additions": 40,
-        "deletions": 0
-      },
-      {
-        "path": "tools/swarm-w2-extended-fixture.py",
-        "blob": "d834b9a4bca9134e63843600054ddffc7a8eb3a1",
-        "status": "added",
-        "additions": 317,
-        "deletions": 0
-      },
-      {
-        "path": "tools/test_swarm_w2_paste.py",
-        "blob": "fd0d86d188cffb8d8150c5fd0b7b4d2b832b1107",
-        "status": "added",
-        "additions": 10,
-        "deletions": 0
-      }
-    ],
-    "verified_browser_preimage": "ba3c99eec953403f72266e5fc77221d2cd9b7e75",
-    "candidate_runtime_commit": "76cdbd77ea17524bbe8b6baf1b3e76dac7c938db",
-    "native_run": 46766919717,
-    "native_job": 143069979484,
-    "safe_to_integrate": false,
-    "checks": [
-      "make all",
-      "python3 tools/test_swarm_w2_paste.py",
-      "cc -std=c11 -Wall -Wextra -Werror tools/swarm-w2-clipboard-owner.c -o /tmp/swarm-w2-owner $(pkg-config --cflags --libs gtk+-3.0)",
-      "AETHER_W2_OWNER=/tmp/swarm-w2-owner python3 -u tools/swarm-w2-extended-fixture.py (within ordinary-user Xvfb/openbox, sandbox enabled)"
-    ],
-    "limitations": "Expanded fixture staged separately to avoid canceling active run; native helper/build/extended fixture not yet executed. No W2 native fix accepted.",
-    "integration_order": "Retain historical fallback on integration. After green native result, review and import only scoped product/test diff, excluding lane-only CI and duplicate staged fixture.",
-    "rollback": "Do not import W2 runtime; current integration retains known historical fallback. If later imported and regression occurs, revert only scoped W2 patch."
+    "tip": "a3ff6f8026495291d80b136369abdfcce6070b7d",
+    "linux": {
+      "tested_tip": "79f102fbf7a93b54d56f65aec6d5edc6756ccb6a",
+      "tree": "64603d900e37ff6c8d3f062cf08b24d32dc5bf28",
+      "files": [
+        {
+          "path": "browser.c",
+          "blob": "0b8f84c90e7abbcde7bdee43dd8f7a2354bfa87f",
+          "additions": 65,
+          "deletions": 14
+        },
+        {
+          "path": "tools/swarm-w2-clipboard-owner.c",
+          "blob": "ce4d4053e06fcaaf684547fce373b7532cec3fc2",
+          "additions": 40,
+          "deletions": 0
+        },
+        {
+          "path": "tools/swarm-w2-extended-fixture.py",
+          "blob": "5a338b033f18db717c4055eb340f3013d84585c9",
+          "additions": 342,
+          "deletions": 0
+        },
+        {
+          "path": "tools/test_swarm_w2_paste.py",
+          "blob": "fd0d86d188cffb8d8150c5fd0b7b4d2b832b1107",
+          "additions": 10,
+          "deletions": 0
+        }
+      ],
+      "verified_browser_preimage": "ba3c99eec953403f72266e5fc77221d2cd9b7e75",
+      "safe_to_review_and_integrate": true,
+      "run": 46771260493,
+      "job": 143085057739,
+      "artifact": 15552322288,
+      "import": "Apply only browser.c clipboard function-region changes (do not overwrite combined version string or W1 edits). Use exact extended fixture and owner/mock test blobs; do not cherry-pick full lane history, duplicate compatibility-fixture.py, or lane workflows. Combined native regression mandatory.",
+      "checks": [
+        "make all",
+        "python3 tools/test_swarm_w2_paste.py",
+        "python3 -m py_compile tools/swarm-w2-extended-fixture.py",
+        "cc -std=c11 -Wall -Wextra -Werror tools/swarm-w2-clipboard-owner.c -o $RUNNER_TEMP/swarm-w2-owner $(pkg-config --cflags --libs gtk+-3.0)",
+        "AETHER_W2_OWNER=$RUNNER_TEMP/swarm-w2-owner AETHER_COMPAT_REPORT=$PWD/w2-evidence/compatibility.json python3 -u tools/swarm-w2-extended-fixture.py within ordinary-user sandbox-enabled Xvfb/openbox"
+      ]
+    },
+    "windows": {
+      "source_commit": "34d3cb319a9b730438f2452a5962b832a05c4271",
+      "workflow_tip": "a3ff6f8026495291d80b136369abdfcce6070b7d",
+      "files": [
+        {
+          "path": ".github/workflows/swarm-w2-windows-popup.yml",
+          "blob": "e025ca89763ae0a88083e213a542a24eb51bb5f7",
+          "additions": 71,
+          "deletions": 0
+        },
+        {
+          "path": "windows/BrowserWindow.cs",
+          "blob": "077c91f3659f3b16c2c5881a7f930e3a72c16302",
+          "additions": 94,
+          "deletions": 31
+        }
+      ],
+      "preimage": "7b1859a6e048c6743ca228640ea30a02df466497",
+      "run": 46771515587,
+      "safe_to_integrate": false
+    },
+    "rollback": "Revert only scoped Linux clipboard patch if combined regression fails; preserve prior historical fallback. Do not import Windows pending candidate.",
+    "metrics": "Compatibility verified; performance not measured."
   },
   "production_authorized": false,
   "cycle": 3
