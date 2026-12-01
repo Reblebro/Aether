@@ -22,6 +22,10 @@ def main():
     try:
         slot=b.active(root);args=ns.args
         if args and args[0]=="--":args=args[1:]
+        if args==["--media-diagnostics"]:
+            diagnostic=slot/"photon_diagnostics.py"
+            if not diagnostic.is_file():raise ValueError("active bundle lacks Photon diagnostics")
+            os.execv(sys.executable,[sys.executable,str(diagnostic)])
         if args==["--bundle-status"]:
             print(json.dumps(b.pointer(root),sort_keys=True));return
         if args and args[0] in ("--calibrate-text","--calibration-status","--calibrated-launch"):
