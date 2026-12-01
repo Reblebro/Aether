@@ -6,6 +6,7 @@ import json
 import pathlib
 import runpy
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
@@ -26,6 +27,18 @@ def verify(path, expected, git_blob=False):
               if git_blob else hashlib.sha256(data).hexdigest())
     if digest != expected:
         raise ValueError(f'identity mismatch: {path.name}')
+
+
+def repair_profile_flag(source):
+    """Correct the frozen harness's boolean/path collision; reject changed preimages."""
+    old = 'def trial(server,label,binary,count,repeat,software=False,use_scope=False,profile=False):'
+    new = old.replace('profile=False', 'profile_requested=False')
+    condition = 'if profile and phase=="scroll" and perf is None and loc is not None and label.startswith("Aether"):'
+    if source.count(old) != 1 or source.count(condition) != 1:
+        raise ValueError('unexpected frozen profiling preimage')
+    corrected = source.replace(old, new).replace(condition, condition.replace('if profile and', 'if profile_requested and'))
+    compile(corrected, '<corrected benchmark>', 'exec')
+    return corrected
 
 
 def guard(attempts, event, args):
@@ -87,11 +100,22 @@ def main():
     sys.addaudithook(lambda event, args: guard(attempts, event, args))
     sys.argv = [str(a.harness), '--aether', str(a.candidate.resolve()), '--baseline', str(a.baseline.resolve()), '--aether-only', '--aether-software', '--baseline-software', '--repeats', '5', '--sizes', *map(str, SIZES), '--output', str(a.output.resolve())]
     code = 0
-    try:
-        runpy.run_path(str(a.harness), run_name='__main__')
-    except SystemExit as exc:
-        code = exc.code
-    result = audit(json.loads(a.output.read_text()))
+    source = repair_profile_flag(a.harness.read_text())
+    corrected_sha = hashlib.sha256(source.encode('utf-8')).hexdigest()
+    with tempfile.TemporaryDirectory(prefix='aether-w3-harness-') as tmp:
+        patched = pathlib.Path(tmp) / a.harness.name
+        patched.write_text(source, encoding='utf-8')
+        patched.with_name('photon-competitive-fixture.html').write_bytes(a.harness.with_name('photon-competitive-fixture.html').read_bytes())
+        try:
+            runpy.run_path(str(patched), run_name='__main__')
+        except SystemExit as exc:
+            code = exc.code
+    raw = json.loads(a.output.read_text())
+    raw['harness_provenance'] = {'frozen_git_blob': HARNESS_BLOB, 'executed_sha256': corrected_sha,
+                                 'repair': 'separate profile_requested boolean from isolated profile path'}
+    a.output.write_text(json.dumps(raw, indent=2, allow_nan=False) + '\n')
+    result = audit(raw)
+    result['harness_provenance'] = raw['harness_provenance']
     result['profiling_attempts'] = len(attempts)
     result['clean_gate'] = result['clean_gate'] and not attempts and code == 0
     a.output.with_name('vector-audit.json').write_text(json.dumps(result, indent=2, allow_nan=False) + '\n')

@@ -55,6 +55,25 @@ class TestVector(unittest.TestCase):
         d=receipt();d['provenance']['binary_sha256']['Aether']='0'*64
         with self.assertRaises(ValueError):v.audit(d)
 
+    def test_profile_flag_collision(self):
+        source = '''def trial(server,label,binary,count,repeat,software=False,use_scope=False,profile=False):
+    profile = pathlib.Path("profile")
+    phase, perf, loc = "scroll", None, True
+    if profile and phase=="scroll" and perf is None and loc is not None and label.startswith("Aether"):
+        return True
+    return False
+'''
+        ns={'pathlib':pathlib}
+        exec(source, ns)
+        self.assertTrue(ns['trial'](None,'Aether',None,30,1,False,True,False))
+        exec(v.repair_profile_flag(source), ns)
+        self.assertFalse(ns['trial'](None,'Aether',None,30,1,False,True,False))
+        self.assertTrue(ns['trial'](None,'Aether',None,30,1,False,True,True))
+        self.assertFalse(ns['trial'](None,'Aether baseline',None,30,1,False,True,False))
+
+    def test_repair_requires_exact_preimage(self):
+        with self.assertRaises(ValueError):v.repair_profile_flag('def trial(): pass')
+
     def test_guard(self):
         attempts=[]
         v.guard(attempts,'subprocess.Popen',('/usr/bin/true',))
