@@ -4,7 +4,7 @@ The Aether will allow you to browse the internet without bloat.
 
 A native C/GTK3 browser with a deep-space interface, manual tab suspension and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
-## Linux preview (0.2.10)
+## Linux preview (0.2.11)
 
 Close previous instances before installing. On Pop!_OS 24.04 or Ubuntu 24.04, run `bash install-linux.sh`. Launch Aether with `~/.local/bin/aether`. The existing v0.2 profile and launcher paths remain compatible. No server or DNS changes are made.
 
@@ -17,6 +17,10 @@ Sleep tabs manually; unsaved forms, scripts, scroll and media state may be lost.
 Precision orbital instrument artwork with an additional segmented scale and alignment reticles, a compact navigation console, an explicit connection-state indicator, and local engine/storage status cards. The artwork redraws on GTK expose/resize; no animation timers or browser renderer are added. HTTPS in the indicator describes the URL scheme, not a guarantee of website safety. Existing sessions and automatic update policy are unchanged. The new interface has not yet been compiled or visually tested in this development session.
 
 The native start page includes a ChatGPT shortcut to https://chatgpt.com/. It does not preload the site, store credentials itself, or bypass login. Account sign-in, authentication redirects and site functionality have not yet been verified with live WebKit.
+
+## Live interface updates (0.2.11)
+
+While a regular browser window is open, Aether checks a fixed public GitHub HTTPS palette file every 15 seconds, asynchronously. The only remotely configurable values are three validated RGB colors (accent, dark panel, border); malformed data or failures retain the last valid appearance for the current process. No downloaded CSS, scripts or executable code is accepted by this channel, and web pages and tabs are not reloaded. The request sends no browsing history, cookies or credentials; GitHub still receives normal connection metadata. Private mode and self-tests skip polling. GitHub caching and connection delays can make delivery slower than the poll interval. The native binary and engine still require a new launch to activate updates. The installer includes curl; no new persistent service is added. Native palette parsing and application smoke assertions are included but not yet run for this revision.
 
 ## Connection security (experimental)
 
