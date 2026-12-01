@@ -1,0 +1,27 @@
+name: Linux managed activation prototype
+on:
+  push:
+    branches: [competitive/linux-activation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transaction:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth
+      - run: python3 -m unittest -v test_update_aether test_preview_channel test_managed_activation
+      - name: Verify real prior and candidate versions with sandbox enabled
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          git worktree add --detach "$RUNNER_TEMP/aether-035" bc29316734a0326490a9a5069e29ffd6c593ef9d
+          make -C "$RUNNER_TEMP/aether-035" all
+          make all
+          xvfb-run -a python3 -u tools/activation-real.py "$RUNNER_TEMP/aether-035/aether" ./aether
