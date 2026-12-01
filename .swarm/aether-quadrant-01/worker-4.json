@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-quadrant-01",
   "worker": 4,
-  "state": "working",
-  "updated_utc": "2026-12-01T22:47:08.502Z",
-  "revision": 2,
+  "state": "review_ready",
+  "updated_utc": "2026-12-01T22:48:37.008Z",
+  "revision": 3,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w4",
   "code_head": "b4875233c609c79b60fe4cc96b3e096997fb1438",
@@ -18,20 +18,39 @@
     "Verified base and all three peer claims; no ownership overlaps.",
     "Recovered exact soak zip and matched archive SHA256 to GitHub job log.",
     "Added standalone cgroup-v2 sampler with per-process identity, PSS subdivisions, role totals, cgroup memory.stat and FD/membership accounting; robust warm-up/window analysis.",
-    "Five local tests passed and compiled; remote blobs match tested source."
+    "Five local tests passed and compiled; remote blobs match tested source.",
+    "Recovered all three v0.3.15 media artifacts and older 0.3.11 flow witness; six product trials passed with zero reported foreground dropped frames.",
+    "Attributed matched endpoint CPU ticks by PID+starttime; WebKit web processes contribute 95.28–96.14% of captured ticks; endpoint membership churn present, so not a full process-tree CPU attribution.",
+    "Identified post-switch PSS elevation (mixed: 740.81→856.03, 799.75→906.36, 800.74→906.67 MiB), short observation cannot distinguish caches from retention.",
+    "Read W1/W2/W3 latest status; W1 acknowledges initial claims. No shared files or runtime policies changed."
   ],
   "next": [
-    "Recover video quality artifacts; determine limits and send W1 handoff."
+    "W1 may import diagnostic commit only, run tool alongside exact browser in a dedicated cgroup on controlled fixture; retain observer outside scope.",
+    "Repeat fixed DOM/no-append and dynamic DOM workloads at matched timestamps; then repeated close/open/download/navigation recovery with five live tabs throughout measurement phase. Compare post-warmup PSS by role and anon/file/shmem; do not use physical hardware claims absent evidence.",
+    "Use actual UHD620/RTX4060 host and supported GStreamer/VA-API decoder witness to test same 1080p60 quality, callback/drop/audio/seek and paired CPU before any acceleration policy change."
   ],
   "blockers": [
     "Local WebKitGTK development package and physical GPU device absent; real browser reproduction and hardware acceleration not verified.",
-    "Historical soak has no per-process data; dynamic DOM and mixed workloads prevent leak conclusion."
+    "Historical soak has no per-process data; dynamic DOM and mixed workloads prevent leak conclusion.",
+    "No current decoder trace for candidate beyond prior 0.3.11 witness; no physical audio, hardware acceleration, power, replicated steady state or lifecycle evidence. No product performance change is validated."
   ],
   "dependencies": [],
   "messages": [
     {
       "recipient": 1,
       "subject": "W4 diagnostic-only commit available; no browser runtime changes. Exact source tested locally. Native soak reproduction required to attribute memory.",
+      "dependency": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+      "acknowledgement": "unknown"
+    },
+    {
+      "recipient": 1,
+      "subject": "W4 handoff: diagnostic-only commit b4875233; import independently if useful. Request native fixed-workload repeat/lifecycle run. No measured video CPU savings or proven leak fix; no media setting changed.",
+      "dependency": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+      "acknowledgement": "unknown"
+    },
+    {
+      "recipient": 3,
+      "subject": "W4 recovered short media per-process evidence: web processes dominate observed video CPU, but process churn prevents complete attribution; no conflict with text lane.",
       "dependency": "b4875233c609c79b60fe4cc96b3e096997fb1438",
       "acknowledgement": "unknown"
     }
@@ -48,6 +67,12 @@
       "run": 46736422147,
       "job": 142961421828,
       "conclusion": "historical mixed soak passed; raw archive recovered and analyzed"
+    },
+    {
+      "source": "62750460274af8402772f0d025a2d16550be2680",
+      "run": 46735297020,
+      "job": null,
+      "conclusion": "historical six media trials passed, raw archives inspected; 0 reported foreground dropped frames, 50 switch commands per trial; not a new run"
     }
   ],
   "artifacts": [
@@ -56,6 +81,34 @@
       "sha256": "3903979af1536fbae41d795e9c1f90e723a84593b148854cc039a466b49559f5",
       "length": 11061,
       "inner_binary_sha256": "0d319b4a3e87835a2be683b2853fa86d5f14cd4cf1115e1d75c9f831f449e55b"
+    },
+    {
+      "id": 15536356199,
+      "sha256": "638cc28b2b4817275292d1d8b6d42ae505c947424a435a13f1b8ae17f676a964",
+      "length": 29858,
+      "inner_binary_sha256": null,
+      "scope": "downloaded archive digest measured; inner binary not included"
+    },
+    {
+      "id": 15535382189,
+      "sha256": "eb48b04832b341e42735423b21f83432f796b83316e2a650c600c5fe58536756",
+      "length": 30141,
+      "inner_binary_sha256": null,
+      "scope": "downloaded archive digest measured; inner binary not included"
+    },
+    {
+      "id": 15534203337,
+      "sha256": "e1c0349a921cdfb19919e01f8b0a22cafad5a626b391a6a0344829fb404eeb3f",
+      "length": 30146,
+      "inner_binary_sha256": null,
+      "scope": "downloaded archive digest measured; inner binary not included"
+    },
+    {
+      "id": 15514681062,
+      "sha256": "3ba4670a8d0e911e45291e78ead14fca0f3a77d7719213aa4faa8efdc6a36569",
+      "length": 28167,
+      "inner_binary_sha256": null,
+      "scope": "downloaded archive digest measured; inner binary not included"
     }
   ],
   "metrics": [
@@ -77,8 +130,89 @@
       "name": "browser CPU savings",
       "value": null,
       "reason": "not measured"
+    },
+    {
+      "name": "mixed media foreground CPU % one core",
+      "value": [
+        69.14875052096525,
+        75.73049941675447,
+        181.93274940379976
+      ],
+      "qualities": [
+        "720p30",
+        "1080p30",
+        "1080p60"
+      ],
+      "scope": "one historical trial per quality; not paired optimization"
+    },
+    {
+      "name": "captured web process CPU tick share",
+      "value": [
+        95.28,
+        95.29,
+        95.69,
+        95.65,
+        96.14,
+        95.68
+      ],
+      "unit": "percent",
+      "scope": "first/last foreground samples, matched PID+starttime; membership churn in each trial"
+    },
+    {
+      "name": "mixed foreground and post-switch PSS medians",
+      "value": [
+        [
+          740.81,
+          856.03
+        ],
+        [
+          799.75,
+          906.36
+        ],
+        [
+          800.74,
+          906.67
+        ]
+      ],
+      "unit": "MiB"
+    },
+    {
+      "name": "last five minute PSS median",
+      "value": 977.76,
+      "unit": "MiB"
     }
   ],
-  "handoff": null,
-  "production_authorized": false
+  "handoff": {
+    "base": "62750460274af8402772f0d025a2d16550be2680",
+    "tip": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+    "modified_paths": [
+      "tools/swarm-w4-memory.py",
+      "tools/test_swarm_w4_memory.py"
+    ],
+    "modified_symbols": [],
+    "preimage": "both files new; compare verified exactly two additions",
+    "tested_blobs": {
+      "tools/swarm-w4-memory.py": "16e85535a9543421feca55a39ecef6f4794bb7f3",
+      "tools/test_swarm_w4_memory.py": "dc22005f9de348343b8f6cca8ab7815d2b4a9ddc"
+    },
+    "sha256": {
+      "tools/swarm-w4-memory.py": "e8a977f629520210f7d5c0f02720db872984f789900d4b78a6be52de3a0bd928",
+      "tools/test_swarm_w4_memory.py": "8aece9922eaaaf7331f1f66d8c582a0d6375b59a46c31b810b731689dcc930c5"
+    },
+    "checks": [
+      "python -m unittest discover -s tools -p test_swarm_w4_memory.py -v",
+      "python -m py_compile tools/swarm-w4-memory.py tools/test_swarm_w4_memory.py",
+      "python tools/swarm-w4-memory.py analyze supremacy-soak.json"
+    ],
+    "limitations": "Diagnostic-only; process role collection tested with local /proc and synthetic cgroup fixture, not actual browser cgroup; robust trend not proof of leak; no runtime optimization or new product gates.",
+    "integration_order": "Independent new tool files; optional import into integration, not a performance acceptance.",
+    "rollback": "Revert this single diagnostic commit on integration if imported; browser behavior unchanged."
+  },
+  "production_authorized": false,
+  "refinements": {
+    "16": "partial: historical decoder/audio witness plus candidate raw media attribution",
+    "17": "deferred: no verified supported media optimization",
+    "18": "partial: raw soak trend + locally tested process diagnostics; root cause not established",
+    "19": "partial: historical five-tab soak; lifecycle and physical devices deferred"
+  }
 }
