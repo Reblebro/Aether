@@ -1,0 +1,233 @@
+{
+  "candidate": {
+    "version": "0.3.9",
+    "commit": "51cbf789ba56a46fca7be70031afa87f30f383a5",
+    "run": 46595237194,
+    "linux_artifact": 15461058234,
+    "size": 101808,
+    "sha256": "f698ed34502bc62f39516e47c60f8a02740624f2353766c9071e41bb83c2840e",
+    "windows_artifact": 15461820200,
+    "published": false
+  },
+  "published": "v0.3.8-preview.1",
+  "stable": "v0.2.13",
+  "calibration": {
+    "run": 46595237279,
+    "artifact": 15460704602,
+    "accepted": true,
+    "trials": 20,
+    "short_cpu": [
+      134.491,
+      20.342
+    ],
+    "long_cpu": [
+      211.795,
+      23.989
+    ],
+    "long_pss": [
+      464.719,
+      309.605
+    ],
+    "long_cpu_ranges": [
+      [
+        209.34,
+        213.639
+      ],
+      [
+        23.39,
+        25.732
+      ]
+    ],
+    "long_p99": [
+      20,
+      17
+    ]
+  },
+  "media": {
+    "run": 46595237194,
+    "artifacts": [
+      15460754766,
+      15461297911,
+      15461422064
+    ],
+    "cpu_720p30": [
+      85.581,
+      83.609
+    ],
+    "cpu_1080p30": [
+      57.415,
+      56.044
+    ],
+    "cpu_1080p60": [
+      178.574,
+      177.045
+    ],
+    "pss_1080p60": [
+      855.52,
+      799.583
+    ],
+    "order": "default,mixed; single trial per mode"
+  },
+  "competitors": {
+    "commit": "fa78b43225c2932fd6383e64d067faa93b07a4df",
+    "run": 46595077520,
+    "version": "0.3.8",
+    "functional_trials": 120,
+    "logical_cpus": 4,
+    "long": {
+      "Firefox": {
+        "artifact": 15461686017,
+        "cpu": [
+          19.159,
+          33.263
+        ],
+        "valid_cpu": [
+          4,
+          5
+        ],
+        "pss": [
+          307.657,
+          664.513
+        ],
+        "startup": [
+          574.491,
+          1530.047
+        ]
+      },
+      "Chrome": {
+        "artifact": 15460994185,
+        "cpu": [
+          17.872,
+          38.225
+        ],
+        "valid_cpu": [
+          5,
+          5
+        ],
+        "pss": [
+          308.377,
+          599.462
+        ],
+        "startup": [
+          594.931,
+          684.085
+        ]
+      },
+      "Edge": {
+        "artifact": 15460404429,
+        "cpu": [
+          25.539,
+          45.264
+        ],
+        "pss": [
+          308.34,
+          null
+        ],
+        "startup": [
+          787.44,
+          1375.292
+        ]
+      },
+      "OperaGX": {
+        "artifact": 15462145028,
+        "cpu": [
+          18.281,
+          31.77
+        ],
+        "pss": [
+          308.527,
+          null
+        ],
+        "startup": [
+          575.42,
+          1222.11
+        ]
+      },
+      "Brave": {
+        "artifact": 15462015296,
+        "cpu": [
+          20.822,
+          null
+        ],
+        "pss": [
+          307.806,
+          null
+        ],
+        "startup": [
+          727.121,
+          775.738
+        ]
+      },
+      "Safari": {
+        "artifact": 15460464482,
+        "direct_comparison": false
+      }
+    },
+    "short_cpu": {
+      "Firefox": [
+        15.507,
+        16.465
+      ],
+      "Chrome": [
+        14.419,
+        17.411
+      ],
+      "Edge": [
+        21.176,
+        15.702
+      ],
+      "OperaGX": [
+        15.526,
+        12.512
+      ]
+    },
+    "limitations": "PSS EACCES Edge/GX/Brave; Brave CPU invalid; Firefox long CPU 4 valid Aether, Chrome short CPU 3 valid Aether; RSS separate and double counts shared pages; Safari macOS Chrome bridge only"
+  },
+  "bundle": {
+    "commit": "35f74772f8daaffeb26dbf781ec6fcd8ddcc73f3",
+    "run": 46595877339,
+    "tests": 22,
+    "real_upgrade_rollback": true,
+    "dispatcher_private_launch": true,
+    "integrated": false
+  },
+  "codec": {
+    "commit": "38afa14017ffd35b376f3238fe440847655aea78",
+    "run": 46595692103,
+    "vp9": {
+      "artifact": 15461437466,
+      "cpu": [
+        92.199,
+        91.917
+      ]
+    },
+    "av1": {
+      "artifact": 15461691193,
+      "cpu": [
+        91.982,
+        92.168
+      ]
+    },
+    "h264": "pending at checkpoint"
+  },
+  "input": {
+    "commit": "f43d3ddba39f94e17b94d7b01db679b8c67453cf",
+    "run": 46596421022,
+    "artifacts": [
+      15462405568,
+      15461602259,
+      15461174119
+    ],
+    "trials": 12,
+    "events": 300,
+    "wheel5000_software": [
+      24,
+      25
+    ],
+    "wheel5000_default": [
+      27,
+      25
+    ]
+  },
+  "physical_install": false
+}
