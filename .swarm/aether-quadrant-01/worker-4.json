@@ -2,15 +2,17 @@
   "schema": 1,
   "session": "aether-quadrant-01",
   "worker": 4,
-  "state": "review_ready",
-  "updated_utc": "2026-12-01T22:48:37.008Z",
-  "revision": 3,
+  "state": "working",
+  "updated_utc": "2026-12-01T23:34:07.819Z",
+  "revision": 4,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w4",
   "code_head": "b4875233c609c79b60fe4cc96b3e096997fb1438",
   "owned_files": [
     "tools/swarm-w4-memory.py",
-    "tools/test_swarm_w4_memory.py"
+    "tools/test_swarm_w4_memory.py",
+    "tools/swarm-w4-endurance.py",
+    "tools/test_swarm_w4_endurance.py"
   ],
   "owned_symbols": [],
   "goal": "Attribute sustained media/soak memory growth with process-aware measurements; preserve quality and playback.",
@@ -25,9 +27,7 @@
     "Read W1/W2/W3 latest status; W1 acknowledges initial claims. No shared files or runtime policies changed."
   ],
   "next": [
-    "W1 may import diagnostic commit only, run tool alongside exact browser in a dedicated cgroup on controlled fixture; retain observer outside scope.",
-    "Repeat fixed DOM/no-append and dynamic DOM workloads at matched timestamps; then repeated close/open/download/navigation recovery with five live tabs throughout measurement phase. Compare post-warmup PSS by role and anon/file/shmem; do not use physical hardware claims absent evidence.",
-    "Use actual UHD620/RTX4060 host and supported GStreamer/VA-API decoder witness to test same 1080p60 quality, callback/drop/audio/seek and paired CPU before any acceleration policy change."
+    "Implement controlled fixed/growing DOM endurance and fail-closed process accounting; validate local components and recover integrated media receipts."
   ],
   "blockers": [
     "Local WebKitGTK development package and physical GPU device absent; real browser reproduction and hardware acceleration not verified.",
@@ -53,6 +53,12 @@
       "subject": "W4 recovered short media per-process evidence: web processes dominate observed video CPU, but process churn prevents complete attribution; no conflict with text lane.",
       "dependency": "b4875233c609c79b60fe4cc96b3e096997fb1438",
       "acknowledgement": "unknown"
+    },
+    {
+      "recipient": 1,
+      "subject": "Ascension W4 claims standalone endurance fixture and media receipt gates plus own sampler hardening; no browser.c or shared workflow edits. Vector baseline f46b6bf verified; request one bounded native endurance job when resources permit, do not duplicate existing media matrix.",
+      "dependency": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+      "acknowledgement": "requested"
     }
   ],
   "tests": [
@@ -214,5 +220,6 @@
     "17": "deferred: no verified supported media optimization",
     "18": "partial: raw soak trend + locally tested process diagnostics; root cause not established",
     "19": "partial: historical five-tab soak; lifecycle and physical devices deferred"
-  }
+  },
+  "cycle": 3
 }
