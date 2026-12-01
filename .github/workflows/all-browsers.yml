@@ -1,0 +1,69 @@
+name: Weightless six-browser comparison
+on:
+  push:
+    branches: [weightless/all-browsers]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux-paired:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [Firefox, Chrome, Edge, 'Opera GX', Brave]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install renderer and benchmark tools
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox mesa-utils x11-xserver-utils curl gnupg
+      - name: Install actual requested competitor
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: bash tools/competitor-install.sh "$BROWSER"
+      - name: Compile and verify sandbox
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          make all
+          python3 -m py_compile tools/competitive.py
+      - name: Five alternating paired trials per workload
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -c '
+            openbox >/tmp/aether-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/competitive.py --aether ./aether --aether-software --only "$BROWSER" --repeats 5 --sizes 30 1500
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-${{ matrix.browser }}
+          path: competitive-results.json
+          if-no-files-found: warn
+  safari-native:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Enable official Apple WebDriver
+        run: sudo safaridriver --enable
+      - name: Native Safari and Chrome page workload
+        run: |
+          python3 -m venv .bench-env
+          .bench-env/bin/pip install 'selenium>=4.35,<5'
+          .bench-env/bin/python -u tools/safari-native.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-safari-chrome
+          path: safari-native.json
+          if-no-files-found: warn

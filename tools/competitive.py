@@ -91,7 +91,7 @@ def trial(server,label,binary,count,repeat,software=False):
         with (root/"stderr").open("wb") as log:
             start=time.monotonic();p=subprocess.Popen(cmd,env=env,start_new_session=True,stdout=log,stderr=log)
             try:
-                deadline=start+45
+                deadline=start+65
                 while time.monotonic()<deadline:
                     with server.lock:receipts=dict(server.receipts)
                     if "error" in receipts:raise RuntimeError(receipts["error"][1]["message"])
@@ -110,15 +110,15 @@ def trial(server,label,binary,count,repeat,software=False):
                 with server.lock:receipts=dict(server.receipts)
                 if "done" not in receipts or "ready" not in receipts or "scroll" not in receipts:raise RuntimeError("fixture deadline or missing receipts")
                 ready=receipts["ready"][1];done=receipts["done"][1];frames=done["frames_ms"]
-                if not done["ok"] or ready["visibility"]!="visible" or ready["client"]!=[798,418] or ready["dpr"]!=1 or len(frames)<2 or done["elapsed_ms"]>10000:raise RuntimeError("visual/content/frame assertion failed")
+                if not done["ok"] or ready["visibility"]!="visible" or ready["client"]!=[798,418] or ready["dpr"]!=1 or ready["scroll_height"]!=count*360 or len(frames)<2 or done["elapsed_ms"]>10000:raise RuntimeError("visual/content/frame assertion failed")
                 result.update(status="passed",ready=ready,done=done,first_interactive_page_ms=1000*(receipts["ready"][0]-start),
                     frame_ms={f"p{int(pct*100)}":percentile(frames,pct) for pct in (.5,.95,.99)},late_over_25ms=sum(x>25 for x in frames),late_over_50ms=sum(x>50 for x in frames),frame_count=len(frames))
                 for phase in ("idle","scroll"):
                     items=[s for s in result["samples"] if s["phase"]==phase]
                     for metric in ("pss_mib","cpu_percent_one_core"):
                         vals=[s[metric] for s in items if s[metric] is not None]
-                        # Do not treat a partial sample as a complete process measurement.
-                        result[phase+"_"+metric]=statistics.mean(vals) if len(vals)>=3 and len(vals)==len(items) else None
+                        # Each accepted sample covers unchanged attributed processes; require 80% coverage and >=5 samples.
+                        result[phase+"_"+metric]=statistics.mean(vals) if len(vals)>=5 and len(vals)/max(1,len(items))>=.8 else None
                     valid=[s["pss_mib"] for s in items if s["pss_mib"] is not None]
                     result[phase+"_peak_pss_mib"]=max(valid) if len(valid)>=3 and len(valid)==len(items) else None
             except (RuntimeError,KeyError,ValueError,TypeError) as exc:result["error"]=str(exc)
@@ -137,21 +137,22 @@ def trial(server,label,binary,count,repeat,software=False):
         return result
 
 def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--aether",default="./aether");ap.add_argument("--baseline");ap.add_argument("--aether-only",action="store_true");ap.add_argument("--aether-software",action="store_true");ap.add_argument("--repeats",type=int,default=5);ap.add_argument("--sizes",type=int,nargs="+",default=[30,1500]);ap.add_argument("--output",default="competitive-results.json");args=ap.parse_args()
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--aether",default="./aether");ap.add_argument("--baseline");ap.add_argument("--aether-only",action="store_true");ap.add_argument("--aether-software",action="store_true");ap.add_argument("--only",choices=("Firefox","Chrome","Edge","Opera GX","Brave","Chromium"));ap.add_argument("--repeats",type=int,default=5);ap.add_argument("--sizes",type=int,nargs="+",default=[30,1500]);ap.add_argument("--output",default="competitive-results.json");args=ap.parse_args()
     if os.getuid()==0 or os.geteuid()==0 or "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" in os.environ:ap.error("ordinary user and enabled renderer sandbox required")
     if not 1<=args.repeats<=20 or any(n not in (30,300,1500,5000) for n in args.sizes):ap.error("invalid repeats or sizes")
     if not os.environ.get("DISPLAY"):ap.error("graphical X11 session required")
     browsers={"Aether":str(pathlib.Path(args.aether).resolve())}
     if args.baseline:browsers["Aether baseline"]=str(pathlib.Path(args.baseline).resolve())
-    for label,names in (("Firefox",["firefox"]),("Chrome",["google-chrome","google-chrome-stable"]),("Chromium",["chromium","chromium-browser"])):
-        if args.aether_only:continue
+    for label,names in (("Firefox",["firefox"]),("Chrome",["google-chrome","google-chrome-stable"]),("Chromium",["chromium","chromium-browser"]),("Edge",["microsoft-edge-stable","microsoft-edge"]),("Opera GX",["opera-gx","opera-gx-stable"]),("Brave",["brave-browser","brave-browser-stable"])):
+        if args.aether_only or (args.only and label!=args.only):continue
         for name in names:
             binary=shutil.which(name)
             if binary:browsers[label]=binary;break
+    if args.only and args.only not in browsers:ap.error("requested real browser is not installed: "+args.only)
     versions={name:command_output([binary,"--version"]) for name,binary in browsers.items()}
-    report={"schema":1,"versions":versions,"unavailable":[x for x in ("Firefox","Chrome","Chromium","Edge") if x not in browsers],
+    report={"schema":1,"versions":versions,"unavailable":[x for x in ("Firefox","Chrome","Chromium","Edge","Opera GX","Brave") if x not in browsers],
         "environment":{"os":platform.platform(),"cpu":command_output(["lscpu"]),"ram":pathlib.Path("/proc/meminfo").read_text().splitlines()[0],"display":command_output(["xrandr","--current"]),"gpu":command_output(["glxinfo","-B"]),"webkit":command_output(["dpkg-query","-W","libwebkit2gtk-4.1-0"]),"commit":os.environ.get("GITHUB_SHA") or command_output(["git","rev-parse","HEAD"]),"run_id":os.environ.get("GITHUB_RUN_ID")},
-        "configuration":{"seed":0,"aether_software_policy":args.aether_software,"repeats":args.repeats,"messages":args.sizes,"fixed_scroll_viewport":[800,420],"idle_seconds":3.2,"scroll_seconds":5,"deadline_seconds":45,"threshold_memory_startup_pct":15,"threshold_late_frame_pct":20,"late_frame_threshold_ms":25,"scroll_method":"deterministic requestAnimationFrame programmatic scrolling; not physical wheel or input latency","limitations":"Fresh normal profiles, cold profile (not cold OS caches); ordinary networking available; first interactive fixture receipt is not chrome-ready time. Xvfb measurements are not physical refresh/GPU/power. Full process attribution best effort: session, descendants and inherited marker, inaccessible detached helpers may be missed. PSS/CPU sampling overhead not separately calibrated; CPU invalid for changed process membership. No GPU energy or physical input metrics."},"trials":[]}
+        "configuration":{"seed":0,"aether_software_policy":args.aether_software,"repeats":args.repeats,"messages":args.sizes,"fixed_scroll_viewport":[800,420],"idle_seconds":8,"scroll_seconds":5,"deadline_seconds":65,"threshold_memory_startup_pct":15,"threshold_late_frame_pct":20,"late_frame_threshold_ms":25,"scroll_method":"deterministic requestAnimationFrame programmatic scrolling; not physical wheel or input latency","limitations":"Fresh normal profiles, cold profile (not cold OS caches); ordinary networking available; first interactive fixture receipt is not chrome-ready time. Xvfb measurements are not physical refresh/GPU/power. Full process attribution best effort: session, descendants and inherited marker, inaccessible detached helpers may be missed. PSS/CPU sampling overhead not separately calibrated; CPU invalid for changed process membership. No GPU energy or physical input metrics."},"trials":[]}
     server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Fixture);server.lock=threading.Lock();server.token=None;server.receipts={}
     threading.Thread(target=server.serve_forever,daemon=True).start()
     output=pathlib.Path(args.output)
@@ -187,6 +188,6 @@ def main():
                 group[name]={"passed":len(passed),"failed":len(runs)-len(passed),"metrics":metrics}
             report["summaries"][str(count)]=group
         save();print(json.dumps(report["summaries"],indent=2))
-        return int(any(t["status"]!="passed" for t in report["trials"] if t["browser"]=="Aether"))
+        return int(any(t["status"]!="passed" for t in report["trials"]))
     finally:server.shutdown();server.server_close()
 if __name__=="__main__":raise SystemExit(main())

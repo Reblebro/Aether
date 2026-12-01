@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:0;background:#17171b;color:#f1f1f1;font:15px sans-serif}
 #viewport{width:800px;height:420px;overflow:auto;scrollbar-width:none;background:#24242b;border:1px solid #888;overflow-anchor:none}
  #viewport::-webkit-scrollbar{display:none}
-article{padding:12px 18px;border-bottom:1px solid #484854}article:nth-child(2n){background:#30303b}
+article{height:360px;line-height:20px;padding:12px 18px;border-bottom:1px solid #484854}article:nth-child(2n){background:#30303b}
 pre{padding:8px;background:#15151a;white-space:pre-wrap}table{border-collapse:collapse}td{border:1px solid #777;padding:3px 8px}img{width:48px;height:48px;vertical-align:middle}
 </style>
 <div id="viewport" tabindex="0" aria-label="Conversation"><main id="messages"></main></div>
@@ -31,7 +31,7 @@ async function run(){
   const visible=box.width===800&&box.height===420&&box.bottom<=innerHeight&&box.right<=innerWidth;
   if(!visible||messages.children.length!==count||view.scrollHeight<=view.clientHeight)throw Error("fixture viewport or content invalid");
   await report("ready",{count,viewport:[box.width,box.height],client:[view.clientWidth,view.clientHeight],window:[innerWidth,innerHeight],dpr:devicePixelRatio,screen:[screen.width,screen.height],visibility:document.visibilityState,images:document.images.length,scroll_height:view.scrollHeight,dom_nodes:document.querySelectorAll("*").length,ua:navigator.userAgent});
-  await new Promise(r=>setTimeout(r,3200));
+  await new Promise(r=>setTimeout(r,8000));
   await report("scroll");
   let start=await raf(),prev=start,added=0,positions=[];
   const initialTasks=tasks.length;
