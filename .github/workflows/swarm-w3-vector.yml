@@ -1,0 +1,63 @@
+name: Swarm W3 Vector clean text baseline
+on:
+  push:
+    branches: [swarm/aether-quadrant-01/w3]
+    paths: [tools/swarm-w3-vector.py, tools/test_swarm_w3_vector.py, .github/workflows/swarm-w3-vector.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: swarm-w3-vector
+  cancel-in-progress: false
+jobs:
+  paired-text:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 51be526ec00b11423132793902b9ac51b23f02f1
+          path: frozen-harness
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools -p test_swarm_w3_vector.py -v
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-0t64 libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool bubblewrap mesa-utils
+      - name: Recover exact historical runtime artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p w3-evidence
+          gh api repos/Reblebro/Aether/actions/artifacts/15531197350/zip > old.zip
+          gh api repos/Reblebro/Aether/actions/artifacts/15533978360/zip > new.zip
+          echo '02f20c84891b95cd17dad91e25f2c77994219624b560799fd75dc901d306242c  old.zip' | sha256sum -c
+          echo '69d775aacc2cf035015240f4191358b5462d70f52deb03dcd14b45b8468b36f6  new.zip' | sha256sum -c
+          python3 - <<'PY'
+          import pathlib,zipfile
+          for src,dst in [('old.zip','old-aether'),('new.zip','aether')]:
+              with zipfile.ZipFile(src) as z:
+                  assert z.namelist()==['aether-linux-x86_64']
+                  pathlib.Path(dst).write_bytes(z.read('aether-linux-x86_64'))
+          PY
+          chmod 700 old-aether aether
+      - name: Clean paired native text trials
+        run: |
+          set -eu
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/w3-vector-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/swarm-w3-vector.py --harness frozen-harness/tools/photon-competitive.py --baseline ./old-aether --candidate ./aether --output w3-evidence/competitive-results.json
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swarm-w3-vector-paired-text
+          path: w3-evidence/
+          if-no-files-found: warn
