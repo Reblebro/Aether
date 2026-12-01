@@ -8,7 +8,7 @@ if ! command -v curl >/dev/null || ! command -v python3 >/dev/null || ! command 
 fi
 make clean
 make core-test render-test all
-python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation
+python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation test_calibration
 if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
   G_DEBUG=fatal-warnings ./aether --self-test-ui
   G_DEBUG=fatal-warnings ./aether --private --self-test-ui
@@ -24,10 +24,17 @@ trap 'rm -f -- "$tmp"' EXIT
 install -m 700 aether "$tmp"
 mv -fT -- "$tmp" "$root/aether"
 install -m 600 update_aether.py preview_channel.py managed_activation.py README.md "$root/"
+mkdir -p "$root/tools"
+install -m 600 tools/calibrate.py tools/competitive.py tools/conversation-fixture.html "$root/tools/"
 cat > "$HOME/.local/bin/aether" <<'LAUNCH'
 #!/usr/bin/env bash
 root="$HOME/.local/share/aether"
 case "${1:-}" in
+  --calibrate-text|--calibration-status|--calibrated-launch)
+    mode="$1"; shift
+    [[ ! -e "$root/activation-journal.json" && ! -L "$root/activation-journal.json" ]] || exit 1
+    case "$mode" in --calibrate-text) op=calibrate;; --calibration-status) op=status;; *) op=launch;; esac
+    exec python3 "$root/tools/calibrate.py" --binary "$root/aether" --receipt "$root/calibration.json" --report "$root/calibration-results.json" "$op" "$@" ;;
   --update-channel) [[ $# == 2 ]] || exit 2; exec python3 "$root/update_aether.py" --channel "$2";;
   --update-status) [[ $# == 1 ]] || exit 2; exec python3 "$root/update_aether.py" --status;;
   --apply-staged) [[ $# == 1 ]] || exit 2; exec python3 "$root/update_aether.py" --apply-staged;;
