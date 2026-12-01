@@ -1,0 +1,158 @@
+{
+  "candidate": {
+    "commit": "90a92900b638de33357a4f543ec582b823456183",
+    "version": "0.3.10",
+    "binary": "b79f79a8b9504b7acc267d36c6477cd59593420763cd88e49b024bf85f7abf54",
+    "size": 106176,
+    "linux_artifact": 15466587293,
+    "windows_artifact": 15465903392,
+    "run": 46607442558,
+    "publication": "skipped",
+    "core": 105,
+    "lookalikes": 100000,
+    "policy": 32,
+    "python": 51
+  },
+  "baseline": {
+    "commit": "51cbf789ba56a46fca7be70031afa87f30f383a5",
+    "binary": "f698ed34502bc62f39516e47c60f8a02740624f2353766c9071e41bb83c2840e",
+    "artifact": 15461058234
+  },
+  "native": {
+    "commit": "7f53cf64f4e9daaab3c91562d4191dc01d056868",
+    "run": 46607052027,
+    "environment": "Ubuntu26.04 Xvfb llvmpipe GStreamer1.28.2 4 cores, no VAAPI/DRM; synchronized null audio",
+    "viewport": [
+      800,
+      420
+    ],
+    "cpu_metric": "process plus dedicated Xvfb percent of one core",
+    "h264": {
+      "artifact": 15467166724,
+      "zip_sha256": "05927d52022e28780518e8d858554b51413fbdfaa4f979d4a29aa5d94b19a979",
+      "x11": [
+        47.023,
+        47.935,
+        45.584
+      ],
+      "gl": [
+        362.541,
+        361.693,
+        360.024
+      ],
+      "prescale_gl": [
+        133.705,
+        134.319,
+        133.982
+      ],
+      "frames_x11": [
+        1800,
+        1800,
+        1800
+      ],
+      "frames_gl": [
+        1507,
+        1504,
+        1498
+      ],
+      "frames_prescale": [
+        1801,
+        1801,
+        1801
+      ],
+      "gl_failed": 3,
+      "decoder": "avdec_h264, I420 1920x1080 SystemMemory"
+    },
+    "vp9": {
+      "artifact": 15467075977,
+      "sha256": "57bbee636348b1644d5a71ed5abc698d0e8ce584faa88a4e42f339b53ec6c739",
+      "cpu": [
+        25.877,
+        114.343,
+        68.491
+      ],
+      "decoder": "vp9dec",
+      "one_trial_each": true
+    },
+    "av1": {
+      "artifact": 15467240525,
+      "sha256": "d22693482ed703b6b068499bf4181d701515ebd6149905164880cd85893ab7ec",
+      "cpu": [
+        21.167,
+        111.901,
+        68.369
+      ],
+      "decoder": "av1dec",
+      "one_trial_each": true
+    }
+  },
+  "product_media": {
+    "run": 46607442558,
+    "order": "default,mixed; one independent trial per quality/mode",
+    "cpu": {
+      "720p30": [
+        68.967,
+        69.138
+      ],
+      "1080p30": [
+        64.913,
+        65.885
+      ],
+      "1080p60": [
+        180.959,
+        183.044
+      ]
+    },
+    "pss": {
+      "720p30": [
+        782.064,
+        743.92
+      ],
+      "1080p30": [
+        846.915,
+        799.402
+      ],
+      "1080p60": [
+        847.531,
+        804.089
+      ]
+    },
+    "artifacts": [
+      15467321301,
+      15467036986,
+      15465923544
+    ]
+  },
+  "distribution": {
+    "run": 46607442563,
+    "artifact": 15466876255,
+    "manifest": "8db309d2e60c463416a67e2ae19f271130e3a24784e75eccc4937da0507b462a",
+    "archive": "c952403bfc220d8d48af18be35921fdfebeddb31fbcc1c6e77224bc288ff2c19",
+    "archive_bytes": 64435,
+    "files": 12,
+    "historical_pass": 4,
+    "helper_sha256": "0cfa54eaf8e422698d1500530d9d38a39381c1d1de1d4bd96e8c09dd793f481d",
+    "actual_device": false
+  },
+  "pending": {
+    "browser_pair": {
+      "run": 46605716885,
+      "job": 142497857407,
+      "commit": "491d89b8c3a34f7af9f33a66d6f0945fd281640b"
+    },
+    "competitive": {
+      "run": 46607844334,
+      "commit": "5ab0d57dcf98fc227a56cf5820a22ada018a78fe"
+    },
+    "gtk4": {
+      "run": 46608234125,
+      "commit": "49482a2d2d05f225429f6bcdf1c73b1ac97bc531"
+    }
+  },
+  "physical_gpu": null,
+  "active_webkit_decoder": null,
+  "power": null,
+  "youtube": null,
+  "published": "v0.3.8-preview.1",
+  "stable": "v0.2.13"
+}
