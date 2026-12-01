@@ -12,10 +12,12 @@ MEDIA="""<!doctype html><meta charset=utf-8><title>Weightless media</title>
 <video id=v controls preload=auto src="/clip.mp4"></video><button id=start>Start controlled playback</button>
 <script>
 const v=document.querySelector('#v'), b=document.querySelector('#start');
-let waits=0, seeks=0;
+let waits=0, seeks=0, stalls=0, presented=0, lastMedia=null, lastCallback=null, callbackGaps=0;
+v.addEventListener('stalled',()=>stalls++);
+if(v.requestVideoFrameCallback){const cb=(now,meta)=>{presented=meta.presentedFrames;if(lastCallback!==null&&now-lastCallback>100)callbackGaps++;lastCallback=now;lastMedia=meta.mediaTime;v.requestVideoFrameCallback(cb)};v.requestVideoFrameCallback(cb)}
 v.addEventListener('waiting',()=>waits++);v.addEventListener('seeked',()=>seeks++);
 function emit(kind){let q=v.getVideoPlaybackQuality?v.getVideoPlaybackQuality():null;
-fetch('/receipt',{method:'POST',body:JSON.stringify({page:'media',kind,visible:document.visibilityState,time:v.currentTime,width:v.videoWidth,height:v.videoHeight,paused:v.paused,frames:q?q.totalVideoFrames:null,dropped:q?q.droppedVideoFrames:null,ready:v.readyState,waits,seeks,error:v.error?v.error.code:null})}).catch(()=>{})}
+fetch('/receipt',{method:'POST',body:JSON.stringify({page:'media',kind,visible:document.visibilityState,time:v.currentTime,width:v.videoWidth,height:v.videoHeight,paused:v.paused,frames:q?q.totalVideoFrames:null,dropped:q?q.droppedVideoFrames:null,ready:v.readyState,waits,seeks,stalls,presented,lastMedia,callbackGaps,muted:v.muted,volume:v.volume,audioDecodedBytes:typeof v.webkitAudioDecodedByteCount==='number'?v.webkitAudioDecodedByteCount:null,error:v.error?v.error.code:null})}).catch(()=>{})}
 b.onclick=async()=>{try{await v.play();b.hidden=true;emit('playing')}catch(e){emit('play-error')}};
 v.addEventListener('loadedmetadata',()=>emit('ready'));v.addEventListener('error',()=>emit('error'));
 document.addEventListener('visibilitychange',()=>emit('visibility'));setInterval(()=>emit('sample'),1000);
@@ -52,7 +54,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if not m:self.send_error(416);return
                 lo=int(m[1]);hi=min(hi,int(m[2])) if m[2] else hi
                 if lo>hi:self.send_error(416);return
-            self.send_response(206 if header else 200);self.send_header('Content-Type','video/mp4');self.send_header('Accept-Ranges','bytes')
+            self.send_response(206 if header else 200);self.send_header('Content-Type','video/mp4' if self.server.clip.suffix=='.mp4' else 'video/webm');self.send_header('Accept-Ranges','bytes')
             self.send_header('Content-Length',str(hi-lo+1))
             if header:self.send_header('Content-Range',f'bytes {lo}-{hi}/{size}')
             self.end_headers()
@@ -79,13 +81,14 @@ def capabilities():
         "webkit":command_output(["dpkg-query","-W","libwebkit2gtk-4.1-0"]),
         "gpu_video_engine_usage":None,"actual_decoder_identity":None,"energy":None,
         "limitations":"Capability detection only. No root, no GPU/energy measurement or decoder identity claim. X11 input driver requires visible window. No personal profile."}
-def make_clip(path,quality):
+def make_clip(path,quality,codec):
     w,h,fps=QUALITIES[quality]
-    subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","lavfi","-i",f"testsrc2=size={w}x{h}:rate={fps}","-f","lavfi","-i","sine=frequency=440:sample_rate=48000","-t","82","-c:v","libx264","-preset","ultrafast","-crf","25","-pix_fmt","yuv420p","-threads","4","-c:a","aac","-b:a","96k","-movflags","+faststart",str(path)],check=True,timeout=240)
+    enc={"h264":["-c:v","libx264","-preset","ultrafast","-crf","25","-c:a","aac","-b:a","96k","-movflags","+faststart"],"vp9":["-c:v","libvpx-vp9","-deadline","realtime","-cpu-used","8","-crf","32","-b:v","0","-c:a","libopus","-b:a","96k"],"av1":["-c:v","libsvtav1","-preset","12","-crf","35","-c:a","libopus","-b:a","96k"]}[codec]
+    subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","lavfi","-i",f"testsrc2=size={w}x{h}:rate={fps}","-f","lavfi","-i","sine=frequency=440:sample_rate=48000","-t","82","-pix_fmt","yuv420p","-threads","4",*enc,str(path)],check=True,timeout=420)
     return json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(path)]))
-def trial(binary,clip,quality,mixed,five):
+def trial(binary,clip,quality,mixed,five,baseline=False,codec='h264'):
     software=False
-    result={"quality":quality,"software_compositing":software,"mixed_text_tab":mixed,"loaded_tabs":5 if five else 1,"status":"failed","samples":[]}
+    result={"quality":quality,"codec":codec,"source":"baseline" if baseline else "candidate","software_compositing":software,"mixed_text_tab":mixed,"loaded_tabs":5 if five else 1,"status":"failed","samples":[]}
     with tempfile.TemporaryDirectory(prefix="aether-media-") as d:
         root=P(d);server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler);server.clip=clip;server.receipts=[];server.lock=threading.Lock()
         threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -94,8 +97,8 @@ def trial(binary,clip,quality,mixed,five):
         base=f"http://127.0.0.1:{server.server_port}/"
         cmd=[str(binary),*(["--software-rendering"] if software else []),"--open",base+"media"]
         others=["document","conversation","application","search"] if five else []
-        if mixed:cmd.extend(["--calibrated-text","--renderer-report"])
-        for name in others:cmd+=["--open-auto-text-tab" if mixed and name=="conversation" else "--open-tab",base+name]
+        if mixed and not baseline:cmd.extend(["--calibrated-text","--renderer-report"])
+        for name in others:cmd+=[("--open-text-tab" if baseline else "--open-auto-text-tab") if mixed and name=="conversation" else "--open-tab",base+name]
         with (root/"browser.log").open("wb") as log:
             p=subprocess.Popen(cmd,env=env,start_new_session=True,stdout=log,stderr=log);known=set();prev=None;previous_time=None
             def receipts():
@@ -133,6 +136,9 @@ def trial(binary,clip,quality,mixed,five):
                 start=wait(lambda rs:(x if (x:=latest(rs)) and x["time"]>=5 and not x["paused"] else None),20)
                 measure("foreground_video",61)
                 end=latest(receipts());result["foreground_start"]=start;result["foreground_end"]=end
+                result["foreground_stalls"]=end["stalls"]-start["stalls"];result["foreground_waits"]=end["waits"]-start["waits"];result["presented_frame_delta"]=end["presented"]-start["presented"] if end["presented"] and start["presented"] else None
+                result["frame_callback_gap_delta"]=end["callbackGaps"]-start["callbackGaps"];result["decoded_audio_byte_delta"]=end["audioDecodedBytes"]-start["audioDecodedBytes"] if end["audioDecodedBytes"] is not None and start["audioDecodedBytes"] is not None else None
+                if start["muted"] or end["muted"] or start["volume"]!=end["volume"]:raise RuntimeError("audio state differs")
                 w,h,fps=QUALITIES[quality]
                 if [end["width"],end["height"]]!=[w,h] or end["time"]-start["time"]<58 or end["paused"]:raise RuntimeError("wrong decoded dimensions or insufficient playback progress")
                 if start["frames"] is not None and end["frames"] is not None and end["frames"]>start["frames"]:
@@ -151,7 +157,7 @@ def trial(binary,clip,quality,mixed,five):
                     result["visible_pages_seen"]=sorted(set(x["page"] for x in receipts() if x["kind"]=="visibility" and x["visible"]=="visible"))
                     if len(result["visible_pages_seen"])<5:raise RuntimeError("not all live views revisited")
                     measure("post_switch",5)
-                if mixed:
+                if mixed and not baseline:
                     log.flush();diagnostic=(root/"browser.log").read_text(errors="replace")
                     if "intent=2 calibrated=1 selected=software effective=never" not in diagnostic or diagnostic.count("intent=0 calibrated=1 selected=default")<4:raise RuntimeError("mixed policy receipt missing")
                 result["status"]="passed"
@@ -173,7 +179,7 @@ def trial(binary,clip,quality,mixed,five):
                 result["metrics"][phase][metric]={"valid_samples":len(vals),"total_samples":len(rows),"median":statistics.median(vals) if len(vals)>=3 and len(vals)/len(rows)>=.8 else None,"min":min(vals) if vals else None,"max":max(vals) if vals else None}
         return result
 def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--aether",default="./aether");ap.add_argument("--diagnostics-only",action="store_true");ap.add_argument("--qualities",nargs="+",choices=QUALITIES,default=list(QUALITIES));ap.add_argument("--output",default="weightless-media.json");args=ap.parse_args()
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--aether",default="./aether");ap.add_argument("--diagnostics-only",action="store_true");ap.add_argument("--qualities",nargs="+",choices=QUALITIES,default=list(QUALITIES));ap.add_argument("--baseline");ap.add_argument("--codec",choices=("h264","vp9","av1"),default="h264");ap.add_argument("--repeats",type=int,choices=(1,2,3,5),default=1);ap.add_argument("--output",default="weightless-media.json");args=ap.parse_args()
     report={"schema":1,"environment":capabilities(),"trials":[],"fixtures":{},"aether":command_output([args.aether,"--version"])}
     out=P(args.output)
     def save():out.write_text(json.dumps(report,indent=2)+"\n")
@@ -183,9 +189,12 @@ def main():
     if any(not shutil.which(x) for x in ("ffmpeg","ffprobe","xdotool")):ap.error("optional diagnostic tools unavailable; no automatic installation")
     with tempfile.TemporaryDirectory(prefix="aether-video-") as d:
         for quality in args.qualities:
-            clip=P(d)/(quality+".mp4");report["fixtures"][quality]=make_clip(clip,quality);save()
-            for mixed in (False,True):
-                row=trial(P(args.aether).resolve(),clip,quality,mixed,True);report["trials"].append(row);save()
-                print(quality,"mixed" if mixed else "default",row["status"],row.get("error",""),json.dumps(row["metrics"]),flush=True)
+            clip=P(d)/(quality+(".mp4" if args.codec=="h264" else ".webm"));report["fixtures"][quality]=make_clip(clip,quality,args.codec);save()
+            for repeat in range(args.repeats):
+                cases=[(P(args.baseline).resolve(),True),(P(args.aether).resolve(),False)] if args.baseline else [(P(args.aether).resolve(),False)]
+                if repeat%2:cases.reverse()
+                for binary,baseline in cases:
+                    row=trial(binary,clip,quality,True,True,baseline,args.codec);row["repeat"]=repeat+1;report["trials"].append(row);save()
+                    print(quality,args.codec,row["source"],repeat+1,row["status"],row.get("error",""),json.dumps(row["metrics"]),flush=True)
     return int(any(t["status"]!="passed" for t in report["trials"]))
 if __name__=="__main__":raise SystemExit(main())
