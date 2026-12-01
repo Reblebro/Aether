@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.11 Live palette channel
+
+- Asynchronous fixed HTTPS palette checks every 15 seconds during normal browsing. Only three validated RGB values are accepted; no remotely supplied CSS or code executes. Existing native controls update without reloading tabs.
+- Private sessions and test mode skip network polling. Offline or invalid responses preserve the last good palette for the current process. GitHub CDN propagation can delay updates beyond the nominal interval.
+- Added native palette parser/application smoke assertions, and installer curl dependency. Binary and WebKit updates still activate on restart. Source committed; compilation, live sync and release publication not verified yet.
+
 ## 0.2.10 Launch-first updates and ChatGPT
 
 - Check for verified stable releases before every normal launch, with a bounded timeout and installed-version fallback. Private sessions and diagnostic commands retain their no-update behavior.
