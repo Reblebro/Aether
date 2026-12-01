@@ -4,7 +4,7 @@ The Aether will allow you to browse the internet without bloat.
 
 A native C/GTK3 browser with a deep-space interface, manual tab suspension and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
-## Linux preview (0.2.12)
+## Linux preview (0.2.13)
 
 Close previous instances before installing. On Pop!_OS 24.04 or Ubuntu 24.04, run `bash install-linux.sh`. Launch Aether with `~/.local/bin/aether`. The existing v0.2 profile and launcher paths remain compatible. No server or DNS changes are made.
 
@@ -12,11 +12,9 @@ Custom names `reble.net`, `reble.4200` and `reblebro4200.net` are local applicat
 
 Sleep tabs manually; unsaved forms, scripts, scroll and media state may be lost. Navigation history is restored where WebKit supports it. Saved session URLs are local and owner-only. Browser-engine processes may remain after a view is released. The browser is experimental; full live rendering, security and compatibility have not been validated. Do not run as root or disable the sandbox. Use a supported mainstream browser for sensitive accounts until validation is complete.
 
-## Horizon interface (0.2.9)
+## Celestial interface (0.2.13)
 
-Precision orbital instrument artwork with an additional segmented scale and alignment reticles, a compact navigation console, an explicit connection-state indicator, and local engine/storage status cards. The artwork redraws on GTK expose/resize; no animation timers or browser renderer are added. HTTPS in the indicator describes the URL scheme, not a guarantee of website safety. Existing sessions and automatic update policy are unchanged. The new interface has not yet been compiled or visually tested in this development session.
-
-The native start page includes a ChatGPT shortcut to https://chatgpt.com/. It does not preload the site, store credentials itself, or bypass login. Account sign-in, authentication redirects and site functionality have not yet been verified with live WebKit.
+Aether uses an amethyst glass navigation shell, luminous rounded controls and a native celestial start page: a starfield, violet nebula, distant planet, layered horizon and ringed central orb. The technical status cards are removed; security and connection indicators remain visible. The start-page scene is generated locally using Cairo, cached in one shared 1280x720 surface and uniformly scaled to fill the viewport without stretching. No animation timers, web renderer, extra requests, or third-party art are needed to draw it. Existing ChatGPT and project shortcuts remain available. The live palette channel can update colors independently; the new layout and artwork need the updated executable. Compilation and live visual quality have not yet been verified for this revision.
 
 ## Live interface updates (0.2.11)
 
