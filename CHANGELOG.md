@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.12 Session continuity
+
+- Automatically checkpoint open URL tabs on changes and clean window close; restore in original order as suspended tabs on normal launch. Keep manual saved sessions independent; no blank tabs, live page state or selected-tab index serialized.
+- Configure persistent non-session cookies through WebKit's local SQLite cookie manager. Keep existing website storage paths, tracking restrictions and private-session isolation. Website login expiry and session-only cookies remain outside this guarantee.
+- Prevent concurrent normal instances from overwriting recovery state. Add independent manual/automatic session-file regression checks. Build, UI integration, actual website sign-in persistence and release publication remain unverified.
+
 ## 0.2.11 Live palette channel
 
 - Asynchronous fixed HTTPS palette checks every 15 seconds during normal browsing. Only three validated RGB values are accepted; no remotely supplied CSS or code executes. Existing native controls update without reloading tabs.
