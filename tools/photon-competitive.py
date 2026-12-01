@@ -121,12 +121,14 @@ def scope_sample(loc,known,wrapper):
         return ticks,memory
     except (OSError,ValueError,KeyError):return None,None
 def display_identity():
-    wanted=os.environ.get("DISPLAY","").split(".")[0].encode()
+    wayland=os.environ.get("GDK_BACKEND")=="wayland"
+    wanted=("--socket="+os.environ.get("WAYLAND_DISPLAY","")).encode() if wayland else os.environ.get("DISPLAY","").split(".")[0].encode()
+    name="weston" if wayland else "Xvfb"
     matches=[]
     for proc in pathlib.Path("/proc").iterdir():
         if not proc.name.isdigit():continue
         try:
-            if proc.stat().st_uid!=os.getuid() or (proc/"comm").read_text().strip()!="Xvfb":continue
+            if proc.stat().st_uid!=os.getuid() or (proc/"comm").read_text().strip()!=name:continue
             if wanted not in (proc/"cmdline").read_bytes().split(b"\0"):continue
             fields=(proc/"stat").read_text().rsplit(")",1)[1].split()
             matches.append((int(proc.name),int(fields[19])))
@@ -151,7 +153,7 @@ def trial(server,label,binary,count,repeat,software=False,use_scope=False,profil
         for key in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+key+"_HOME"]=str(root/key.lower())
         profile=root/"profile";profile.mkdir()
         url=f"http://127.0.0.1:{server.server_port}/conversation?count={count}&token={token}"
-        if label.startswith("Aether"):cmd=[binary,*(['--software-rendering'] if software else []),"--open",url]
+        if label.startswith("Aether"):cmd=[binary,*(['--software-rendering'] if software else []),"--renderer-report","--open",url]
         elif label=="Firefox":cmd=[binary,"--no-remote","--profile",str(profile),"--new-window",url]
         else:cmd=[binary,"--user-data-dir="+str(profile),"--no-first-run","--no-default-browser-check","--window-size=1100,720",url]
         result={"launch_flags":[x for x in cmd[1:] if x.startswith('--') and not x.startswith('--user-data-dir') and not x.startswith('--profile')],"browser":label,"messages":count,"trial":repeat,"profile":"fresh isolated normal profile","status":"failed","samples":[]}
@@ -242,6 +244,7 @@ def trial(server,label,binary,count,repeat,software=False,use_scope=False,profil
         result["profile_cleanup_ok"]=not profile.exists()
         if not result["profile_cleanup_ok"]:
             result["status"]="failed";result["error"]="isolated profile cleanup deadline"
+        result["render_policy_receipts"]=[l for l in (root/"stderr").read_text(errors="replace").splitlines() if l.startswith("AETHER_RENDER ")][:5]
         if result["status"]!="passed":result["diagnostic"]= (root/"stderr").read_text(errors="replace")[-3000:].replace(token,"<fixture-token>")
         return result
 
@@ -249,7 +252,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--aether",default="./aether");ap.add_argument("--baseline");ap.add_argument("--photon");ap.add_argument("--profile",action="store_true");ap.add_argument("--aether-only",action="store_true");ap.add_argument("--aether-software",action="store_true");ap.add_argument("--baseline-software",action="store_true");ap.add_argument("--only",choices=("Firefox","Chrome","Edge","Opera GX","Brave","Chromium"));ap.add_argument("--repeats",type=int,default=5);ap.add_argument("--sizes",type=int,nargs="+",default=[30,1500]);ap.add_argument("--output",default="competitive-results.json");args=ap.parse_args()
     if os.getuid()==0 or os.geteuid()==0 or "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" in os.environ:ap.error("ordinary user and enabled renderer sandbox required")
     if not 1<=args.repeats<=20 or any(n not in (30,300,1500,5000) for n in args.sizes):ap.error("invalid repeats or sizes")
-    if not os.environ.get("DISPLAY"):ap.error("graphical X11 session required")
+    if not (os.environ.get("DISPLAY") or (os.environ.get("GDK_BACKEND")=="wayland" and os.environ.get("WAYLAND_DISPLAY"))):ap.error("graphical session required")
     browsers={"Aether":str(pathlib.Path(args.aether).resolve())}
     if args.baseline:browsers["Aether baseline"]=str(pathlib.Path(args.baseline).resolve())
     if args.photon:browsers["Aether Photon"]=str(pathlib.Path(args.photon).resolve())
@@ -268,7 +271,7 @@ def main():
         if not package or not package.startswith("opera-gx-stable"):ap.error("real Opera GX package not verified")
     report={"schema":1,"versions":versions,"unavailable":[x for x in ("Firefox","Chrome","Chromium","Edge","Opera GX","Brave") if x not in browsers],
         "environment":{"logical_cpus":os.cpu_count(),"locale":command_output(["locale"]),"font":command_output(["fc-match","sans-serif"]),"os":platform.platform(),"cpu":command_output(["lscpu"]),"ram":pathlib.Path("/proc/meminfo").read_text().splitlines()[0],"display":command_output(["xrandr","--current"]),"gpu":command_output(["glxinfo","-B"]),"webkit":command_output(["dpkg-query","-W","libwebkit2gtk-4.1-0"]),"commit":os.environ.get("GITHUB_SHA") or command_output(["git","rev-parse","HEAD"]),"run_id":os.environ.get("GITHUB_RUN_ID")},
-        "provenance":{"binary_sha256":{name:hashlib.sha256(pathlib.Path(binary).read_bytes()).hexdigest() for name,binary in browsers.items()},"fixture_sha256":hashlib.sha256(HTML).hexdigest()},"configuration":{"profile_only":args.profile,"order":"alternating two arms, rotated three or more arms","accounting":"delegated user cgroup-v2" if use_scope else "strict proc fallback","seed":0,"aether_software_policy":args.aether_software,"repeats":args.repeats,"messages":args.sizes,"fixed_scroll_viewport":[800,420],"idle_seconds":8,"scroll_seconds":5,"deadline_seconds":65,"threshold_memory_startup_pct":15,"threshold_late_frame_pct":20,"late_frame_threshold_ms":25,"scroll_method":"deterministic requestAnimationFrame programmatic scrolling; not physical wheel or input latency","limitations":"Fresh normal profiles, cold profile (not cold OS caches); ordinary networking available; first interactive fixture receipt is not chrome-ready time. Xvfb measurements are not physical refresh/GPU/power. Full process attribution best effort: dedicated delegated scope only; no unrelated process environment scanning. PSS/CPU sampling overhead not separately calibrated; Scoped CPU includes process churn; per-role and context-switch counters are stable-membership diagnostics only. RSS sum is a separate diagnostic, double-counts shared pages and never replaces PSS; unreadable PSS stays null with errno. Cross-phase CPU deltas excluded. Cleanup failure preserves raw receipts and is not a browser speed result. No GPU energy or physical input metrics."},"trials":[]}
+        "provenance":{"binary_sha256":{name:hashlib.sha256(pathlib.Path(binary).read_bytes()).hexdigest() for name,binary in browsers.items()},"fixture_sha256":hashlib.sha256(HTML).hexdigest()},"configuration":{"display_backend":os.environ.get("GDK_BACKEND","auto"),"profile_only":args.profile,"order":"alternating two arms, rotated three or more arms","accounting":"delegated user cgroup-v2" if use_scope else "strict proc fallback","seed":0,"aether_software_policy":args.aether_software,"repeats":args.repeats,"messages":args.sizes,"fixed_scroll_viewport":[800,420],"idle_seconds":8,"scroll_seconds":5,"deadline_seconds":65,"threshold_memory_startup_pct":15,"threshold_late_frame_pct":20,"late_frame_threshold_ms":25,"scroll_method":"deterministic requestAnimationFrame programmatic scrolling; not physical wheel or input latency","limitations":"Fresh normal profiles, cold profile (not cold OS caches); ordinary networking available; first interactive fixture receipt is not chrome-ready time. Xvfb measurements are not physical refresh/GPU/power. Full process attribution best effort: dedicated delegated scope only; no unrelated process environment scanning. PSS/CPU sampling overhead not separately calibrated; Scoped CPU includes process churn; per-role and context-switch counters are stable-membership diagnostics only. RSS sum is a separate diagnostic, double-counts shared pages and never replaces PSS; unreadable PSS stays null with errno. Cross-phase CPU deltas excluded. Cleanup failure preserves raw receipts and is not a browser speed result. No GPU energy or physical input metrics."},"trials":[]}
     server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Fixture);server.lock=threading.Lock();server.token=None;server.receipts={}
     threading.Thread(target=server.serve_forever,daemon=True).start()
     output=pathlib.Path(args.output)
