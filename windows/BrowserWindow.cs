@@ -161,7 +161,7 @@ internal sealed class BrowserWindow : Window
     private async Task RunTest()
     {
         try{
-            void Require(bool b,string m){if(!b)throw new Exception(m);}
+            void Require(bool b,string m){if(!b)throw new Exception(m);File.AppendAllText(Path.Combine(root,"assertions-"+phase+".txt"),"PASS "+m+Environment.NewLine);}
             Require(Policy.Resolve("reble.net")?.StartsWith("https://")==true,"alias");
             Require(Policy.Resolve("http://example.com")==null&&!Policy.Allowed("file:///C:/Windows/win.ini"),"navigation policy");
             if(phase=="read"){
@@ -175,7 +175,33 @@ internal sealed class BrowserWindow : Window
                 using var server=new TcpListener(IPAddress.Loopback,0);server.Start();
                 int port=((IPEndPoint)server.LocalEndpoint).Port;string uri="http://127.0.0.1:"+port+"/";
                 using var cancel=new CancellationTokenSource();
-                var serve=Task.Run(async()=>{while(!cancel.IsCancellationRequested){try{using var client=await server.AcceptTcpClientAsync(cancel.Token);using var stream=client.GetStream();using var reader=new StreamReader(stream,leaveOpen:true);string request=await reader.ReadLineAsync()??"";string? line;do{line=await reader.ReadLineAsync();}while(!string.IsNullOrEmpty(line));bool download=request.Contains("/download");string body=download?"aether download fixture":"<html><title>Aether fixture</title><body><a id='dl' href='/download'>download</a><p id='proof'>ready</p></body></html>";var bytes=Encoding.UTF8.GetBytes(body);string headers="HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: "+(download?"application/octet-stream":"text/html")+"\r\nContent-Length: "+bytes.Length+"\r\n"+(download?"Content-Disposition: attachment; filename=fixture-download.txt\r\n":"")+"\r\n";await stream.WriteAsync(Encoding.ASCII.GetBytes(headers));await stream.WriteAsync(bytes);}catch(OperationCanceledException){break;}}});
+                var serve=Task.Run(async()=>{
+                    while(!cancel.IsCancellationRequested){
+                        TcpClient client;
+                        try{client=await server.AcceptTcpClientAsync(cancel.Token);}
+                        catch(OperationCanceledException) when(cancel.IsCancellationRequested){break;}
+                        catch(SocketException) when(cancel.IsCancellationRequested){break;}
+                        using(client){
+                            try{
+                                using var stream=client.GetStream();
+                                using var requestTimeout=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
+                                requestTimeout.CancelAfter(TimeSpan.FromSeconds(4));
+                                using var reader=new StreamReader(stream,leaveOpen:true);
+                                string request=await reader.ReadLineAsync(requestTimeout.Token)??"";
+                                if(request.Length==0)continue;
+                                string? line;
+                                do{line=await reader.ReadLineAsync(requestTimeout.Token);}while(!string.IsNullOrEmpty(line));
+                                bool download=request.Contains("/download");
+                                string body=download?"aether download fixture":"<html><title>Aether fixture</title><body><a id='dl' href='/download'>download</a><p id='proof'>ready</p></body></html>";
+                                var bytes=Encoding.UTF8.GetBytes(body);
+                                string headers="HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: "+(download?"application/octet-stream":"text/html")+"\r\nContent-Length: "+bytes.Length+"\r\n"+(download?"Content-Disposition: attachment; filename=fixture-download.txt\r\n":"")+"\r\n";
+                                await stream.WriteAsync(Encoding.ASCII.GetBytes(headers),requestTimeout.Token);
+                                await stream.WriteAsync(bytes,requestTimeout.Token);
+                            }catch(IOException){/* A browser may cancel a speculative or obsolete request. */}
+                            catch(OperationCanceledException){/* Bound idle connections; browser assertions still gate success. */}
+                        }
+                    }
+                });
                 var p=Active!;await Navigate(p,uri);
                 for(int i=0;i<100;i++){await Task.Delay(150);if(await p.View!.CoreWebView2.ExecuteScriptAsync("document.getElementById('proof')?.textContent")=="\"ready\"")break;}
                 Require(await p.View!.CoreWebView2.ExecuteScriptAsync("document.getElementById('proof')?.textContent")=="\"ready\"","real local HTML rendered");
@@ -189,7 +215,7 @@ internal sealed class BrowserWindow : Window
                 for(int i=0;i<100;i++){await Task.Delay(200);if(await external.View!.CoreWebView2.ExecuteScriptAsync("document.title")=="\"Example Domain\"")break;}
                 Require(await external.View!.CoreWebView2.ExecuteScriptAsync("document.title")=="\"Example Domain\"","external HTTPS browsing");
                 Suspend(external);Require(external.View==null,"tab suspension");ClosePage(external);tabs.SelectedItem=p.Tab;Save();
-                await Task.Delay(700);cancel.Cancel();server.Stop();try{await serve;}catch(SocketException){}
+                await Task.Delay(700);cancel.Cancel();server.Stop();await serve;
             }
             File.WriteAllText(Path.Combine(root,"result-"+phase+".txt"),"PASS");Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText(Path.Combine(root,"failure.txt"),e.ToString());Application.Current.Shutdown(1);}
