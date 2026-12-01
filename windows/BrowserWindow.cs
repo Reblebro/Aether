@@ -26,7 +26,7 @@ internal sealed class BrowserWindow : Window
     private Task<CoreWebView2Environment>? environmentTask;
     private bool starting=true,closing,checkingUpdate;
     private static readonly Dictionary<string,BitmapImage> artworks=new();
-    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Loading;internal int Downloads;internal double Zoom=1;}
+    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Loading;internal bool LoadedSuccessfully;internal int Downloads;internal double Zoom=1;}
     private readonly List<Page> pages=[];
     private Page? Active=>pages.FirstOrDefault(x=>x.Tab==tabs.SelectedItem);
     private static Brush Color(string s)=>(Brush)new BrushConverter().ConvertFromString(s)!;
@@ -137,14 +137,14 @@ internal sealed class BrowserWindow : Window
                 if(p.Closed||closing)return;
                 var core=view.CoreWebView2;
                 core.Settings.AreHostObjectsAllowed=false;core.Settings.IsWebMessageEnabled=false;core.Settings.AreDevToolsEnabled=false;core.Settings.IsPasswordAutosaveEnabled=false;core.Settings.IsGeneralAutofillEnabled=false;
-                core.NavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri)){e.Cancel=true;status.Text="Blocked unsupported or insecure navigation";return;}p.Loading=true;};
+                core.NavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri)){e.Cancel=true;status.Text="Blocked unsupported or insecure navigation";return;}p.Loading=true;p.LoadedSuccessfully=false;};
                 core.FrameNavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri))e.Cancel=true;};
                 core.NewWindowRequested+=(_,e)=>{e.Handled=true;if(e.IsUserInitiated&&pages.Count<500&&Policy.Persistable(e.Uri)){var next=AddPage("",true);_ = Navigate(next,e.Uri);}};
                 core.PermissionRequested+=(_,e)=>{e.State=CoreWebView2PermissionState.Deny;};
                 core.ServerCertificateErrorDetected+=(_,e)=>e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
                 core.SourceChanged+=(_,_)=>{if(Policy.Persistable(core.Source)){p.Url=core.Source;if(Active==p)address.Text=p.Url;QueueSave();}};
                 core.DocumentTitleChanged+=(_,_)=>Caption(p,core.DocumentTitle);
-                core.NavigationCompleted+=(_,e)=>{p.Loading=false;if(Active==p)status.Text=e.IsSuccess?"Page ready":"Navigation failed: "+e.WebErrorStatus;if(e.IsSuccess&&!priv){session.Visit(p.Url);QueueSave();}};
+                core.NavigationCompleted+=(_,e)=>{p.Loading=false;p.LoadedSuccessfully=e.IsSuccess;if(Active==p)status.Text=e.IsSuccess?"Page ready":"Navigation failed: "+e.WebErrorStatus;if(e.IsSuccess&&!priv){session.Visit(p.Url);QueueSave();}};
                 core.ProcessFailed+=(_,e)=>{p.Loading=false;status.Text="Renderer stopped: "+e.ProcessFailedKind;};
                 // Native download UI remains enabled. Private downloads are blocked.
                 core.DownloadStarting+=(_,e)=>{
@@ -156,8 +156,8 @@ internal sealed class BrowserWindow : Window
                     if(test){e.ResultFilePath=Path.Combine(root,"fixture-download.txt");e.Handled=true;}
                 };
             }
-            p.View.ZoomFactor=p.Zoom;p.View.CoreWebView2.Navigate(uri);if(Active==p)address.Text=uri;QueueSave();
-        }catch(Exception e){p.View?.Dispose();p.View=null;if(!p.Closed&&!closing)Home(p);status.Text="Engine unavailable: "+e.Message;if(test)throw;}
+            p.View.ZoomFactor=p.Zoom;p.Loading=true;p.LoadedSuccessfully=false;p.View.CoreWebView2.Navigate(uri);if(Active==p)address.Text=uri;QueueSave();
+        }catch(Exception e){p.View?.Dispose();p.View=null;p.Loading=false;if(!p.Closed&&!closing)Home(p);status.Text="Engine unavailable: "+e.Message;if(test)throw;}
         finally{p.Busy=false;}
     }
     private void NavigateActive(){var uri=Policy.Resolve(address.Text);if(uri==null){status.Text="Enter a valid HTTPS destination";return;}if(Active is Page p)_=Navigate(p,uri);}
@@ -231,10 +231,11 @@ internal sealed class BrowserWindow : Window
                 for(int i=0;i<100&&!File.Exists(downloaded);i++)await Task.Delay(100);
                 for(int i=0;i<30;i++){try{if(File.Exists(downloaded)&&File.ReadAllText(downloaded)=="aether download fixture")break;}catch(IOException){}await Task.Delay(100);}
                 Require(File.ReadAllText(downloaded)=="aether download fixture","download content");
+                for(int i=0;i<50&&p.Downloads>0;i++)await Task.Delay(100);Require(p.Downloads==0,"download completion");
                 var external=AddPage("",true);await Navigate(external,"https://example.com/");
-                for(int i=0;i<100;i++){await Task.Delay(200);if(await external.View!.CoreWebView2.ExecuteScriptAsync("document.title")=="\"Example Domain\"")break;}
-                Require(await external.View!.CoreWebView2.ExecuteScriptAsync("document.title")=="\"Example Domain\"","external HTTPS browsing");
-                Suspend(external);Require(external.View==null,"tab suspension");await Navigate(external,external.Url);for(int i=0;i<100&&external.Loading;i++)await Task.Delay(100);Require(external.View!=null&&!external.Loading,"tab resumed");ClosePage(external);AddPage("",false);AddPage("https://example.com/",true);Save();
+                for(int i=0;i<100;i++){await Task.Delay(200);if(external.LoadedSuccessfully&&!external.Loading&&await external.View!.CoreWebView2.ExecuteScriptAsync("document.title")=="\"Example Domain\"")break;}
+                Require(external.LoadedSuccessfully&&!external.Loading&&await external.View!.CoreWebView2.ExecuteScriptAsync("document.title")=="\"Example Domain\"","external HTTPS browsing");
+                Suspend(external);Require(external.View==null,"tab suspension");await Navigate(external,external.Url);for(int i=0;i<150&&!external.LoadedSuccessfully;i++)await Task.Delay(100);Require(external.View!=null&&external.LoadedSuccessfully&&!external.Loading&&await external.View.CoreWebView2.ExecuteScriptAsync("document.title")=="\"Example Domain\"","tab resumed");ClosePage(external);AddPage("",false);AddPage("https://example.com/",true);Save();
                 await Task.Delay(700);cancel.Cancel();server.Stop();await serve;
             }
             File.WriteAllText(Path.Combine(root,"result-"+phase+".txt"),"PASS");Application.Current.Shutdown(0);
