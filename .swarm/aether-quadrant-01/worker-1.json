@@ -3,11 +3,11 @@
   "session": "aether-quadrant-01",
   "worker": 1,
   "state": "working",
-  "updated_utc": "2026-12-01T23:33:24.043Z",
-  "revision": 6,
+  "updated_utc": "2026-12-01T23:41:42.556Z",
+  "revision": 7,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w1",
-  "code_head": "2aab08cafc15b5b204942eddcd097192d6e67571",
+  "code_head": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
   "owned_files": [
     "update_aether.py",
     "managed_activation.py",
@@ -41,16 +41,22 @@
     "Vector: verified W1 30 tests in job 143057256137; W2 native red at 8fdeede; W3/W4 diagnostic-only diffs verified; 0.3.16 tag absent",
     "Committed first-migration monotonic identity guard, four isolated migration guard tests and actual historical binary/helper->candidate->successor fixture; imported exact W3/W4 diagnostic blobs; assigned 0.3.16 review version (no tag); advanced integration using audited parent lineage",
     "Exact integration seven product/migration jobs green, publication skipped; inspected six media receipts with zero reported foreground drops and 50 switches each; independently verified archive and binary digests; native Linux 0.3.14->0.3.16->0.3.17 fixture migration and rollback passed; reproduced exact 12-file review bundle manifest and independently verified all payload digests; historical Windows upgrade/manual restore and cookie/tab preservation passed before final cleanup failure; logs prove unins001 assigned, corrected harness; first correction failed parse due to replacement expansion, repaired stored postimage",
-    "Ascension: latest stable v0.2.13 confirmed, latest preview v0.3.14-preview.1; Vector Windows historical rerun 46768227513 success; coordination Page updated"
+    "Ascension: latest stable v0.2.13 confirmed, latest preview v0.3.14-preview.1; Vector Windows historical rerun 46768227513 success; coordination Page updated",
+    "Ascension: Linux embedded updater migration with backups, no private writes, lock and monotonic helper identity; 40 unit tests and 32 rendering combinations passed, native original 0.2.13 updater -> actual candidate -> approved successor restored session/storage; original launcher unchanged. Initial duplicate-tab assertion failure fixed by resuming saved historical address.",
+    "Windows bounded digest/size/redirect staging and installed Authenticode certificate pin; 27 focused assertions including actual unsigned refusal passed. No installer execution or certificate trust bypass.",
+    "Scoped W2 native green clipboard changes and exact W1 delivery files imported; assigned 0.3.17 version, tag absent at assignment; integration f46b6bf -> 46ef9a8, full combined run launched."
   ],
   "next": [
-    "Implement embedded helper migration and native legacy-upgrade witness",
-    "Verify exact release tag availability, accept tested peer changes only"
+    "Inspect run 46771950545 exact 0.3.17 artifacts and fix any failed gates",
+    "Review W2 Windows repaired handoff and W3/W4 new diagnostic blobs; integrate only validated scopes",
+    "Resolve automatic Windows bootstrap and trusted signer, then native automatic install/rollback and Linux unattended restart policy before stable publication"
   ],
   "blockers": [
-    "Existing Windows installations only discover updates; cannot auto-install remotely via old client. Trusted publisher signer unavailable; do not weaken verification.",
-    "Existing Linux stable binary-only updater replaces executable but not helpers; implement verified embedded migration.",
-    "W2 native candidate blocked; W3 clean text run failed; W4 only diagnostic tools accepted."
+    "Existing Windows installations are discovery-only and cannot remotely acquire an auto-install function from a new release. A one-time migration/install is needed; no configured trusted Authenticode signer. New staged updater does not execute or roll back installers.",
+    "Linux first binary-only legacy update proven through injected release endpoint; successor activation uses explicit native restart confirmation (not unattended installation).",
+    "W2 native ordinary image paste remains unavailable in hosted engine; explicit fallback passed. W2 Windows popup gate 46771515587 red, excluded.",
+    "W3 new clean benchmark run 46771030933 pending; W4 diagnostic-only handoff ready, no measured new browser optimization or physical GPU/power claim.",
+    "Combined 0.3.17 gates pending; stable publication conditional and withheld."
   ],
   "dependencies": [],
   "messages": [
@@ -100,6 +106,24 @@
       "recipient": "all",
       "subject": "Ascension proposed stable 0.3.17, Vector integration f46b6bf remains pinned. Existing lanes retained; no peer reset. W1 claims helper migration, Makefile helper dependency and update_ui.h only. Continue scoped changes and hand off exact tested tips; publication authorized only after mandatory gates.",
       "dependency": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 2,
+      "subject": "Accepted exact 79f102fb Linux clipboard patch and native fixtures into integration 46ef9a8; Windows gate red remains excluded",
+      "dependency": "46ef9a8def490917b09cbc703431ebf812d76e7b",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 3,
+      "subject": "Acknowledged diagnostic correction 90c6f9c; clean text run pending; no shared source delegation until measured cause; old diagnostic retained",
+      "dependency": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "Acknowledged diagnostic-only 30d18222 handoff; preserve exact current combined run; review and import four new files in next scoped wave, use auditor on Ascension media evidence. No duplicate media CI authorized.",
+      "dependency": "30d18222bc47943ae247ac775644d65c2088df1b",
       "acknowledgement": "sent"
     }
   ],
@@ -200,6 +224,87 @@
       "run": 46768227513,
       "conclusion": "success",
       "scope": "Vector historical Windows explicit install, upgrade, manual restore, registered uninstall"
+    },
+    {
+      "source": "e53e98823fca48a72473485a394dd71f5473862d",
+      "run": 46771219337,
+      "job": 143084913516,
+      "conclusion": "failure",
+      "observation": "40 tests passed and native helper migration succeeded; final session fixture duplicated old tab; corrected to resume"
+    },
+    {
+      "source": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
+      "run": 46771575331,
+      "job": 143086169838,
+      "conclusion": "success",
+      "python_tests": 40,
+      "render_combinations": 32,
+      "scope": "historical published stable binary and original updater with simulated HTTPS boundary; actual native browser and approved successor; private no migration; cookies/localStorage and ordered tabs; legacy launcher preserved"
+    },
+    {
+      "source": "64001be86d0a36e47d4dd7f5802976ad714a3e27",
+      "run": 46771439551,
+      "job": 143085692263,
+      "conclusion": "success",
+      "assertions": 27,
+      "scope": "metadata, redirects, digest/length, mock positive publisher pin, real unsigned rejection; no actual signed publisher or install"
+    },
+    {
+      "source": "79f102fbf7a93b54d56f65aec6d5edc6756ccb6a",
+      "run": 46771260493,
+      "job": 143085057739,
+      "conclusion": "success",
+      "artifact": 15552322288,
+      "scope": "W2 Linux native explicit fallback and cancellation, 21 mock cases; ordinary Ctrl+V image remains upstream limitation"
+    },
+    {
+      "source": "46ef9a8def490917b09cbc703431ebf812d76e7b",
+      "run": 46771950545,
+      "conclusion": "in progress",
+      "jobs": [
+        {
+          "id": 143087481283,
+          "name": "linux-live-and-benchmark",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143087481819,
+          "name": "media-regression / media (720p30)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143087481833,
+          "name": "media-regression / media (1080p30)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143087481867,
+          "name": "media-regression / media (1080p60)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143087481902,
+          "name": "linux",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 143087849348,
+          "name": "vector-migration",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143087849502,
+          "name": "windows",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
     }
   ],
   "artifacts": [
@@ -261,60 +366,107 @@
   ],
   "handoff": {
     "base": "62750460274af8402772f0d025a2d16550be2680",
-    "tip": "2aab08cafc15b5b204942eddcd097192d6e67571",
-    "tree": "257dc268ab236b9cf910765a9b75e2c76e9c85fb",
-    "integration": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
-    "integrated_tree": "b88322230058c527001f43f410a30007f3b6e999",
+    "tip": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
+    "tree": "bf6eb46d4e6c45af4d45015998816ae87ac60dfe",
+    "previous_integration": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+    "integration": "46ef9a8def490917b09cbc703431ebf812d76e7b",
+    "integration_tree": "28bdafdbe2808dc22da37ea033d5395093440e34",
     "modified_paths": [
-      ".github/workflows/swarm-w1-delivery.yml",
-      "managed_activation.py",
-      "preview_channel.py",
-      "test_swarm_w1_delivery.py",
-      "update_aether.py",
-      "bundle_admin.py",
-      "test_vector_bundle.py",
-      "tools/vector-migration-real.py"
+      "Makefile",
+      "helper_migration.py",
+      "tools/embed-update-helpers.py",
+      "update_helpers.h",
+      "update_ui.h",
+      "test_helper_migration.py",
+      "tools/ascension-legacy-real.py",
+      "windows/Updates.cs",
+      "tools/windows-update-tests/Program.cs"
     ],
-    "checks": [
+    "tests": [
       {
-        "source": "a53b6970d83fd44b5ad50735bb5689cdec6551b1",
-        "run": 46763301143,
-        "conclusion": "success"
+        "source": "e53e98823fca48a72473485a394dd71f5473862d",
+        "run": 46771219337,
+        "job": 143084913516,
+        "conclusion": "failure",
+        "observation": "40 tests passed and native helper migration succeeded; final session fixture duplicated old tab; corrected to resume"
       },
       {
-        "source": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
-        "run": 46766826947,
-        "conclusion": "success"
+        "source": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
+        "run": 46771575331,
+        "job": 143086169838,
+        "conclusion": "success",
+        "python_tests": 40,
+        "render_combinations": 32,
+        "scope": "historical published stable binary and original updater with simulated HTTPS boundary; actual native browser and approved successor; private no migration; cookies/localStorage and ordered tabs; legacy launcher preserved"
       },
       {
-        "source": "5d232201b7b2c6add2fb1268f06a27cc7cf41708",
-        "run": 46767503605,
-        "conclusion": "failure"
+        "source": "64001be86d0a36e47d4dd7f5802976ad714a3e27",
+        "run": 46771439551,
+        "job": 143085692263,
+        "conclusion": "success",
+        "assertions": 27,
+        "scope": "metadata, redirects, digest/length, mock positive publisher pin, real unsigned rejection; no actual signed publisher or install"
       },
       {
-        "source": "f809cdd90e83b331f9defebd1d8f54ea26b22776",
-        "run": 46767987794,
-        "conclusion": "failure"
+        "source": "79f102fbf7a93b54d56f65aec6d5edc6756ccb6a",
+        "run": 46771260493,
+        "job": 143085057739,
+        "conclusion": "success",
+        "artifact": 15552322288,
+        "scope": "W2 Linux native explicit fallback and cancellation, 21 mock cases; ordinary Ctrl+V image remains upstream limitation"
       },
       {
-        "source": "878bd749f0d09716a715de38ae98a923aa89d36b",
-        "run": 46768143466,
-        "conclusion": "success"
-      },
-      {
-        "source": "2aab08cafc15b5b204942eddcd097192d6e67571",
-        "run": 46768227513,
-        "conclusion": "pending"
+        "source": "46ef9a8def490917b09cbc703431ebf812d76e7b",
+        "run": 46771950545,
+        "conclusion": "in progress",
+        "jobs": [
+          {
+            "id": 143087481283,
+            "name": "linux-live-and-benchmark",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 143087481819,
+            "name": "media-regression / media (720p30)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 143087481833,
+            "name": "media-regression / media (1080p30)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 143087481867,
+            "name": "media-regression / media (1080p60)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 143087481902,
+            "name": "linux",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 143087849348,
+            "name": "vector-migration",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 143087849502,
+            "name": "windows",
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ]
       }
     ],
-    "limitations": "Exact product head green; W1 extra commits are test-only and not imported, Windows automatic upgrade/rollback not validated, W2 excluded, no physical installs or speed claim",
-    "rollback": "Retain exact integration head; keep existing releases untouched; explicit review slot allows previous verified slot restore",
-    "accepted_product_tip": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
-    "additional_test_only_paths": [
-      "tools/vector-windows-history.ps1",
-      ".github/workflows/swarm-w1-windows-history.yml",
-      ".github/workflows/swarm-w1-vector-package.yml"
-    ]
+    "limitations": "Do not release: signed Windows auto installation and rollback missing, legacy Windows clients require one-time migration; Linux next update requires approved restart; combined gates pending; no performance claims",
+    "rollback": "Retain Vector exact verified head f46b6bf and previous public assets; no force push. Revert offending scoped integration changes after failure."
   },
   "production_authorized": false,
   "cycle": 3,

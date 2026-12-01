@@ -1,211 +1,215 @@
 {
   "schema": 1,
   "session": "aether-quadrant-01",
-  "cycle": 2,
-  "updated_utc": "2026-12-01T23:17:48.499Z",
+  "cycle": 3,
+  "updated_utc": "2026-12-01T23:41:42.556Z",
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
-  "integration_head": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
-  "integration_tree": "b88322230058c527001f43f410a30007f3b6e999",
-  "candidate_version": "0.3.16",
-  "candidate_status": "seven_product_gates_passed_review_only",
+  "integration_head": "46ef9a8def490917b09cbc703431ebf812d76e7b",
+  "integration_tree": "28bdafdbe2808dc22da37ea033d5395093440e34",
+  "candidate_version": "0.3.17",
+  "candidate_status": "verification_pending_stable_publication_blocked",
   "workers": [
     {
       "worker": 1,
       "state": "working",
-      "revision": 5,
-      "status_head": "9310792dd8d3aaccf743ac613fb1aad3110d7d5c",
-      "reported_code_head": "2aab08cafc15b5b204942eddcd097192d6e67571",
-      "actual_code_head": "2aab08cafc15b5b204942eddcd097192d6e67571",
-      "included": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
-      "scope": "delivery changes and migration witness"
+      "revision": 7,
+      "status_head": "791ac0cdf5495e8cf7ac2f06d562b3d7f9b99050",
+      "reported_code_head": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
+      "actual_code_head": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
+      "included": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
+      "scope": "Linux embedded migration and Windows signer-pinned staging"
     },
     {
       "worker": 2,
-      "state": "blocked",
-      "revision": 8,
-      "status_head": "bad9c405eb871502ec101cfa1438089618d8274c",
-      "reported_code_head": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
-      "actual_code_head": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
-      "included": null,
-      "scope": "excluded until native green"
+      "state": "review_ready",
+      "revision": 12,
+      "status_head": "2ab06cbf023baf9910626c258cdd3902e5d51a0b",
+      "reported_code_head": "a3ff6f8026495291d80b136369abdfcce6070b7d",
+      "actual_code_head": "a3ff6f8026495291d80b136369abdfcce6070b7d",
+      "included": "79f102fbf7a93b54d56f65aec6d5edc6756ccb6a",
+      "scope": "Linux clipboard only; Windows red excluded"
     },
     {
       "worker": 3,
       "state": "working",
-      "revision": 3,
-      "status_head": "3275646a7a07872873f45bd1c93dc7f3eb46d14e",
-      "reported_code_head": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
-      "actual_code_head": "358d4875d3d03cdcbd3cb4e702b92c2474760287",
+      "revision": 4,
+      "status_head": "276400b9a60675efceda69262a6644e92ba25e41",
+      "reported_code_head": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
+      "actual_code_head": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
       "included": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
-      "scope": "diagnostic only"
+      "scope": "Vector diagnostics retained; Ascension rerun pending"
     },
     {
       "worker": 4,
       "state": "review_ready",
-      "revision": 3,
-      "status_head": "36a671cf4269888ddc85e9c937848dbd47c54dde",
-      "reported_code_head": "b4875233c609c79b60fe4cc96b3e096997fb1438",
-      "actual_code_head": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+      "revision": 5,
+      "status_head": "33c032cb483dce801069d0bcffd11b0b7748bad0",
+      "reported_code_head": "30d18222bc47943ae247ac775644d65c2088df1b",
+      "actual_code_head": "30d18222bc47943ae247ac775644d65c2088df1b",
       "included": "b4875233c609c79b60fe4cc96b3e096997fb1438",
-      "scope": "diagnostic only"
+      "scope": "Vector diagnostics retained; new audit/probe ready for next scoped import"
     }
   ],
   "integrated": [
     {
       "worker": 1,
-      "tip": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
-      "scope": "delivery plus migration guard and fixture"
+      "tip": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
+      "scope": "embedded Linux helpers and signed Windows staging"
+    },
+    {
+      "worker": 2,
+      "tip": "79f102fbf7a93b54d56f65aec6d5edc6756ccb6a",
+      "scope": "native-green clipboard only"
     },
     {
       "worker": 3,
       "tip": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
-      "scope": "exact diagnostic blob 9fcf3512311e130dc5c7bb74189d59172a05efbb only"
+      "scope": "prior diagnostic tooling"
     },
     {
       "worker": 4,
       "tip": "b4875233c609c79b60fe4cc96b3e096997fb1438",
-      "scope": "exact diagnostic blobs 16e85535a9543421feca55a39ecef6f4794bb7f3 and dc22005f9de348343b8f6cca8ab7815d2b4a9ddc only"
+      "scope": "prior diagnostic tooling"
     }
   ],
   "tests": [
     {
-      "source": "a53b6970d83fd44b5ad50735bb5689cdec6551b1",
-      "run": 46763301143,
-      "job": 143057256137,
-      "conclusion": "success",
-      "count": 30
+      "source": "e53e98823fca48a72473485a394dd71f5473862d",
+      "run": 46771219337,
+      "job": 143084913516,
+      "conclusion": "failure",
+      "observation": "40 tests passed and native helper migration succeeded; final session fixture duplicated old tab; corrected to resume"
     },
     {
-      "source": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
-      "run": 46766826947,
+      "source": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
+      "run": 46771575331,
+      "job": 143086169838,
       "conclusion": "success",
+      "python_tests": 40,
+      "render_combinations": 32,
+      "scope": "historical published stable binary and original updater with simulated HTTPS boundary; actual native browser and approved successor; private no migration; cookies/localStorage and ordered tabs; legacy launcher preserved"
+    },
+    {
+      "source": "64001be86d0a36e47d4dd7f5802976ad714a3e27",
+      "run": 46771439551,
+      "job": 143085692263,
+      "conclusion": "success",
+      "assertions": 27,
+      "scope": "metadata, redirects, digest/length, mock positive publisher pin, real unsigned rejection; no actual signed publisher or install"
+    },
+    {
+      "source": "79f102fbf7a93b54d56f65aec6d5edc6756ccb6a",
+      "run": 46771260493,
+      "job": 143085057739,
+      "conclusion": "success",
+      "artifact": 15552322288,
+      "scope": "W2 Linux native explicit fallback and cancellation, 21 mock cases; ordinary Ctrl+V image remains upstream limitation"
+    },
+    {
+      "source": "46ef9a8def490917b09cbc703431ebf812d76e7b",
+      "run": 46771950545,
+      "conclusion": "in progress",
       "jobs": [
         {
-          "id": 143069650958,
+          "id": 143087481283,
+          "name": "linux-live-and-benchmark",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143087481819,
+          "name": "media-regression / media (720p30)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143087481833,
+          "name": "media-regression / media (1080p30)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143087481867,
+          "name": "media-regression / media (1080p60)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143087481902,
           "name": "linux",
           "status": "completed",
           "conclusion": "success"
         },
         {
-          "id": 143069651497,
-          "name": "media-regression / media (1080p30)",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 143069651543,
-          "name": "media-regression / media (1080p60)",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 143069651700,
-          "name": "linux-live-and-benchmark",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 143069652032,
-          "name": "media-regression / media (720p30)",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 143069990345,
+          "id": 143087849348,
           "name": "vector-migration",
-          "status": "completed",
-          "conclusion": "success"
+          "status": "in_progress",
+          "conclusion": null
         },
         {
-          "id": 143069990435,
+          "id": 143087849502,
           "name": "windows",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 143072227124,
-          "name": "publish-preview",
-          "status": "completed",
-          "conclusion": "skipped"
+          "status": "in_progress",
+          "conclusion": null
         }
-      ],
-      "python_tests": 63,
-      "render_combinations": 32
-    },
-    {
-      "source": "5d232201b7b2c6add2fb1268f06a27cc7cf41708",
-      "run": 46767503605,
-      "job": 143072023045,
-      "conclusion": "failure",
-      "observation": "actual upgrade and manual restore passed; final cleanup hardcoded wrong uninstaller suffix"
-    },
-    {
-      "source": "f809cdd90e83b331f9defebd1d8f54ea26b22776",
-      "run": 46767987794,
-      "job": 143073710736,
-      "conclusion": "failure",
-      "observation": "PowerShell source substitution parse error, repaired in 2aab08c"
-    },
-    {
-      "source": "878bd749f0d09716a715de38ae98a923aa89d36b",
-      "run": 46768143466,
-      "conclusion": "success",
-      "artifact": 15551105510,
-      "scope": "exact integration source and candidate binary, manifest identical to native migration witness"
-    },
-    {
-      "source": "2aab08cafc15b5b204942eddcd097192d6e67571",
-      "run": 46768227513,
-      "conclusion": "pending",
-      "scope": "corrected historical Windows fixture"
+      ]
     }
   ],
   "production_authorized": false,
   "remaining": [
-    "Windows final cleanup rerun pending or result not verified; automatic Windows upgrade/rollback and signer unavailable",
-    "W2 new native clipboard patch withheld pending passing exact source",
-    "W3/W4 clean matched performance improvement pending; no proof of physical acceleration/power",
-    "Explicit Linux review launcher separate from original flat install; no automatic migration or publication"
+    "Existing Windows installations are discovery-only and cannot remotely acquire an auto-install function from a new release. A one-time migration/install is needed; no configured trusted Authenticode signer. New staged updater does not execute or roll back installers.",
+    "Linux first binary-only legacy update proven through injected release endpoint; successor activation uses explicit native restart confirmation (not unattended installation).",
+    "W2 native ordinary image paste remains unavailable in hosted engine; explicit fallback passed. W2 Windows popup gate 46771515587 red, excluded.",
+    "W3 new clean benchmark run 46771030933 pending; W4 diagnostic-only handoff ready, no measured new browser optimization or physical GPU/power claim.",
+    "Combined 0.3.17 gates pending; stable publication conditional and withheld."
   ],
-  "artifacts": [
-    {
-      "id": 15548873406,
-      "name": "linux-candidate",
-      "sha256": "198999b9b78698861a423b60f975eedc4ab0ed6096c67e1606466072e59dbf0d",
-      "length": 52290,
-      "inner_binary_sha256": "cd5227f49624bb16898dec1fa2314246849b8a461a5a6961d81cf8d09e852bd4",
-      "inner_length": 130840
-    },
-    {
-      "id": 15549258555,
-      "name": "windows-candidate",
-      "sha256": "fa45cd4bc1e2f0325821ac59d4bf53618764849068db10abba5ad436d0307025",
-      "length": 56866982,
-      "inner_binary_sha256": "94cc7f623c9630ae0ca01af5c6e9159bd88281a7fc48b3c1853152848ad4c463",
-      "inner_length": 57402979,
-      "unsigned": true
-    },
-    {
-      "id": 15551105510,
-      "name": "aether-vector-review-bundle",
-      "sha256": "75b7d4f847547070a3c223a9785b10bffa096b276aa7a82c9ec94e0665f66b26",
-      "length": 74870,
-      "inner_archive_sha256": "46db5447531a992e0e0e3d95664056f7f467ff7ee4fc8a5a5a2d5644f8997748",
-      "inner_archive_length": 74784,
-      "manifest_sha256": "d293a81eeb744ae6f6edd839bcc2869922f9867fad9079558505380bf959f8d9",
-      "verified_payload_files": 12
-    },
-    {
-      "id": 15549008458,
-      "name": "vector-migration-receipt",
-      "sha256": "96729384329dcfd5a268a4d8dafafaed876c17c7e716869ad61b64cdde44bb17",
-      "length": 666
-    },
-    {
-      "id": 15550996304,
-      "name": "failed historical Windows witness",
-      "sha256": "835fdf87e9431b629c9efe39a25f9da88698b20648cdcfac916d0a8a32076bf0",
-      "length": 36334
-    }
-  ]
+  "artifacts": [],
+  "previous_verified_candidate": {
+    "version": "0.3.16",
+    "head": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+    "run": 46766826947,
+    "windows_history_run": 46768227513,
+    "artifacts": [
+      {
+        "id": 15548873406,
+        "name": "linux-candidate",
+        "sha256": "198999b9b78698861a423b60f975eedc4ab0ed6096c67e1606466072e59dbf0d",
+        "length": 52290,
+        "inner_binary_sha256": "cd5227f49624bb16898dec1fa2314246849b8a461a5a6961d81cf8d09e852bd4",
+        "inner_length": 130840
+      },
+      {
+        "id": 15549258555,
+        "name": "windows-candidate",
+        "sha256": "fa45cd4bc1e2f0325821ac59d4bf53618764849068db10abba5ad436d0307025",
+        "length": 56866982,
+        "inner_binary_sha256": "94cc7f623c9630ae0ca01af5c6e9159bd88281a7fc48b3c1853152848ad4c463",
+        "inner_length": 57402979,
+        "unsigned": true
+      },
+      {
+        "id": 15551105510,
+        "name": "aether-vector-review-bundle",
+        "sha256": "75b7d4f847547070a3c223a9785b10bffa096b276aa7a82c9ec94e0665f66b26",
+        "length": 74870,
+        "inner_archive_sha256": "46db5447531a992e0e0e3d95664056f7f467ff7ee4fc8a5a5a2d5644f8997748",
+        "inner_archive_length": 74784,
+        "manifest_sha256": "d293a81eeb744ae6f6edd839bcc2869922f9867fad9079558505380bf959f8d9",
+        "verified_payload_files": 12
+      },
+      {
+        "id": 15549008458,
+        "name": "vector-migration-receipt",
+        "sha256": "96729384329dcfd5a268a4d8dafafaed876c17c7e716869ad61b64cdde44bb17",
+        "length": 666
+      },
+      {
+        "id": 15550996304,
+        "name": "failed historical Windows witness",
+        "sha256": "835fdf87e9431b629c9efe39a25f9da88698b20648cdcfac916d0a8a32076bf0",
+        "length": 36334
+      }
+    ]
+  },
+  "release_authority": "Owner authorized publication only after mandatory gates pass; current production gates not satisfied"
 }
