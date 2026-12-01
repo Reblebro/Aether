@@ -4,7 +4,7 @@ The Aether will allow you to browse the internet without bloat.
 
 A native C/GTK3 browser with a deep-space interface, manual tab suspension and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
-## Linux preview (0.2.11)
+## Linux preview (0.2.12)
 
 Close previous instances before installing. On Pop!_OS 24.04 or Ubuntu 24.04, run `bash install-linux.sh`. Launch Aether with `~/.local/bin/aether`. The existing v0.2 profile and launcher paths remain compatible. No server or DNS changes are made.
 
@@ -21,6 +21,10 @@ The native start page includes a ChatGPT shortcut to https://chatgpt.com/. It do
 ## Live interface updates (0.2.11)
 
 While a regular browser window is open, Aether checks a fixed public GitHub HTTPS palette file every 15 seconds, asynchronously. The only remotely configurable values are three validated RGB colors (accent, dark panel, border); malformed data or failures retain the last valid appearance for the current process. No downloaded CSS, scripts or executable code is accepted by this channel, and web pages and tabs are not reloaded. The request sends no browsing history, cookies or credentials; GitHub still receives normal connection metadata. Private mode and self-tests skip polling. GitHub caching and connection delays can make delivery slower than the poll interval. The native binary and engine still require a new launch to activate updates. The installer includes curl; no new persistent service is added. Native palette parsing and application smoke assertions are included but not yet run for this revision.
+
+## Session continuity (0.2.12)
+
+Normal windows automatically checkpoint valid open-tab URLs locally after changes and on clean window close, in a separate owner-only file from manually saved sessions. On the next normal launch, those URLs are restored in their original order as suspended tabs; select Resume tab to reload a page. Empty tabs, active selection, live form contents, scroll position and JavaScript state are not retained by this mechanism. The existing profile and manual session file remain unchanged. WebKit is explicitly configured to persist non-session cookies in a local SQLite file; login persistence depends on the website's cookie and session policies. Session-only cookies are not persisted, and an initial sign-in may be necessary. Private mode skips disk session recovery and uses an ephemeral profile. A local profile lock prevents simultaneous normal instances of this version from overwriting the same recovery file. The desktop entry and terminal launcher both use the same verified-release update check. These changes have not yet been compiled or tested against a live login in this development session.
 
 ## Connection security (experimental)
 
