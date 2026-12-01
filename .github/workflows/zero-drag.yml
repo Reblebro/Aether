@@ -22,17 +22,19 @@ jobs:
           python3 -m unittest -v test_calibration
       - name: Measure local calibration and verify decision
         run: |
-          xvfb-run -a -s '-screen 0 1440x900x24' bash -c '
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
             openbox >/tmp/aether-wm.log 2>&1 &
             wm=$!
             trap "kill $wm 2>/dev/null || true" EXIT
             sleep 1
-            python3 -u tools/calibrate.py --binary ./aether --receipt "$RUNNER_TEMP/calibration.json" --report calibration-results.json calibrate
-            python3 tools/calibrate.py --binary ./aether --receipt "$RUNNER_TEMP/calibration.json" status
+            install -d -m 700 "$RUNNER_TEMP/aether-calibration"
+            python3 -u tools/calibrate.py --binary ./aether --receipt "$RUNNER_TEMP/aether-calibration/calibration.json" --report calibration-results.json calibrate
+            test -s calibration-results.json
+            python3 tools/calibrate.py --binary ./aether --receipt "$RUNNER_TEMP/aether-calibration/calibration.json" status
           '
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: zero-drag-calibration
           path: calibration-results.json
-          if-no-files-found: warn
+          if-no-files-found: error

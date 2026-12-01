@@ -84,6 +84,7 @@ def main():
             out.write_text(json.dumps(clean,indent=2)+"\n")
             write_receipt(receipt,{"schema":1,"identity":fp,"accepted":ok,"created":time.time()})
         print("Local text calibration accepted" if ok else "Default retained: local evidence did not meet thresholds")
+        if rc!=0:raise SystemExit(rc)
     elif args.operation=="status":print("Calibrated text intent enabled" if accepted(safe_receipt(receipt),fp) else "Default retained; no current accepted local calibration")
     else:
         extra=args.args
