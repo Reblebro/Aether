@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.4 Competitive measurement candidate
+
+- Add full-renderer Linux comparative conversation fixture and raw trial artifacts; distinguish installed Firefox, Chrome and Chromium. No performance wins claimed without results.
+- Bound Windows metadata body reads with a total deadline, reject ambiguous assets, invalid tags and unsafe lengths; add cancellation and metadata regression tests. Discovery only; no installer execution.
+
+## 0.3.3 Verified cross-platform preview
+
+- Ubuntu 22.04 sandbox preflight and live WebKit fixture pass, Windows installed WebView2 and Linux native gates pass, v0.3.3-preview.1 published. Nonblocking Linux launcher with daily update interval; launcher migration requires trusted installation script.
+
 ## 0.3.2 Live verification candidate
 
 - Add a separate test-only native WebKit integration binary and loopback fixture for HTML, JavaScript, form events, download content, persistent cookies/local storage and private isolation. No test download override is shipped.

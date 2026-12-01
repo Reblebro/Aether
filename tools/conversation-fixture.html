@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8"><title>Aether controlled conversation fixture</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17171b;color:#f1f1f1;font:15px sans-serif}
+#viewport{width:800px;height:420px;overflow:auto;background:#24242b;border:1px solid #888;overflow-anchor:none}
+article{padding:12px 18px;border-bottom:1px solid #484854}article:nth-child(2n){background:#30303b}
+pre{padding:8px;background:#15151a;white-space:pre-wrap}table{border-collapse:collapse}td{border:1px solid #777;padding:3px 8px}img{width:48px;height:48px;vertical-align:middle}
+</style>
+<div id="viewport" tabindex="0" aria-label="Conversation"><main id="messages"></main></div>
+<script>
+"use strict";
+const q=new URLSearchParams(location.search), count=Number(q.get("count")), token=q.get("token");
+const view=document.querySelector("#viewport"), messages=document.querySelector("#messages");
+const intervals=[],tasks=[];let observer=null;
+try{observer=new PerformanceObserver(list=>{for(const e of list.getEntries())tasks.push(e.duration)});observer.observe({entryTypes:["longtask"]})}catch(e){}
+function append(i){
+  const node=document.createElement("article");node.dataset.message=String(i);
+  node.innerHTML="<header><strong>Message "+i+"</strong></header><p>Deterministic discussion "+i+" with <em>nested formatting</em>, <strong>resource analysis</strong>, and a linked reference.</p><p>Repeated content for layout, text shaping and repaint. The conversation stays intact as further messages arrive.</p><pre><code>function example"+i+"(value) {\n  return value * 17 + "+i+";\n}</code></pre><table><tbody><tr><td>Latency</td><td>"+(i%97)+" ms</td></tr><tr><td>Resource</td><td>"+(i%101)+" MiB</td></tr></tbody></table><img alt='fixture illustration' src='/tile.svg' loading='eager'>";
+  messages.appendChild(node);
+}
+function report(phase,data={}){return fetch("/report?token="+encodeURIComponent(token),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phase,...data})}).then(r=>{if(!r.ok)throw Error("receipt rejected")})}
+const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+async function run(){
+  if(![30,300,1500].includes(count))throw Error("bad count");
+  for(let i=0;i<count;i++)append(i);
+  await Promise.all(Array.from(document.images,img=>img.decode()));
+  if(document.fonts)await document.fonts.ready;
+  await raf();await raf();
+  const box=view.getBoundingClientRect();
+  const visible=box.width===800&&box.height===420&&box.bottom<=innerHeight&&box.right<=innerWidth;
+  if(!visible||messages.children.length!==count||view.scrollHeight<=view.clientHeight)throw Error("fixture viewport or content invalid");
+  await report("ready",{count,viewport:[box.width,box.height],client:[view.clientWidth,view.clientHeight],window:[innerWidth,innerHeight],dpr:devicePixelRatio,screen:[screen.width,screen.height],visibility:document.visibilityState,images:document.images.length,scroll_height:view.scrollHeight,dom_nodes:document.querySelectorAll("*").length,ua:navigator.userAgent});
+  await new Promise(r=>setTimeout(r,3200));
+  await report("scroll");
+  let start=await raf(),prev=start,added=0,positions=[];
+  const initialTasks=tasks.length;
+  while(true){
+    const now=await raf(),elapsed=now-start;
+    intervals.push(now-prev);prev=now;
+    const goal=Math.min(12,Math.floor(elapsed/400));
+    while(added<goal){append(count+added);added++}
+    const fraction=Math.min(1,elapsed/5000);
+    const target=(fraction<0.5?fraction*2:(1-fraction)*2)*(view.scrollHeight-view.clientHeight);
+    view.scrollTop=target;
+    positions.push(view.scrollTop);
+    if(elapsed>=5000)break;
+  }
+  view.scrollTop=0;await raf();await raf();
+  const first=document.elementFromPoint(20,20)?.closest("article")?.dataset.message;
+  const good=messages.children.length===count+12&&view.scrollTop===0&&first==="0"&&Math.max(...positions)>1000&&document.visibilityState==="visible";
+  await report("done",{ok:good,frames_ms:intervals,long_tasks_ms:observer?tasks.slice(initialTasks):null,elapsed_ms:prev-start,appended:added,final_scroll:view.scrollTop,max_scroll:Math.max(...positions),first_visible:first,final_nodes:document.querySelectorAll("*").length});
+}
+run().catch(e=>report("error",{message:String(e)}));
+</script>

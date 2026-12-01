@@ -4,7 +4,11 @@ The Aether will allow you to browse the internet without bloat.
 
 A native C/GTK3 browser with a deep-space interface, manual tab suspension and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
-## Cross-platform development candidate (0.3.3)
+## Cross-platform development candidate (0.3.4)
+
+[v0.3.3-preview.1](https://github.com/Reblebro/Aether/releases/tag/v0.3.3-preview.1) passed all four CI jobs and published all three assets. Linux live WebKit passed with ordinary-user sandbox enabled on Ubuntu 22.04. Stable v0.2.13 is unchanged. v0.3.4 adds an independent competitive benchmark workflow and bounded Windows update metadata discovery (no installer execution). No competitive advantage or current candidate test success is established until actual results are inspected. `tools/competitive.py` uses fresh isolated normal profiles, fixed 800×420 scrolling surface, real local HTML/JS with 30/1500 messages, five alternating trials, page receipts, frame tails and PSS/CPU process-attribution diagnostics. Script scrolling is not physical input latency. See `docs/continuation-05.md` for limitations.
+
+## Historical cross-platform candidate (0.3.3)
 
 Stable Linux remains v0.2.13. The last published opt-in Windows/Linux preview is v0.3.0-preview.1 (unsigned Windows installer). The v0.3.2 source passed Linux native and Windows installed WebView2 checks, but its real Linux fixture failed during Bubblewrap initialization; no newer preview was published. See `TEST-RESULTS.json` and [the verified CI run](https://github.com/Reblebro/Aether/actions/runs/46563151972). v0.3.3 tests an alternative standard hosted runner with mandatory sandbox preflight, clearer fixture failure evidence, and a nonblocking Linux launcher with daily update throttling. These are candidate changes pending CI, not verified release claims. Existing installations retain their existing launcher until the installation script is run again; automatic Linux binary updates do not replace that script. Preview builds retain the stable-only update policy. Windows updates remain discovery-only; signed activation and rollback are not implemented. No physical-device or active-page resource results are established.
 

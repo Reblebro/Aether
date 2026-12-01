@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Controlled Linux full-renderer comparison. No sandbox overrides or user profiles."""
+import argparse, http.server, json, os, pathlib, platform, secrets, shutil, signal
+import statistics, subprocess, tempfile, threading, time, urllib.parse
+
+HERE=pathlib.Path(__file__).resolve().parent
+HTML=(HERE/"conversation-fixture.html").read_bytes()
+SVG=b'<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="#8367a9"/><circle cx="24" cy="24" r="14" fill="#ded5ec"/></svg>'
+def command_output(cmd):
+    try:return subprocess.check_output(cmd,stderr=subprocess.STDOUT,text=True,timeout=8).strip()
+    except (OSError,subprocess.SubprocessError):return None
+class Fixture(http.server.BaseHTTPRequestHandler):
+    def log_message(self,*args):pass
+    def do_GET(self):
+        path=urllib.parse.urlsplit(self.path).path
+        body,kind=(HTML,"text/html; charset=utf-8") if path=="/conversation" else (SVG,"image/svg+xml") if path=="/tile.svg" else (None,None)
+        if body is None:self.send_error(404);return
+        self.send_response(200);self.send_header("Content-Type",kind);self.send_header("Content-Length",str(len(body)));self.send_header("Cache-Control","public, max-age=60" if path=="/tile.svg" else "no-store");self.end_headers();self.wfile.write(body)
+    def do_POST(self):
+        url=urllib.parse.urlsplit(self.path)
+        try:
+            token=urllib.parse.parse_qs(url.query)["token"][0]
+            n=int(self.headers["Content-Length"])
+            if url.path!="/report" or not 0<n<=256000:raise ValueError()
+            data=json.loads(self.rfile.read(n));phase=data["phase"]
+            if phase not in ("ready","scroll","done","error"):raise ValueError()
+            with self.server.lock:
+                if token!=self.server.token or phase in self.server.receipts:raise ValueError()
+                self.server.receipts[phase]=(time.monotonic(),data)
+            self.send_response(204);self.end_headers()
+        except (ValueError,KeyError,TypeError):self.send_error(400)
+
+def snapshot(sid,marker,known):
+    # Identity includes starttime to prevent PID reuse; follow session, lineage,
+    # and inherited marker for helpers that detach into another session.
+    entries={}
+    for p in pathlib.Path("/proc").iterdir():
+        if not p.name.isdigit():continue
+        try:
+            st=(p/"stat").read_text().rsplit(")",1)[1].split()
+            if (p.stat().st_uid!=os.getuid()):continue
+            pid=int(p.name);entries[pid]=(int(st[1]),int(st[3]),int(st[19]),int(st[11])+int(st[12]))
+        except (OSError,ValueError,IndexError):pass
+    selected={pid for pid,(parent,session,born,ticks) in entries.items() if session==sid or (pid,born) in known}
+    for pid in entries.keys()-selected:
+        try:
+            if marker in pathlib.Path(f"/proc/{pid}/environ").read_bytes().split(b"\0"):selected.add(pid)
+        except OSError:pass
+    while True:
+        more={pid for pid,(parent,*_) in entries.items() if parent in selected}
+        if more<=selected:break
+        selected|=more
+    current={};pss=0;missing=0
+    for pid in selected:
+        _,_,born,ticks=entries[pid];current[(pid,born)]=ticks
+        try:
+            pss+=int(next(x.split()[1] for x in pathlib.Path(f"/proc/{pid}/smaps_rollup").read_text().splitlines() if x.startswith("Pss:")))
+        except (OSError,StopIteration,ValueError):missing+=1
+    return current,pss/1024 if current and not missing else None,missing
+
+def summary(values):
+    if not values:return None
+    return {"median":statistics.median(values),"min":min(values),"max":max(values)}
+def percentile(values,p):
+    ordered=sorted(values);idx=(len(ordered)-1)*p;lo=int(idx);hi=min(lo+1,len(ordered)-1)
+    return ordered[lo]+(ordered[hi]-ordered[lo])*(idx-lo)
+def trial(server,label,binary,count,repeat):
+    token=secrets.token_hex(16);marker=("AETHER_BENCH_TOKEN="+token).encode()
+    with server.lock:server.token=token;server.receipts={}
+    with tempfile.TemporaryDirectory(prefix="aether-competitive-") as temp:
+        root=pathlib.Path(temp);env=dict(os.environ,AETHER_BENCH_TOKEN=token,NO_AT_BRIDGE="1")
+        for key in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+key+"_HOME"]=str(root/key.lower())
+        profile=root/"profile";profile.mkdir()
+        url=f"http://127.0.0.1:{server.server_port}/conversation?count={count}&token={token}"
+        if label.startswith("Aether"):cmd=[binary,"--open",url]
+        elif label=="Firefox":cmd=[binary,"--no-remote","--profile",str(profile),"--new-window",url]
+        else:cmd=[binary,"--user-data-dir="+str(profile),"--no-first-run","--no-default-browser-check","--window-size=1100,720",url]
+        result={"browser":label,"messages":count,"trial":repeat,"profile":"fresh isolated normal profile","status":"failed","samples":[]}
+        known=set();prev=None;prev_time=None
+        with (root/"stderr").open("wb") as log:
+            start=time.monotonic();p=subprocess.Popen(cmd,env=env,start_new_session=True,stdout=log,stderr=log)
+            try:
+                deadline=start+45
+                while time.monotonic()<deadline:
+                    with server.lock:receipts=dict(server.receipts)
+                    if "error" in receipts:raise RuntimeError(receipts["error"][1]["message"])
+                    if "done" in receipts:break
+                    if p.poll() is not None:raise RuntimeError(f"browser exited {p.returncode}")
+                    now,pss,missing=snapshot(p.pid,marker,known);known.update(now);sample_time=time.monotonic()
+                    phase="scroll" if "scroll" in receipts else "idle" if "ready" in receipts else "startup"
+                    complete=prev is not None and bool(now) and set(prev)==set(now)
+                    cpu=(100*sum(max(0,t-prev[k]) for k,t in now.items())/os.sysconf("SC_CLK_TCK")/(sample_time-prev_time)) if complete else None
+                    result["samples"].append({"phase":phase,"seconds":sample_time-start,"pss_mib":pss,"cpu_percent_one_core":cpu,"processes":len(now),"missing_pss":missing,"cpu_complete":complete})
+                    prev=now;prev_time=sample_time;time.sleep(.4)
+                with server.lock:receipts=dict(server.receipts)
+                if "done" not in receipts or "ready" not in receipts or "scroll" not in receipts:raise RuntimeError("fixture deadline or missing receipts")
+                ready=receipts["ready"][1];done=receipts["done"][1];frames=done["frames_ms"]
+                if not done["ok"] or ready["visibility"]!="visible" or len(frames)<2 or done["elapsed_ms"]>10000:raise RuntimeError("visual/content/frame assertion failed")
+                result.update(status="passed",ready=ready,done=done,first_interactive_page_ms=1000*(receipts["ready"][0]-start),
+                    frame_ms={f"p{int(pct*100)}":percentile(frames,pct) for pct in (.5,.95,.99)},late_over_25ms=sum(x>25 for x in frames),late_over_50ms=sum(x>50 for x in frames),frame_count=len(frames))
+                for phase in ("idle","scroll"):
+                    items=[s for s in result["samples"] if s["phase"]==phase]
+                    for metric in ("pss_mib","cpu_percent_one_core"):
+                        vals=[s[metric] for s in items if s[metric] is not None]
+                        # Do not treat a partial sample as a complete process measurement.
+                        result[phase+"_"+metric]=statistics.mean(vals) if len(vals)>=3 and len(vals)==len(items) else None
+                    valid=[s["pss_mib"] for s in items if s["pss_mib"] is not None]
+                    result[phase+"_peak_pss_mib"]=max(valid) if len(valid)>=3 and len(valid)==len(items) else None
+            except (RuntimeError,KeyError,ValueError,TypeError) as exc:result["error"]=str(exc)
+            finally:
+                # Clean only our process session and positively identified helpers.
+                now,_,_=snapshot(p.pid,marker,known)
+                for pid,born in now:
+                    try:
+                        st=pathlib.Path(f"/proc/{pid}/stat").read_text().rsplit(")",1)[1].split()
+                        if int(st[19])==born:os.kill(pid,signal.SIGTERM)
+                    except (OSError,ValueError,IndexError):pass
+                try:p.wait(5)
+                except subprocess.TimeoutExpired:p.kill();p.wait()
+                # No user log/profile content is collected; this is a controlled fixture.
+        if result["status"]!="passed":result["diagnostic"]= (root/"stderr").read_text(errors="replace")[-3000:].replace(token,"<fixture-token>")
+        return result
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--aether",default="./aether");ap.add_argument("--baseline");ap.add_argument("--repeats",type=int,default=5);ap.add_argument("--sizes",type=int,nargs="+",default=[30,1500]);ap.add_argument("--output",default="competitive-results.json");args=ap.parse_args()
+    if os.getuid()==0 or os.geteuid()==0 or "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" in os.environ:ap.error("ordinary user and enabled renderer sandbox required")
+    if not 1<=args.repeats<=20 or any(n not in (30,300,1500) for n in args.sizes):ap.error("invalid repeats or sizes")
+    if not os.environ.get("DISPLAY"):ap.error("graphical X11 session required")
+    browsers={"Aether":str(pathlib.Path(args.aether).resolve())}
+    if args.baseline:browsers["Aether baseline"]=str(pathlib.Path(args.baseline).resolve())
+    for label,names in (("Firefox",["firefox"]),("Chrome",["google-chrome","google-chrome-stable"]),("Chromium",["chromium","chromium-browser"])):
+        for name in names:
+            binary=shutil.which(name)
+            if binary:browsers[label]=binary;break
+    versions={name:command_output([binary,"--version"]) for name,binary in browsers.items()}
+    report={"schema":1,"versions":versions,"unavailable":[x for x in ("Firefox","Chrome","Chromium","Edge") if x not in browsers],
+        "environment":{"os":platform.platform(),"cpu":command_output(["lscpu"]),"ram":pathlib.Path("/proc/meminfo").read_text().splitlines()[0],"display":command_output(["xrandr","--current"]),"gpu":command_output(["glxinfo","-B"]),"webkit":command_output(["dpkg-query","-W","libwebkit2gtk-4.1-0"]),"commit":os.environ.get("GITHUB_SHA") or command_output(["git","rev-parse","HEAD"]),"run_id":os.environ.get("GITHUB_RUN_ID")},
+        "configuration":{"seed":0,"repeats":args.repeats,"messages":args.sizes,"fixed_scroll_viewport":[800,420],"idle_seconds":3.2,"scroll_seconds":5,"deadline_seconds":45,"threshold_memory_startup_pct":15,"threshold_late_frame_pct":20,"late_frame_threshold_ms":25,"scroll_method":"deterministic requestAnimationFrame programmatic scrolling; not physical wheel or input latency","limitations":"Fresh normal profiles, cold profile (not cold OS caches); ordinary networking available; first interactive fixture receipt is not chrome-ready time. Xvfb measurements are not physical refresh/GPU/power. Full process attribution best effort: session, descendants and inherited marker, inaccessible detached helpers may be missed. PSS/CPU sampling overhead not separately calibrated; CPU invalid for changed process membership. No GPU energy or physical input metrics."},"trials":[]}
+    server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Fixture);server.lock=threading.Lock();server.token=None;server.receipts={}
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    output=pathlib.Path(args.output)
+    def save():output.write_text(json.dumps(report,indent=2)+"\n")
+    try:
+        for count in args.sizes:
+            for repeat in range(args.repeats):
+                order=list(browsers.items())
+                if repeat%2:order.reverse()
+                for label,binary in order:
+                    try:t=trial(server,label,binary,count,repeat+1)
+                    except (OSError,RuntimeError,ValueError) as e:t={"browser":label,"messages":count,"trial":repeat+1,"status":"failed","error":str(e)}
+                    report["trials"].append(t);save()
+                    print(label,count,repeat+1,t["status"],t.get("error",""),flush=True)
+        report["summaries"]={}
+        for count in args.sizes:
+            group={}
+            for name in browsers:
+                runs=[t for t in report["trials"] if t["browser"]==name and t["messages"]==count]
+                passed=[t for t in runs if t["status"]=="passed"]
+                metrics={}
+                for metric in ("first_interactive_page_ms","idle_pss_mib","scroll_pss_mib","idle_cpu_percent_one_core","scroll_cpu_percent_one_core","late_over_25ms","late_over_50ms"):
+                    vals=[t[metric] for t in passed if t.get(metric) is not None]
+                    metrics[metric]={"valid_trials":len(vals),"stats":summary(vals)}
+                for key in ("p50","p95","p99"):metrics["frame_ms_"+key]={"valid_trials":len(passed),"stats":summary([t["frame_ms"][key] for t in passed])}
+                group[name]={"passed":len(passed),"failed":len(runs)-len(passed),"metrics":metrics}
+            report["summaries"][str(count)]=group
+        save();print(json.dumps(report["summaries"],indent=2))
+        return int(any(t["status"]!="passed" for t in report["trials"] if t["browser"]=="Aether"))
+    finally:server.shutdown();server.server_close()
+if __name__=="__main__":raise SystemExit(main())
