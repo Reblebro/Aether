@@ -1,0 +1,41 @@
+name: Swarm W2 clipboard native gate
+on:
+  push:
+    branches: [swarm/aether-quadrant-01/w2]
+    paths: [browser.c, tools/compatibility-fixture.py, tools/test_swarm_w2_paste.py, .github/workflows/swarm-w2-clipboard.yml]
+permissions:
+  contents: read
+concurrency:
+  group: swarm-w2-clipboard
+  cancel-in-progress: true
+jobs:
+  clipboard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox
+      - run: |
+          set -eux
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          make all
+          python3 tools/test_swarm_w2_paste.py
+          mkdir -p w2-evidence
+          sha256sum aether browser.c tools/compatibility-fixture.py >w2-evidence/sha256.txt
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/aether-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            AETHER_COMPAT_REPORT="$PWD/w2-evidence/compatibility.json" python3 -u tools/compatibility-fixture.py
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swarm-w2-clipboard-evidence
+          path: w2-evidence/
+          if-no-files-found: warn
