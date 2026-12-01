@@ -135,15 +135,6 @@
     "actual_device": false
   },
   "pending": {
-    "browser_pair": {
-      "run": 46605716885,
-      "job": 142497857407,
-      "commit": "491d89b8c3a34f7af9f33a66d6f0945fd281640b"
-    },
-    "competitive": {
-      "run": 46607844334,
-      "commit": "5ab0d57dcf98fc227a56cf5820a22ada018a78fe"
-    },
     "gtk4": {
       "run": 46608234125,
       "commit": "49482a2d2d05f225429f6bcdf1c73b1ac97bc531"
@@ -154,5 +145,190 @@
   "power": null,
   "youtube": null,
   "published": "v0.3.8-preview.1",
-  "stable": "v0.2.13"
+  "stable": "v0.2.13",
+  "competitive_completed": {
+    "run": 46607844334,
+    "artifactPredecessor": 15467227436,
+    "functionalTrials": 120,
+    "accounting": "delegated user cgroup-v2",
+    "units": "Aether then comparator; CPU percent of one logical core; PSS MiB",
+    "rows": {
+      "Firefox": {
+        "short": [
+          14.2589,
+          17.55
+        ],
+        "long": [
+          17.6756,
+          30.1001
+        ],
+        "pss": [
+          308.528,
+          664.884
+        ],
+        "artifact": 15466693693
+      },
+      "Chrome": {
+        "short": [
+          19.0518,
+          26.1034
+        ],
+        "long": [
+          21.3036,
+          41.0072
+        ],
+        "pss": [
+          307.444,
+          600.488
+        ],
+        "validShort": [
+          5,
+          4
+        ],
+        "artifact": 15467272343
+      },
+      "Edge": {
+        "short": [
+          16.5017,
+          11.2105
+        ],
+        "long": [
+          18.9643,
+          27.237
+        ],
+        "pss": [
+          307.752,
+          null
+        ],
+        "artifact": 15467222167
+      },
+      "OperaGX": {
+        "short": [
+          20.0035,
+          11.609
+        ],
+        "long": [
+          23.1041,
+          30.7105
+        ],
+        "pss": [
+          308.884,
+          null
+        ],
+        "validShort": [
+          4,
+          5
+        ],
+        "artifact": 15467681175
+      },
+      "Brave": {
+        "short": [
+          15.3872,
+          19.1608
+        ],
+        "long": [
+          17.9972,
+          35.3454
+        ],
+        "pss": [
+          307.845,
+          null
+        ],
+        "validLong": [
+          5,
+          3
+        ],
+        "artifact": 15466618611
+      },
+      "Safari": {
+        "direct": null
+      }
+    },
+    "predecessor": {
+      "shortCPU": {
+        "old": [
+          16.749,
+          13.171,
+          17.269
+        ],
+        "new": [
+          15.638,
+          13.778,
+          18.095
+        ]
+      },
+      "longCPU": {
+        "old": [
+          18.576,
+          16.607,
+          20.299
+        ],
+        "new": [
+          17.217,
+          15.631,
+          20.236
+        ]
+      },
+      "longPSS": [
+        309.849,
+        308.401
+      ],
+      "shortStartup": [
+        352.529,
+        383.596
+      ],
+      "longStartup": [
+        584.412,
+        578.306
+      ],
+      "shortIdleCPU": [
+        0.23374,
+        0.26028
+      ],
+      "longIdleCPU": [
+        0.29777,
+        0.34142
+      ],
+      "frameP95P99": 17,
+      "scope": "both explicit software text; five valid each; overlapping CPU ranges"
+    }
+  },
+  "browser_media_completed": {
+    "run": 46605716885,
+    "artifact": 15467622303,
+    "validPairs": 5,
+    "codec": "H264 1080p60",
+    "cpuOld": [
+      112.120161,
+      115.575006,
+      116.411179,
+      116.286547,
+      112.195477
+    ],
+    "cpuNew": [
+      114.372734,
+      118.159728,
+      120.506809,
+      116.054043,
+      105.948941
+    ],
+    "medianOld": 115.575006,
+    "medianNew": 116.054043,
+    "reductionPct": -0.41448148399835777,
+    "pssOld": [
+      807.192383,
+      805.05957,
+      806.611328,
+      808.467773,
+      802.146484
+    ],
+    "pssNew": [
+      803.53418,
+      804.873047,
+      802.051758,
+      807.804688,
+      806.660156
+    ],
+    "majorGate": "not achieved"
+  }
 }
