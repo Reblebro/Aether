@@ -80,6 +80,8 @@ localStorage.setItem('ascension','yes');document.cookie='ascension=yes; Path=/; 
                 proc=start(["--open",url],log)
                 try:wait(lambda:"/written" in server.events);close(proc)
                 finally:kill(proc)
+            old_tabs=home/"xdg/state/seth-browser-v0.2/open-tabs.txt"
+            assert old_tabs.read_text().splitlines()==[url],old_tabs.read_text()
             # Execute exact historical updater logic. No helper from the new
             # source checkout participates in the download or replacement.
             legacy=module(oldhelper,"historical_updater")
@@ -90,8 +92,18 @@ localStorage.setItem('ascension','yes');document.cookie='ascension=yes; Path=/; 
             assert not (root/h.HELPER_MARKER).exists()
             assert command(launcher,"--version")=="Aether "+version
             print("PASS historical updater replaced only binary; legacy launcher unchanged",flush=True)
+            # Private browsing must not install or migrate updater helpers.
+            with (home/"private.log").open("wb") as log:
+                proc=start(["--private","--open",url.replace("/selected","/private")],log)
+                try:wait(lambda:"/private" in server.events);close(proc)
+                finally:kill(proc)
+            assert not (root/h.HELPER_MARKER).exists()
+            assert oldhelper.read_bytes()==original
+            print("PASS actual private launch left historical updater untouched",flush=True)
             with (home/"candidate.log").open("wb") as log:
-                proc=start(["--renderer-report","--open",url,"--open-tab",other],log)
+                # Resume the historical tab; explicit --open would append a
+                # second copy by design, rather than resume the saved address.
+                proc=start(["--renderer-report","--resume-after-update","--open-tab",other],log)
                 try:
                     wait(lambda:"/persisted" in server.events and "/other" in server.events)
                     wait(lambda:(root/h.HELPER_MARKER).exists())
@@ -115,6 +127,9 @@ localStorage.setItem('ascension','yes');document.cookie='ascension=yes; Path=/; 
                         prefix="AETHER_UPDATE_POINT "+name+" "
                         lines=[s for s in (home/"candidate.log").read_text(errors="replace").splitlines() if s.startswith(prefix)]
                         return lines[-1].split()[-2:] if lines else None
+                    checkpoint=home/"xdg/state/seth-browser-v0.2/open-tabs-v2.txt"
+                    expected=["AETHER-SESSION-2 0",url,other]
+                    wait(lambda:checkpoint.exists() and checkpoint.read_text().splitlines()==expected)
                     coords=wait(lambda:point("restart"),20)
                     subprocess.run(["xdotool","mousemove",*coords,"click","1"],check=True,timeout=10)
                     coords=wait(lambda:point("confirm"),15)
@@ -128,7 +143,7 @@ localStorage.setItem('ascension','yes');document.cookie='ascension=yes; Path=/; 
                     assert not (root/"activation-journal.json").exists()
                     assert not (root/"aether.pending").exists()
                     checkpoint=home/"xdg/state/seth-browser-v0.2/open-tabs-v2.txt"
-                    assert checkpoint.read_text().splitlines()==["AETHER-SESSION-2 0",url,other]
+                    assert checkpoint.read_text().splitlines()==expected,checkpoint.read_text()
                     print(json.dumps({"historical_binary":OLD_SHA,"candidate_sha256":h.helper_hash(candidate.read_bytes()),"successor_sha256":h.helper_hash(successor.read_bytes()),"legacy_binary_only_update":True,"embedded_helper_migration":True,"second_verified_approved_update":True,"profile_cookie_localstorage":True,"ordered_addresses":True,"original_launcher_preserved":True,"successor_helper_version":next_version,"production_authorized":False}),flush=True)
                 except Exception:
                     print((home/"candidate.log").read_text(errors="replace")[-12000:],flush=True)
