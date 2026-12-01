@@ -1,3 +1,7 @@
+# 0.3.9 review candidate
+
+- New-view rendering intent and policy resolver, explicit effective-policy receipts and audio observation without live reload. Deduplicate native label/style updates. Mixed-media gate verifies actual policy readback.
+
 # 0.3.8 candidate
 
 - Separate per-tab software and default compositing. Add keyboard tab cycling and mandatory five-live-tab media regression in both default and mixed mode. No automatic suspension.

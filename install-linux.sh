@@ -7,7 +7,7 @@ if ! command -v curl >/dev/null || ! command -v python3 >/dev/null || ! command 
   sudo apt-get install -y build-essential pkg-config python3 curl libgtk-3-dev libwebkit2gtk-4.1-0
 fi
 make clean
-make core-test all
+make core-test render-test all
 python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation
 if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
   G_DEBUG=fatal-warnings ./aether --self-test-ui

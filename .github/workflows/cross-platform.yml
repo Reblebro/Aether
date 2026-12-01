@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth
       - run: |
-          make core-test all
+          make core-test render-test all
           python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation
           test "$(./aether --version)" = "Aether $(cat VERSION)"
           bash -n install-linux.sh
@@ -73,7 +73,7 @@ jobs:
           xvfb-run -a python3 -u tools/live-fixture.py --software-rendering
       - name: Verify actual staged activation from previous version
         run: |
-          git worktree add --detach "$RUNNER_TEMP/aether-activation-before" 8e6eabed4179595956965ae551abbc6cd7d77cdf
+          git worktree add --detach "$RUNNER_TEMP/aether-activation-before" 7e4a595f57ffd76d980e6be9354151c94e2d7ee1
           make -C "$RUNNER_TEMP/aether-activation-before" all
           xvfb-run -a python3 -u tools/activation-real.py "$RUNNER_TEMP/aether-activation-before/aether" ./aether
       - uses: actions/upload-artifact@v4

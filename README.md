@@ -1,3 +1,7 @@
+## v0.3.9 Zero Drag review candidate
+
+Adaptive text intent resolves compositing before a new view navigates. General/media views keep WebKit defaults; a calibrated text launch can select software for new text views. Unknown evidence defaults to the system policy. No live policy changes, automatic discarding, or decoder selection claims. Opt-in renderer receipts omit URLs and report engine version, policy readback and unknown decoder/GPU work. This is partial adaptive architecture; physical calibration, media CPU improvement and approval remain outstanding. Full release gates run on a review branch without publication.
+
 ## v0.3.8 candidate: mixed text/media rendering
 
 v0.3.7 published. The hosted software compositor reduced scroll CPU 158.49 to 17.68% in five matched trials, but all-software video stalled in all three quality tests. This candidate adds Text + and Default + tabs, Ctrl+Tab switching, and mandatory mixed-mode real-media gates. Default graphics and security unchanged. New tab policies last for the lifetime of the tab; restored URLs use default. No physical GPU or YouTube proof. Candidate not yet published.
