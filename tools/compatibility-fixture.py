@@ -71,7 +71,12 @@ def main():
                     proc=subprocess.Popen([str(P("./aether").resolve()),*(["--private"] if private else []),"--renderer-report","--open",f"http://127.0.0.1:{server.server_port}/"],env=env,stdout=out,stderr=out,start_new_session=True)
                     try:
                         ready=wait(server,"ready",30)
-                        win=x("search","--all","--onlyvisible","--pid",str(proc.pid),"--name","^Aether 0.3.13").splitlines()[-1]
+                        candidates=x("search","--onlyvisible","--pid",str(proc.pid)).splitlines()
+                        def size(win):
+                            g=dict(line.split("=",1) for line in x("getwindowgeometry","--shell",win).splitlines() if "=" in line)
+                            return int(g["WIDTH"])*int(g["HEIGHT"])
+                        win=max(candidates,key=size)
+                        print("Visible windows",[(w,size(w),x("getwindowname",w)) for w in candidates],flush=True)
                         x("windowactivate","--sync",win);time.sleep(2.5)
                         g=dict(line.split("=",1) for line in x("getwindowgeometry","--shell",win).splitlines() if "=" in line)
                         w,h=int(g["WIDTH"]),int(g["HEIGHT"]);vw,vh=ready["viewport"]
@@ -79,7 +84,7 @@ def main():
                         assert 0<vw<=w and 0<vh<=h
                         def click_element(name):
                             left,top,width,height=ready[name]
-                            x("mousemove","--window",win,str(int((w-vw)/2+left+width/2)),str(int(h-vh+top+height/2)),"click","1")
+                            x("mousemove","--window",win,str(int((w-vw)/2+left+width/2)),str(int(h-vh+top+height/2-8)),"click","1")
                         assert not any(i["kind"]=="unsolicited" for i in server.events)
                         click_element("editor");wait(server,"editor-focus",5);time.sleep(.2)
                         owners.append(clipboard(png(),"image/png"))

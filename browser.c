@@ -358,7 +358,7 @@ static Tab *new_tab(const char *url,int select){return new_tab_internal(url,sele
  * window for a timer/unsolicited popup or an invalid navigation target. */
 static void *create_popup(void *view,void *action,gpointer data){
  Tab *parent=data;void *request=action?wk.request(action):NULL;const char *u=request?wk.request_uri(request):NULL;
- if(!parent||parent!=active()||parent->view!=view||!action||!wk.user_gesture(action)||!u||(!navigation_allowed(u)&&strcmp(u,"about:blank"))){say("Unrequested or unsafe popup blocked.");return NULL;}
+ if(!parent||parent!=active()||parent->view!=view||!action||!wk.user_gesture(action)||!u||(!secure_web_url(u)&&strcmp(u,"about:blank"))){say("Unrequested or unsafe popup blocked.");return NULL;}
  if(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))>=TAB_MAX)return NULL;
  GtkWidget *v=wk.view_related(view);if(!v)return NULL;
  Tab *t=new_tab_internal(NULL,0,1);if(!t){g_object_unref(g_object_ref_sink(v));return NULL;}
