@@ -1,0 +1,277 @@
+{
+  "version": "0.3.15",
+  "source": "62750460274af8402772f0d025a2d16550be2680",
+  "sourceTree": "e484619cf6e25da32b4f4d7652e75e0fa465ed74",
+  "parent": "1f380a57d6b977b43ffa2a2f376dde7455f41830",
+  "release": {
+    "tag": "v0.3.14-preview.1",
+    "approvedPreviously": true,
+    "published": true,
+    "run": 46728591235,
+    "linuxSHA256": "f0dbd546f9852669b3a0b3b5c70b66f39b2295af4955c49f4e514f1cb47cdad9",
+    "windowsSHA256": "eca800e849c9f2d8237d63811f0f70cb2196525062de03bb9242e36425200f47",
+    "mediaRetryArtifact": 15535546707,
+    "initial1080p60": "cancelled during apt installation, not playback",
+    "stable": "v0.2.13"
+  },
+  "candidate": {
+    "run": 46735297020,
+    "allSixProductJobsPassed": true,
+    "publishSkipped": true,
+    "linuxArtifact": 15533978360,
+    "linuxArchiveSHA256": "69d775aacc2cf035015240f4191358b5462d70f52deb03dcd14b45b8468b36f6",
+    "linuxBytes": 130840,
+    "linuxSHA256": "0d319b4a3e87835a2be683b2853fa86d5f14cd4cf1115e1d75c9f831f449e55b",
+    "windowsArtifact": 15536141135,
+    "windowsArchiveSHA256": "bc3b438ced86a3d4aa2f57a4588fb36b1ccfd2e49744611b20bef9f647d92d8c",
+    "windowsUnsigned": true,
+    "mediaArtifacts": {
+      "720p30": 15536356199,
+      "1080p30": 15535382189,
+      "1080p60": 15534203337
+    },
+    "compatibility": "normal/private explicit image paste, ordinary text, cross-site local redirect/state/Lax cookies and opener, popup blocking passed; native image paste 0 in both; actual Google/ChatGPT not tested",
+    "update": "real staged-after-launch detection, 3 ordered addresses, persisted cookie/localStorage, backup, normal/private renderer smoke, prior binary activation",
+    "media": {
+      "scope": "one default and mixed hosted 5-tab trial each; not matched predecessor measurements",
+      "cpuPercentOneCore": {
+        "720p30": [
+          69.923947,
+          69.148751
+        ],
+        "1080p30": [
+          74.850371,
+          75.730499
+        ],
+        "1080p60": [
+          182.474094,
+          181.932749
+        ]
+      },
+      "pssMiB": {
+        "720p30": [
+          789.019531,
+          740.805664
+        ],
+        "1080p30": [
+          847.866211,
+          799.750977
+        ],
+        "1080p60": [
+          845.321289,
+          800.737305
+        ]
+      }
+    }
+  },
+  "recovered": {
+    "inertiaParents": {
+      "artifact": 15513368105,
+      "shortCpu": [
+        16.323,
+        19.006
+      ],
+      "valid": [
+        5,
+        4
+      ],
+      "longCpu": [
+        18.758,
+        18.9
+      ],
+      "longValid": [
+        5,
+        5
+      ],
+      "startupShortMs": [
+        421.186,
+        434.186
+      ],
+      "startupNewMax": 2085.062,
+      "shortPss": [
+        240.978,
+        240.508
+      ],
+      "longPss": [
+        309.327,
+        309.197
+      ]
+    },
+    "edge": {
+      "artifact": 15514786778,
+      "shortCpu": [
+        13.955,
+        19.217
+      ],
+      "pssRival": null
+    },
+    "gx": {
+      "artifact": 15511324292,
+      "shortCpu": [
+        12.863,
+        18.757
+      ],
+      "pssRival": null
+    },
+    "paint": {
+      "artifact": 15513438217,
+      "homeConstructionWallUsMedian": [
+        101,
+        0
+      ],
+      "shortFrameThreadCpu": [
+        2.7903,
+        2.6625
+      ],
+      "n": 3,
+      "physicalPresentationRecords": 0
+    },
+    "display": {
+      "artifact": 15514495911,
+      "n": 3,
+      "shortCPU": {
+        "wayland": [
+          108.078,
+          32.901
+        ],
+        "x11": [
+          137.925,
+          22.229
+        ]
+      },
+      "longCPU": {
+        "wayland": [
+          152.951,
+          34.817
+        ],
+        "x11": [
+          212.81,
+          24.414
+        ]
+      },
+      "order": "default,explicit software",
+      "scope": "headless Weston/Pixman and Xvfb only, no COSMIC hardware"
+    },
+    "h264": {
+      "artifact": 15514681062,
+      "decoder": "avdec_h264",
+      "audio": "avdec_aac",
+      "callbackDelivery": 1.000175,
+      "droppedFraction": 0,
+      "virtualAudioActive": 1,
+      "videoConvertScaleColorConvert": "passthrough sampled",
+      "decoderThreadExclusiveNs": 846354753,
+      "glUploadThreadExclusiveNs": 113453996,
+      "appSinkThreadExclusiveNs": 364556918,
+      "scope": "1800 accepted chain calls, worker and GL threads excluded, no zero-copy/hardware claim"
+    }
+  },
+  "idle": {
+    "run": 46735718801,
+    "source": "51be526ec00b11423132793902b9ac51b23f02f1",
+    "pairs": [
+      {
+        "n": 0,
+        "artifact": 15535297411,
+        "old": 0.324817,
+        "next": 0.264239,
+        "oldCpu": 0.4307627235166342,
+        "nextCpu": 0.3504493303797011,
+        "oldPss": 303.1123046875,
+        "nextPss": 298.6748046875
+      },
+      {
+        "n": 2,
+        "artifact": 15535342339,
+        "old": 0.457174,
+        "next": 0.375283,
+        "oldCpu": 0.6057909435786495,
+        "nextCpu": 0.4971806970091496,
+        "oldPss": 296.53125,
+        "nextPss": 299.0673828125
+      },
+      {
+        "n": 3,
+        "artifact": 15533989006,
+        "old": 0.328981,
+        "next": 0.264524,
+        "oldCpu": 0.43618395907459423,
+        "nextCpu": 0.35082248448491005,
+        "oldPss": 301.703125,
+        "nextPss": 296.9111328125
+      },
+      {
+        "n": 4,
+        "artifact": 15535362271,
+        "old": 0.409883,
+        "next": 0.331286,
+        "oldCpu": 0.5432716433535049,
+        "nextCpu": 0.4389988989229783,
+        "oldPss": 298.07421875,
+        "nextPss": 296.884765625
+      }
+    ],
+    "scope": "exact installed binaries, 75s each, five loaded text/form pages with heartbeats, delegated browser cgroup incl updater process churn, Xvfb separately; no media; fresh profiles; no physical machine",
+    "completedPairs": 4,
+    "pendingJob": 142958900718,
+    "medianCpuSeconds": [
+      0.369432,
+      0.297905
+    ],
+    "medianCpuPercentOneCore": [
+      0.4897278012140496,
+      0.39491069170394416
+    ],
+    "savingsPct": 19.361343900907347,
+    "medianPssMiB": [
+      299.888671875,
+      297.79296875
+    ],
+    "helperProbes": [
+      2,
+      1
+    ],
+    "goal25": "not met"
+  },
+  "exactCompatibility": {
+    "run": 46735718801,
+    "job": 142958900688,
+    "status": "passed"
+  },
+  "restartEdges": {
+    "source": "74ee327df44075963c9c194449899ca50e67fb60",
+    "run": 46736110096,
+    "job": 142960307306,
+    "status": "passed",
+    "results": [
+      "private window blocks update and exposes no updater",
+      "corrupt staged bytes detected without replacing runtime",
+      "receipt tag/digest change during confirmation rejected; old binary and selected page reopened"
+    ]
+  },
+  "text": {
+    "job": 142958900053,
+    "status": "pending last check"
+  },
+  "soak": {
+    "source": "ac8432e6e581d66a5537e9798479100335264c85",
+    "run": 46736422147,
+    "job": 142961421828,
+    "status": "pending dependency installation last check",
+    "scope": "30min planned, real H264 loop, 5000-message dynamic DOM, five heartbeats, 50 switch commands, trusted input; not full download/creation-destruction acceptance"
+  },
+  "owner": {
+    "physicalTest": false,
+    "ownerUpdateTo0_3_14": "not observed",
+    "google": "unresolved",
+    "chatgpt": "unverified"
+  },
+  "gates": {
+    "A": "partial; owned fixture passed, actual sites unresolved",
+    "B": "hosted success and failure continuity passed; owner device, offline/disk-full and all restart cases unverified",
+    "C": "idle four pairs 19.36% not target; no new paired video or short win yet",
+    "D": "five-tab product tests pass, 30min soak incomplete",
+    "E": "candidate all 6 product checks, no promotion, Windows unsigned"
+  },
+  "overall": "not established"
+}
