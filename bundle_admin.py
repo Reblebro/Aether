@@ -41,6 +41,7 @@ def install_control(root,slot):
     control=root/"control"
     if control.exists() or control.is_symlink():
         a.safe_root(control);receipt=p.read_json(root/"control-receipt.json")
+        if set(x.name for x in control.iterdir())!=set(CONTROL):raise ValueError("unexpected bootstrap files")
         if set(receipt)!=set(CONTROL):raise ValueError("invalid bootstrap receipt")
         for name in CONTROL:
             if not a.hash_equals(control/name,receipt[name]):raise ValueError("bootstrap integrity mismatch")
@@ -54,12 +55,14 @@ def install_control(root,slot):
     return receipt
 def launcher_text(receipt):
     args=" ".join(shlex.quote(digest+"  "+name) for name,digest in sorted(receipt.items()))
+    guards="".join('test -f "$root/control/'+name+'" && test ! -L "$root/control/'+name+'"\n' for name in sorted(receipt))
     return ("#!/bin/sh\nset -eu\nroot=\"$HOME/.local/share/aether-photon\"\n"
+            guards+"test \"$(find \\\"$root/control\\\" -mindepth 1 -maxdepth 1 | wc -l)\" = "+str(len(receipt))+"\n"
             "printf '%s\\n' "+args+" | (cd \"$root/control\" && sha256sum --status -c -)\n"
             "case \"$1\" in\n"
-            "  --bundle-apply) shift; exec python3 \"$root/control/bundle_admin.py\" apply \"$@\";;\n"
-            "  --bundle-recover) shift; exec python3 \"$root/control/bundle_admin.py\" recover \"$@\";;\n"
-            "esac\nexec python3 \"$root/control/bundle_dispatch.py\" --root \"$root\" -- \"$@\"\n").replace('case "$1"','case "'+chr(36)+'{1:-}"')
+            "  --bundle-apply) shift; exec python3 -B -E -s \"$root/control/bundle_admin.py\" apply \"$@\";;\n"
+            "  --bundle-recover) shift; exec python3 -B -E -s \"$root/control/bundle_admin.py\" recover \"$@\";;\n"
+            "esac\nexec python3 -B -E -s \"$root/control/bundle_dispatch.py\" --root \"$root\" -- \"$@\"\n").replace('case "$1"','case "'+chr(36)+'{1:-}"')
 def apply(home,package,digest,commit,opt_in,health_fn=health):
     a.safe_root(package);data=b.manifest(package/"manifest.json",digest)
     if data.get("schema")!=2 or data.get("commit")!=commit:raise ValueError("unexpected source commit")

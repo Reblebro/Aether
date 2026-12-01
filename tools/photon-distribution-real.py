@@ -37,6 +37,9 @@ def main():
         assert subprocess.check_output([str(launcher),"--version"],text=True,timeout=10).strip()=="Aether 0.3.10"
         assert subprocess.check_output([str(old_launcher),"--version"],text=True,timeout=10).strip()=="Aether "+tag.split("-")[0][1:]
         subprocess.run([str(launcher),"--private","--self-test-ui"],check=True,timeout=35)
+        assert subprocess.check_output([str(launcher),"--version"],text=True,timeout=10).strip()=="Aether 0.3.10"
+        # The package may be removed after install: the verified slot and fixed bootstrap own execution.
+        assert json.loads(subprocess.check_output([str(launcher),"--bundle-status"],text=True,timeout=10))["digest"]==digest
         assert digest_tree(legacy)==before and digest_tree(profile)==profile_before and b.sha(old_launcher)==launcher_before
         assert b.sha(b.active(root)/"aether")==json.loads((package/"manifest.json").read_text())["files"]["aether"]["sha256"]
         print("PASS historical",tag,"old binary, explicit opt-in, post-health rollback, real launcher, legacy and synthetic profile bytes unchanged",flush=True)

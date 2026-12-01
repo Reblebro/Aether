@@ -1,3 +1,7 @@
+# Photon review
+
+Complete versioned review distribution uses a separately pinned manifest and explicit owner opt-in, installs aether-photon without replacing the normal Aether launcher or default browser. No unattended activation. Local media diagnostics only; no GPU decode claim. See docs/photon-09.md for current evidence.
+
 # Photon v0.3.10 review candidate
 
 Explicit Media + view uses unchanged system compositor, independent of calibrated text intent. Local opt-in media inventory distinguishes availability from actual decoder selection. Cached static orb per scale and size, audio status, and existing live-view security policy. No forced decoder, automatic page reload, or measured video acceleration claim. Versioned bundle code imported from validated Zero Drag branch; production migration still under review. No release publication from this branch.

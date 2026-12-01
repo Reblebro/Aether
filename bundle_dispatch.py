@@ -25,13 +25,13 @@ def main():
         if args==["--media-diagnostics"]:
             diagnostic=slot/"photon_diagnostics.py"
             if not diagnostic.is_file():raise ValueError("active bundle lacks Photon diagnostics")
-            os.execv(sys.executable,[sys.executable,str(diagnostic)])
+            os.execv(sys.executable,[sys.executable,"-B","-E","-s",str(diagnostic)])
         if args==["--bundle-status"]:
             print(json.dumps(b.pointer(root),sort_keys=True));return
         if args and args[0] in ("--calibrate-text","--calibration-status","--calibrated-launch"):
             if not all((slot/n).is_file() for n in b.CALIBRATION):raise ValueError("active bundle lacks calibration tools")
             mode={"--calibrate-text":"calibrate","--calibration-status":"status","--calibrated-launch":"launch"}[args[0]]
-            os.execv(sys.executable,[sys.executable,str(slot/"calibrate.py"),"--binary",str(slot/"aether"),"--receipt",str(root/"calibration.json"),"--report",str(root/"calibration-results.json"),mode,*args[1:]])
+            os.execv(sys.executable,[sys.executable,"-B","-E","-s",str(slot/"calibrate.py"),"--binary",str(slot/"aether"),"--receipt",str(root/"calibration.json"),"--report",str(root/"calibration-results.json"),mode,*args[1:]])
         if any(x in ("--apply-staged","--recover-update","--update-channel","--update-status") for x in args):raise ValueError("flat-layout updater cannot operate on immutable bundle")
         os.execv(str(slot/"aether"),[str(slot/"aether"),*args])
     finally:os.close(fd)
