@@ -488,7 +488,8 @@ static void image_received(GtkClipboard *clipboard,GdkPixbuf *pix,gpointer data)
   * receive the synthetic event. A successful dispatch is not an upload. */
  gchar *script=g_strdup_printf(AETHER_PASTE_DISPATCH,p->token,url,payload);
  g_free(url);g_free(payload);
- if(renderer_report)fprintf(stderr,"AETHER_IMAGE_PASTE image-ready mime=image/png bytes=%" G_GSIZE_FORMAT " age_us=%" G_GINT64_FORMAT "\n",length,g_get_monotonic_time()-p->began);wk.evaluate(v,script,-1,"AetherImagePaste",NULL,NULL,image_paste_finished,p);g_free(script);g_object_unref(v);
+ if(renderer_report){fprintf(stderr,"AETHER_IMAGE_PASTE image-ready mime=image/png bytes=%" G_GSIZE_FORMAT " age_us=%" G_GINT64_FORMAT "\n",length,g_get_monotonic_time()-p->began);}
+ wk.evaluate(v,script,-1,"AetherImagePaste",NULL,NULL,image_paste_finished,p);g_free(script);g_object_unref(v);
 }
 static void image_paste_captured(GObject *view,GAsyncResult *res,gpointer data){
  ImagePaste *p=data;GError *error=NULL;void *value=wk.evaluate_finish(view,res,&error);GObject *v=image_paste_destination(p);
