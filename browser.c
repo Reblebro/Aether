@@ -252,7 +252,7 @@ static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(
 static void navigate(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=active();if(!t)return;char u[URL_MAX];int a;if(!resolve(gtk_entry_get_text(GTK_ENTRY(address)),u,sizeof u,&a)){say("Invalid address. Enter HTTP(S) URL or a bare custom name.");return;}
  if(!secure_web_url(u)){say("Blocked public HTTP: enter an HTTPS address. Local loopback HTTP is permitted.");return;}
  if(t->view&&duplicate_navigation(u,wk.uri(t->view),wk.loading(t->view))){say("Already loading this address.");return;}
- t->failed=0;if(t->session){wk.session_unref(t->session);t->session=NULL;}t->alias=a;t->remembered_title[0]=0;snprintf(t->url,sizeof t->url,"%s",u);if(t->view)wk.load(t->view,u);else if(!wake(t))return;refresh(t);
+ t->failed=0;if(t->session){wk.session_unref(t->session);t->session=NULL;}t->alias=a;t->remembered_title[0]=0;snprintf(t->url,sizeof t->url,"%s",u);if(t->view)wk.load(t->view,u);else if(!wake(t))return;refresh(t);schedule_session_save();
 }
 static void count_tabs(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)page;(void)index;(void)d;char text[40];snprintf(text,sizeof text,"%d / %d",gtk_notebook_get_n_pages(n),TAB_MAX);gtk_label_set_text(GTK_LABEL(tab_count),text);}
 static void plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){refresh(t);gtk_widget_grab_focus(address);}}
@@ -438,12 +438,15 @@ int main(int argc,char **argv){
  size_t restored=restore_open_session();
  if(!restored||initial)new_tab(NULL,1);else gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);
  for(int i=0;i<dormant_count;i++)new_tab(SETH_ORIGIN "/",0);
- gtk_widget_show_all(window);refresh(active());gtk_widget_grab_focus(address);
+ Tab *selected=active();if(selected&&selected->dormant&&!selected->placeholder&&!selected->view)home(selected);
+ gtk_widget_show_all(window);refresh(selected);gtk_widget_grab_focus(address);
  session_ready=!private_mode&&!test_mode;
  if(restored&&!initial)say("Previous tabs restored in standby; select Resume tab to load a page.");
  if(test_mode)g_timeout_add(50,ui_test,NULL);
 #ifndef TEST_GTK_ABI
  else if(!private_mode){poll_live_theme(NULL);g_timeout_add_seconds(15,poll_live_theme,NULL);}
 #endif
- if(initial){gtk_entry_set_text(GTK_ENTRY(address),initial);navigate(NULL,NULL);}gtk_main();if(profile_lock>=0)close(profile_lock);return 0;
+ if(initial&&active()&&!active()->dormant){gtk_entry_set_text(GTK_ENTRY(address),initial);navigate(NULL,NULL);}
+ else if(initial)say("Tab limit reached; requested address not opened.");
+ gtk_main();if(profile_lock>=0)close(profile_lock);return 0;
 }
