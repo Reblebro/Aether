@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.13 Celestial
+
+- Replace the technical instrument start page with native violet nebula scenery, distant planet, luminous ringed orb and translucent amethyst surfaces. Remove redundant status cards while keeping navigation, ChatGPT and project shortcuts.
+- Generate a shared static Cairo background only on demand; use uniform viewport scaling and no animation loop. Preserve profile/session logic, security indicators and existing update policy.
+- Publish an amethyst palette compatible with the existing live-theme protocol. Source committed; compilation, visual testing and stable release delivery are not yet verified.
+
 ## 0.2.12 Session continuity
 
 - Automatically checkpoint open URL tabs on changes and clean window close; restore in original order as suspended tabs on normal launch. Keep manual saved sessions independent; no blank tabs, live page state or selected-tab index serialized.
