@@ -1,13 +1,16 @@
 import hashlib,json,tempfile,unittest
 from pathlib import Path
 import managed_bundle as b
+import bundle_dispatch as dispatch
+import os
 import preview_channel as p
 def source(parent,tag):
     d=parent/tag;d.mkdir(mode=0o700)
-    for name in b.FILES:
+    modes=b.MODES if '0.3.9' in tag else b.FILES
+    for name in modes:
         payload=(b"\x7fELF\x02\x01"+b"\0"*12+b"\x3e\x00"+tag.encode()) if name=="aether" else b"pass\n" if name.endswith(".py") else b"#!/bin/sh\nexit 0\n"
         (d/name).write_bytes(payload);(d/name).chmod(0o600)
-    raw=json.dumps({"schema":1,"tag":tag,"files":{n:{"size":(d/n).stat().st_size,"sha256":b.sha(d/n)} for n in b.FILES}}).encode()
+    raw=json.dumps({"schema":1,"tag":tag,"files":{n:{"size":(d/n).stat().st_size,"sha256":b.sha(d/n)} for n in modes}}).encode()
     (d/"manifest.json").write_bytes(raw);(d/"manifest.json").chmod(0o600)
     return d,hashlib.sha256(raw).hexdigest()
 class Tests(unittest.TestCase):
@@ -52,6 +55,20 @@ class Tests(unittest.TestCase):
     def test_symlink(self):
         target=self.new[0]/"launcher";target.unlink();target.symlink_to(self.old[0]/"launcher")
         with self.assertRaises(ValueError):b.transact(self.root,*self.new,lambda _:None)
+    def test_live_lock_blocks_activation(self):
+        fd=dispatch.shared_lock(self.root)
+        try:
+            self.assertTrue(os.get_inheritable(fd))
+            with self.assertRaises(BlockingIOError):b.transact(self.root,*self.new,lambda _:None)
+        finally:os.close(fd)
+        b.transact(self.root,*self.new,lambda _:None)
+    def test_companion_tamper(self):
+        b.transact(self.root,*self.new,lambda _:None)
+        (b.active(self.root)/'calibrate.py').write_text('bad')
+        with self.assertRaises(ValueError):b.active(self.root)
+    def test_journal_invalid_path(self):
+        p.write_json(self.root/b.JOURNAL,{'schema':1,'previous':{'schema':1,'digest':'../escape','tag':'v0.3.8-preview.1'},'candidate':b.pointer(self.root)})
+        with self.assertRaises(ValueError):b.recover(self.root)
     def test_active_tamper(self):
         (b.active(self.root)/"launcher").write_text("corrupt")
         with self.assertRaises(ValueError):b.active(self.root)

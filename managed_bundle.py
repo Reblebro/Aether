@@ -7,6 +7,8 @@ import managed_activation as activation
 import preview_channel as preview
 P=pathlib.Path
 FILES={"aether":0o700,"update_aether.py":0o600,"preview_channel.py":0o600,"managed_activation.py":0o600,"launcher":0o700}
+CALIBRATION={"calibrate.py":0o600,"competitive.py":0o600,"conversation-fixture.html":0o600}
+MODES={**FILES,**CALIBRATION}
 MAX=32*1024*1024
 POINTER="bundle-active.json";JOURNAL="bundle-journal.json";BAD="bundle-rejected.json"
 HEX=re.compile(r"[0-9a-f]{64}\Z")
@@ -20,7 +22,7 @@ def manifest(path,expected):
     plain(path,16384);raw=path.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=expected:raise ValueError("manifest digest mismatch")
     data=json.loads(raw)
-    if set(data)!={"schema","tag","files"} or data["schema"]!=1 or set(data["files"])!=set(FILES):raise ValueError("invalid bundle manifest")
+    if set(data)!={"schema","tag","files"} or data["schema"]!=1 or set(data["files"]) not in (set(FILES),set(MODES)):raise ValueError("invalid bundle manifest")
     preview.tag_key(data["tag"])
     for v in data["files"].values():
         if set(v)!={"size","sha256"} or type(v["size"]) is not int or not 0<v["size"]<=MAX or not HEX.fullmatch(v["sha256"]):raise ValueError("invalid file receipt")
@@ -28,9 +30,9 @@ def manifest(path,expected):
 def verify(slot,expected):
     activation.safe_root(slot)
     data=manifest(slot/"manifest.json",expected)
-    if set(p.name for p in slot.iterdir())!=set(FILES)|{"manifest.json"}:raise ValueError("unexpected bundle contents")
-    for name,mode in FILES.items():
-        path=slot/name;entry=data["files"][name]
+    if set(p.name for p in slot.iterdir())!=set(data["files"])|{"manifest.json"}:raise ValueError("unexpected bundle contents")
+    for name,entry in data["files"].items():
+        mode=MODES[name];path=slot/name
         st=plain(path)
         if stat.S_IMODE(st.st_mode)!=mode or st.st_size!=entry["size"] or sha(path)!=entry["sha256"]:raise ValueError("bundle payload integrity")
         if name.endswith(".py"):ast.parse(path.read_text(),filename=name)
@@ -45,8 +47,8 @@ def stage(root,source,expected):
     if slot.exists() or slot.is_symlink():verify(slot,expected);return slot
     with tempfile.TemporaryDirectory(prefix=".bundle-",dir=slots) as tmp:
         temp=P(tmp)/"payload";temp.mkdir(mode=0o700)
-        for name,mode in FILES.items():
-            src=source/name;plain(src)
+        for name in data["files"]:
+            mode=MODES[name];src=source/name;plain(src)
             if src.stat().st_size!=data["files"][name]["size"] or sha(src)!=data["files"][name]["sha256"]:raise ValueError("candidate digest mismatch")
             activation.atomic_copy(src,temp/name,mode)
         activation.atomic_copy(source/"manifest.json",temp/"manifest.json",0o600)
@@ -58,7 +60,8 @@ def pointer(root,name=POINTER):
     if set(data)!={"schema","digest","tag"} or data["schema"]!=1 or not HEX.fullmatch(data["digest"]):raise ValueError("invalid bundle pointer")
     preview.tag_key(data["tag"]);return data
 def resolve(root,entry):
-    if entry is None:raise ValueError("no active bundle")
+    if not isinstance(entry,dict) or set(entry)!={"schema","digest","tag"} or entry["schema"]!=1 or not isinstance(entry["digest"],str) or not HEX.fullmatch(entry["digest"]):raise ValueError("invalid bundle entry")
+    preview.tag_key(entry["tag"])
     slots=root/"slots";activation.safe_root(slots)
     slot=slots/entry["digest"]
     data=verify(slot,entry["digest"])
