@@ -1,0 +1,47 @@
+name: Modern Linux sandbox compatibility probe
+on:
+  push:
+    branches: [competitive/modern-runner-probe]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sandboxed-live:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install distribution packages only
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth
+      - name: Record immutable environment facts
+        run: |
+          cat /etc/os-release
+          uname -a
+          dpkg-query -W bubblewrap libwebkit2gtk-4.1-0
+          command -v bwrap
+          cat /proc/self/attr/current || true
+          sysctl kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || true
+          sysctl kernel.unprivileged_userns_clone 2>/dev/null || true
+          ls -l /etc/apparmor.d/*bwrap* 2>/dev/null || true
+          sudo aa-status || true
+      - name: Mandatory sandbox prerequisite
+        run: |
+          set -euo pipefail
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+      - name: Compile native and live fixture binaries
+        run: |
+          make core-test all
+          cc -DAETHER_WEB_TEST -O2 -std=c11 -Wall -Wextra -Werror browser.c core.c -o aether-live-test $(pkg-config --cflags --libs gtk+-3.0) -ldl
+      - name: Required real WebKit tests
+        run: xvfb-run -a python3 -u tools/live-fixture.py
+      - name: Read host sandbox diagnostic evidence after failure
+        if: failure()
+        run: sudo journalctl -k --no-pager -n 200 | grep -Ei 'apparmor|bwrap|userns|audit' || true
