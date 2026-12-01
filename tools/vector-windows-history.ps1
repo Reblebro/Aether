@@ -49,50 +49,12 @@ function Smoke($phase,$label) {
 }
 function SessionHash { (Get-FileHash (Join-Path $profile 'session.json') -Algorithm SHA256).Hash }
 function Uninstall($label) {
-    # Inno Setup can allocate unins001.exe after a previous uninstall.
-    # Resolve the product's own registered uninstaller, not a guessed suffix
-    # or an arbitrary registry-supplied command line.
+    # Inno Setup may allocate a different suffix on reinstall.
     $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{65E76C2D-86B3-4827-9092-5157EE0F4200}_is1'
     $registered=(Get-ItemProperty -LiteralPath $key -Name UninstallString).UninstallString
-    if($registered -notmatch '^"([^"]+)"
-Install $old 'historical' '0.3.14'
-Smoke 'write' 'historical'
-$before=SessionHash
-Install $new 'upgrade' '0.3.16'
-if((SessionHash) -ne $before){throw 'Installer changed saved session'}
-Smoke 'read' 'upgrade'
-$before=SessionHash
-# Explicit manual recovery, not an in-app transactional downgrade.
-Uninstall 'candidate'
-if((SessionHash) -ne $before){throw 'Uninstaller changed saved session'}
-Install $old 'manual-restore' '0.3.14'
-if((SessionHash) -ne $before){throw 'Restore installer changed saved session'}
-Smoke 'read' 'manual-restore'
-Uninstall 'historical'
-if(!(Test-Path (Join-Path $profile 'session.json'))){throw 'Profile lost'}
-[ordered]@{schema=1;candidate_source='f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019';candidate_run=46766826947;candidate_artifact=15549258555;candidate_sha256='94cc7f623c9630ae0ca01af5c6e9159bd88281a7fc48b3c1853152848ad4c463';historical_sha256='eca800e849c9f2d8237d63811f0f70cb2196525062de03bb9242e36425200f47';old_to_new=$true;manual_reinstall_restore=$true;session_order_and_cookie_preserved=$true;automatic_rollback=$false;trusted_publisher_validated=$false;production_authorized=$false} | ConvertTo-Json | Set-Content (Join-Path $receipt 'receipt.json')
-Get-Content (Join-Path $receipt 'receipt.json')
-){throw 'Unexpected uninstaller command'}
+    if($registered -notmatch '\A"([^"]+)"\z'){throw 'Unexpected uninstaller command'}
     $uninstaller=[IO.Path]::GetFullPath($Matches[1])
-    if([IO.Path]::GetDirectoryName($uninstaller) -ne [IO.Path]::GetFullPath($root) -or [IO.Path]::GetFileName($uninstaller) -notmatch '^unins[0-9]{3}\.exe
-Install $old 'historical' '0.3.14'
-Smoke 'write' 'historical'
-$before=SessionHash
-Install $new 'upgrade' '0.3.16'
-if((SessionHash) -ne $before){throw 'Installer changed saved session'}
-Smoke 'read' 'upgrade'
-$before=SessionHash
-# Explicit manual recovery, not an in-app transactional downgrade.
-Uninstall 'candidate'
-if((SessionHash) -ne $before){throw 'Uninstaller changed saved session'}
-Install $old 'manual-restore' '0.3.14'
-if((SessionHash) -ne $before){throw 'Restore installer changed saved session'}
-Smoke 'read' 'manual-restore'
-Uninstall 'historical'
-if(!(Test-Path (Join-Path $profile 'session.json'))){throw 'Profile lost'}
-[ordered]@{schema=1;candidate_source='f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019';candidate_run=46766826947;candidate_artifact=15549258555;candidate_sha256='94cc7f623c9630ae0ca01af5c6e9159bd88281a7fc48b3c1853152848ad4c463';historical_sha256='eca800e849c9f2d8237d63811f0f70cb2196525062de03bb9242e36425200f47';old_to_new=$true;manual_reinstall_restore=$true;session_order_and_cookie_preserved=$true;automatic_rollback=$false;trusted_publisher_validated=$false;production_authorized=$false} | ConvertTo-Json | Set-Content (Join-Path $receipt 'receipt.json')
-Get-Content (Join-Path $receipt 'receipt.json')
-){throw 'Uninstaller outside expected product directory'}
+    if([IO.Path]::GetDirectoryName($uninstaller) -ne [IO.Path]::GetFullPath($root) -or [IO.Path]::GetFileName($uninstaller) -notmatch '\Aunins[0-9]{3}\.exe\z'){throw 'Uninstaller outside expected product directory'}
     $item=Get-Item -LiteralPath $uninstaller
     if($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unsafe uninstaller path'}
     if(!(Test-Path -LiteralPath ([IO.Path]::ChangeExtension($uninstaller,'.dat')) -PathType Leaf)){throw 'Uninstaller data missing'}
