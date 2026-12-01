@@ -111,6 +111,15 @@ def mixed_owner(root, owners, delay):
     targets=subprocess.check_output(["xclip","-selection","clipboard","-t","TARGETS","-o"],timeout=5,text=True).splitlines()
     assert "image/png" in targets and "UTF8_STRING" in targets,targets
     return owner,targets
+def wait_release(log, offset, seconds=10):
+    """Require the native callback to finish before asserting a negative result."""
+    end=time.monotonic()+seconds
+    while time.monotonic()<end:
+        with log.open("rb") as f:
+            f.seek(offset);lines=f.read().decode(errors="replace").splitlines()
+        if "AETHER_IMAGE_PASTE request-released" in lines:return lines
+        time.sleep(.05)
+    raise RuntimeError("image request did not reach cleanup")
 def image_ok(item, trusted):
     return (item.get("kind")=="image" and item.get("mime")=="image/png"
             and item.get("bytes",0)>60 and item.get("width")==13 and item.get("height")==11
@@ -210,12 +219,15 @@ def main():
                             # observable: the selection owner confirms image retrieval started.
                             clear_paste()
                             owner,_=mixed_owner(root,owners,1800)
+                            offset=log.stat().st_size
                             x("key","--clearmodifiers","ctrl+alt+v")
                             owner_line(owner,"image-request")
                             click_element("second");assert wait(server,"focus-target")["target"]=="second"
-                            owner_line(owner,"image-served");time.sleep(.8)
+                            owner_line(owner,"image-served")
+                            focus_trace=wait_release(log,offset);time.sleep(.3)
                             assert not paste_events(),("focus race",paste_events())
-                            trial["focus_race"]="no delivery to either editor"
+                            assert not any("event-dispatched" in line for line in focus_trace),focus_trace
+                            trial["focus_race"]={"result":"no delivery to either editor","trace":focus_trace}
                             clear_paste();click_element("editor");assert wait(server,"focus-target")["target"]=="editor"
                             owner,_=mixed_owner(root,owners,1800)
                             x("key","--clearmodifiers","ctrl+alt+v")
@@ -226,7 +238,39 @@ def main():
                             assert image_ok(repeat,False),repeat
                             assert len([e for e in paste_events() if e["kind"] in ("image","text","image-error")])==1,paste_events()
                             trial["overlap"]="one event"
+                            # A same-URI reload must invalidate the captured document.
                             clear_paste()
+                            owner,_=mixed_owner(root,owners,1800)
+                            offset=log.stat().st_size
+                            x("key","--clearmodifiers","ctrl+alt+v")
+                            owner_line(owner,"image-request")
+                            server.events[:]=[e for e in server.events if e["kind"]!="ready"]
+                            x("key","--clearmodifiers","ctrl+r")
+                            owner_line(owner,"image-served")
+                            wait(server,"ready",20)
+                            reload_trace=wait_release(log,offset);time.sleep(.3)
+                            assert not paste_events(),("reload race",paste_events())
+                            assert not any("event-dispatched" in line for line in reload_trace),reload_trace
+                            trial["reload_race"]={"result":"no delivery across reload","trace":reload_trace}
+                            clear_paste();click_element("editor");assert wait(server,"focus-target")["target"]=="editor"
+                            # Destroy the original renderer/tab during retrieval.
+                            owner,_=mixed_owner(root,owners,1800)
+                            offset=log.stat().st_size
+                            x("key","--clearmodifiers","ctrl+alt+v")
+                            owner_line(owner,"image-request")
+                            x("key","--clearmodifiers","ctrl+w")
+                            owner_line(owner,"image-served")
+                            close_trace=wait_release(log,offset);time.sleep(.3)
+                            assert not paste_events(),("tab-close race",paste_events())
+                            assert not any("event-dispatched" in line for line in close_trace),close_trace
+                            assert proc.poll() is None,"browser closed unexpectedly"
+                            trial["close_race"]={"result":"no delivery after tab destruction","trace":close_trace}
+                            server.events[:]=[e for e in server.events if e["kind"]!="ready"]
+                            x("key","--clearmodifiers","ctrl+l")
+                            x("type","--clearmodifiers",f"http://127.0.0.1:{server.server_port}/")
+                            x("key","Return")
+                            ready=wait(server,"ready",20)
+                            clear_paste();click_element("editor");assert wait(server,"focus-target")["target"]=="editor"
                         owners.append(clipboard(b"Aether clipboard regression","UTF8_STRING"))
                         x("key","--clearmodifiers","ctrl+v")
                         item=wait(server,"text");assert item["value"]=="Aether clipboard regression" and item["trusted"],item
