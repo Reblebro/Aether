@@ -4,6 +4,7 @@
 #ifndef AETHER_UPDATE_UI_H
 #define AETHER_UPDATE_UI_H
 #include <gio/gio.h>
+#include "update_helpers.h"
 static GtkWidget *update_button;
 static gchar *update_root;
 static gboolean update_busy=FALSE,update_ready=FALSE,update_restarting=FALSE;
@@ -19,6 +20,10 @@ static const char update_script[]=
 "def safe(p,directory=False):\n"
 " s=p.lstat();return s.st_uid==os.getuid() and not s.st_mode&0o077 and (stat.S_ISDIR(s.st_mode) if directory else stat.S_ISREG(s.st_mode))\n"
 "if os.getuid()==0 or root!=P.home()/'.local/share/aether' or not safe(root,True):sys.exit(2)\n"
+AETHER_EMBEDDED_HELPERS
+"if mode!='restart':\n"
+" try:migrate_helpers(root,embedded_version,embedded_helpers)\n"
+" except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):print('UNAVAILABLE');sys.exit(0)\n"
 "if not all(safe(root/n) for n in ('aether','update_aether.py','preview_channel.py','managed_activation.py')):sys.exit(2)\n"
 "sys.path.insert(0,str(root))\n"
 "import managed_activation as a,preview_channel as p,update_aether as u\n"

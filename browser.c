@@ -442,37 +442,88 @@ static GtkWidget *button(GtkWidget *bar,const char *label,GCallback cb,gpointer 
 #include "update_ui.h"
 #endif
 /* Deliberate image-only fallback; normal Ctrl+V stays with WebKit.
- * No global JavaScript clipboard permission, polling, or temporary files. */
-typedef struct {GWeakRef view;char *uri;guint serial;gint64 began;} ImagePaste;
+ * No global JavaScript clipboard permission, polling, or temporary files.
+ * The isolated world binds one request to the original focused editor. */
+#define AETHER_PASTE_WORLD "AetherImagePaste"
+#define AETHER_PASTE_EDITOR "const eligible=el=>!!(el&&el.isConnected&&!el.closest('[inert]')&&(el.isContentEditable||(el.tagName==='TEXTAREA'&&!el.disabled&&!el.readOnly)||(el.tagName==='INPUT'&&['text','search'].includes(el.type)&&!el.disabled&&!el.readOnly)));"
+#define AETHER_PASTE_CAPTURE "(()=>{const dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));" AETHER_PASTE_EDITOR "if(location.href!==new TextDecoder().decode(dec('%s'))||!document.hasFocus())throw Error('destination changed');const el=document.activeElement;if(!eligible(el))throw Error('focus an editor');const old=globalThis.__aetherPaste;if(old)old.dispose('superseded');const state={token:'%s',el,created:performance.now(),reason:null,dispose:reason=>{if(state.reason)return;state.reason=reason;document.removeEventListener('focusout',state.onFocusOut,true);window.removeEventListener('blur',state.onBlur);state.el=null;},onFocusOut:()=>state.dispose('FOCUSOUT'),onBlur:()=>state.dispose('BLUR')};globalThis.__aetherPaste=state;document.addEventListener('focusout',state.onFocusOut,true);window.addEventListener('blur',state.onBlur);setTimeout(()=>state.dispose('EXPIRED'),5000);return true})()"
+#define AETHER_PASTE_DISPATCH "(()=>{const dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));" AETHER_PASTE_EDITOR "const state=globalThis.__aetherPaste;if(!state)throw Error('AETHER_PASTE_STATE_MISSING');if(state.token!=='%s')throw Error('AETHER_PASTE_TOKEN_MISMATCH');if(state.reason)throw Error('AETHER_PASTE_CANCELLED_'+state.reason);const el=state.el;state.dispose('consumed');delete globalThis.__aetherPaste;if(location.href!==new TextDecoder().decode(dec('%s')))throw Error('AETHER_PASTE_URI_CHANGED');if(!document.hasFocus())throw Error('AETHER_PASTE_DOCUMENT_BLURRED');if(document.activeElement!==el)throw Error('AETHER_PASTE_EDITOR_CHANGED');if(!eligible(el))throw Error('AETHER_PASTE_EDITOR_INELIGIBLE');if(performance.now()-state.created>5000)throw Error('AETHER_PASTE_EXPIRED');const file=new File([dec('%s')],'clipboard.png',{type:'image/png'});const dt=new DataTransfer();dt.items.add(file);el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true,composed:true}));return true})()"
+typedef struct {GWeakRef view;char *uri,*token;guint serial;gint64 began;GObject *manager;void *world_script;void (*remove_script)(void*,void*);void (*unref_script)(void*);} ImagePaste;
 static int image_paste_pending=0;
 static int page_focus(GtkWidget *view){GtkWidget *focused=gtk_window_get_focus(GTK_WINDOW(window));return focused&&(focused==view||gtk_widget_is_ancestor(focused,view));}
 static void paste_trace(const char *stage){if(renderer_report)fprintf(stderr,"AETHER_IMAGE_PASTE %s\n",stage);}
-static void image_paste_free(ImagePaste *p){g_weak_ref_clear(&p->view);g_free(p->uri);g_free(p);image_paste_pending=0;}
-static void image_paste_finished(GObject *v,GAsyncResult *res,gpointer unused){
- (void)unused;GError *error=NULL;void *value=wk.evaluate_finish(v,res,&error);
+static void paste_trace_error(const char *stage,GError *error){
+ if(!renderer_report)return;
+ /* Only fixed reason codes: never print arbitrary JS exceptions, URI or clipboard bytes. */
+ const char *reason="unknown";
+ if(!error)reason="no-result";
+ else {
+  const char *m=error->message?error->message:"";
+  const char *known[]={"AETHER_PASTE_STATE_MISSING","AETHER_PASTE_TOKEN_MISMATCH","AETHER_PASTE_URI_CHANGED","AETHER_PASTE_DOCUMENT_BLURRED","AETHER_PASTE_EDITOR_CHANGED","AETHER_PASTE_EDITOR_INELIGIBLE","AETHER_PASTE_EXPIRED","AETHER_PASTE_CANCELLED_FOCUSOUT","AETHER_PASTE_CANCELLED_BLUR","AETHER_PASTE_CANCELLED_EXPIRED","destination changed","focus an editor","ReferenceError","TypeError","SecurityError","SyntaxError","NotSupportedError"};
+  for(guint i=0;i<G_N_ELEMENTS(known);i++)if(strstr(m,known[i])){reason=known[i];break;}
+ }
+ fprintf(stderr,"AETHER_IMAGE_PASTE %s reason=%s error_code=%d\n",stage,reason,error?error->code:0);
+}
+/* Hold the isolated world across both asynchronous evaluations. The inert script
+ * is registered only for this request; never expose a message channel to pages. */
+static gboolean image_paste_world(ImagePaste *p,void *view){
+ void *(*manager_get)(void*)=NULL;
+ void *(*script_new)(const char*,int,int,const char*,const char *const*,const char *const*)=NULL;
+ void (*script_add)(void*,void*)=NULL;
+ *(void**)(&manager_get)=dlsym(wk.handle,"webkit_web_view_get_user_content_manager");
+ *(void**)(&script_new)=dlsym(wk.handle,"webkit_user_script_new_for_world");
+ *(void**)(&script_add)=dlsym(wk.handle,"webkit_user_content_manager_add_script");
+ *(void**)(&p->remove_script)=dlsym(wk.handle,"webkit_user_content_manager_remove_script");
+ *(void**)(&p->unref_script)=dlsym(wk.handle,"webkit_user_script_unref");
+ if(!manager_get||!script_new||!script_add||!p->remove_script||!p->unref_script)return FALSE;
+ void *manager=manager_get(view);if(!manager)return FALSE;
+ /* WebKitUserContentInjectedFrames: top=1; injection time document start=0. */
+ p->world_script=script_new("void 0;",1,0,AETHER_PASTE_WORLD,NULL,NULL);
+ if(!p->world_script)return FALSE;
+ p->manager=g_object_ref(manager);script_add(p->manager,p->world_script);
+ paste_trace("world-retained");return TRUE;
+}
+static void image_paste_free(ImagePaste *p){if(p->world_script){p->remove_script(p->manager,p->world_script);p->unref_script(p->world_script);g_clear_object(&p->manager);paste_trace("world-released");}g_weak_ref_clear(&p->view);g_free(p->uri);g_free(p->token);g_free(p);image_paste_pending=0;paste_trace("request-released");}
+static GObject *image_paste_destination(ImagePaste *p){
+ GObject *v=g_weak_ref_get(&p->view);Tab *t=active();
+ if(!v||!t||t->view!=(GtkWidget*)v||t->navigation_serial!=p->serial||t->failed||wk.loading(v)||!page_focus(GTK_WIDGET(v))||!gtk_window_is_active(GTK_WINDOW(window))||g_get_monotonic_time()-p->began>5000000||g_strcmp0(wk.uri(v),p->uri)){if(v)g_object_unref(v);paste_trace("destination-or-focus-changed");return NULL;}
+ return v;
+}
+static void image_paste_finished(GObject *v,GAsyncResult *res,gpointer data){
+ ImagePaste *p=data;GError *error=NULL;void *value=wk.evaluate_finish(v,res,&error);
  if(value)g_object_unref(value);
- if(error||!value){paste_trace("javascript-rejected");say("Image paste could not be delivered. Use the site's attachment picker.");g_clear_error(&error);}
+ if(error||!value){paste_trace_error("javascript-rejected",error);say("Image paste could not be delivered. Use the site's attachment picker.");g_clear_error(&error);}
  else {paste_trace("event-dispatched");say("Image paste event sent. Check the attachment preview before sending.");}
+ image_paste_free(p);
 }
 static void image_received(GtkClipboard *clipboard,GdkPixbuf *pix,gpointer data){
- (void)clipboard;ImagePaste *p=data;GObject *v=g_weak_ref_get(&p->view);Tab *t=active();
- if(!v||!t||t->view!=(GtkWidget*)v||t->navigation_serial!=p->serial||t->failed||wk.loading(v)||!page_focus(GTK_WIDGET(v))||!gtk_window_is_active(GTK_WINDOW(window))||g_get_monotonic_time()-p->began>5000000||g_strcmp0(wk.uri(v),p->uri)){paste_trace("destination-or-focus-changed");if(v)g_object_unref(v);image_paste_free(p);return;}
+ (void)clipboard;ImagePaste *p=data;GObject *v=image_paste_destination(p);
+ if(!v){image_paste_free(p);return;}
  gchar *png=NULL;gsize length=0;GError *error=NULL;
  if(!pix||((guint64)gdk_pixbuf_get_width(pix)*gdk_pixbuf_get_height(pix)>16000000)||!gdk_pixbuf_save_to_buffer(pix,&png,&length,"png",&error,NULL)||!length||length>8*1024*1024){
   paste_trace("no-usable-image");say("No supported clipboard image (maximum 16 megapixels / 8 MiB PNG).");g_free(png);g_clear_error(&error);g_object_unref(v);image_paste_free(p);return;
  }
  gchar *payload=g_base64_encode((const guchar*)png,length),*url=g_base64_encode((const guchar*)p->uri,strlen(p->uri));g_free(png);
- /* Only the explicitly focused top-level page, on the same URI. A synthetic
-  * paste event may be ignored by sites; never claim that upload succeeded. */
- gchar *script=g_strdup_printf("(()=>{const dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));if(location.href!==new TextDecoder().decode(dec('%s'))||!document.hasFocus())throw Error('destination changed');const el=document.activeElement;if(!el||el.tagName==='IFRAME'||!(el.isContentEditable||(el.tagName==='TEXTAREA'&&!el.disabled&&!el.readOnly)||(el.tagName==='INPUT'&&['text','search'].includes(el.type)&&!el.disabled&&!el.readOnly)))throw Error('focus an editor');const file=new File([dec('%s')],'clipboard.png',{type:'image/png'});const dt=new DataTransfer();dt.items.add(file);el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true,composed:true}));return true})()",url,payload);
+ /* The capture token is consumed before dispatch; only the same editor may
+  * receive the synthetic event. A successful dispatch is not an upload. */
+ gchar *script=g_strdup_printf(AETHER_PASTE_DISPATCH,p->token,url,payload);
  g_free(url);g_free(payload);
- paste_trace("image-ready");wk.evaluate(v,script,-1,"AetherImagePaste",NULL,NULL,image_paste_finished,NULL);g_free(script);g_object_unref(v);image_paste_free(p);
+ if(renderer_report){fprintf(stderr,"AETHER_IMAGE_PASTE image-ready mime=image/png bytes=%" G_GSIZE_FORMAT " age_us=%" G_GINT64_FORMAT "\n",length,g_get_monotonic_time()-p->began);}
+ wk.evaluate(v,script,-1,AETHER_PASTE_WORLD,NULL,NULL,image_paste_finished,p);g_free(script);g_object_unref(v);
+}
+static void image_paste_captured(GObject *view,GAsyncResult *res,gpointer data){
+ ImagePaste *p=data;GError *error=NULL;void *value=wk.evaluate_finish(view,res,&error);GObject *v=image_paste_destination(p);
+ if(value)g_object_unref(value);
+ if(error||!value||!v){paste_trace_error("editor-capture-rejected",error);g_clear_error(&error);if(v)g_object_unref(v);image_paste_free(p);return;}
+ paste_trace("editor-capture-complete");paste_trace("clipboard-request");gtk_clipboard_request_image(gtk_widget_get_clipboard(GTK_WIDGET(v),GDK_SELECTION_CLIPBOARD),image_received,p);g_object_unref(v);
 }
 static void paste_image(void){
  Tab *t=active();const char *u=t&&t->view?wk.uri(t->view):NULL;
  if(image_paste_pending||!u||!secure_web_url(u)||t->failed||wk.loading(t->view)||!page_focus(t->view)||!gtk_window_is_active(GTK_WINDOW(window))){paste_trace("request-refused");say("Focus a loaded secure page editor to paste an image.");return;}
- ImagePaste *p=g_new0(ImagePaste,1);g_weak_ref_init(&p->view,G_OBJECT(t->view));p->uri=g_strdup(u);p->serial=t->navigation_serial;p->began=g_get_monotonic_time();image_paste_pending=1;
- paste_trace("clipboard-request");gtk_clipboard_request_image(gtk_widget_get_clipboard(t->view,GDK_SELECTION_CLIPBOARD),image_received,p);
+ ImagePaste *p=g_new0(ImagePaste,1);g_weak_ref_init(&p->view,G_OBJECT(t->view));p->uri=g_strdup(u);p->token=g_uuid_string_random();p->serial=t->navigation_serial;p->began=g_get_monotonic_time();image_paste_pending=1;
+ if(!image_paste_world(p,t->view)){paste_trace("world-unavailable");say("Image paste unavailable. Use the site attachment picker.");image_paste_free(p);return;}
+ gchar *url=g_base64_encode((const guchar*)p->uri,strlen(p->uri));gchar *script=g_strdup_printf(AETHER_PASTE_CAPTURE,url,p->token);g_free(url);
+ paste_trace("editor-capture");wk.evaluate(t->view,script,-1,AETHER_PASTE_WORLD,NULL,NULL,image_paste_captured,p);g_free(script);
 }
 static gboolean image_key(GtkWidget *view,GdkEventKey *event,gpointer data){(void)data;if(active()&&active()->view==view&&(event->state&(GDK_CONTROL_MASK|GDK_MOD1_MASK|GDK_SHIFT_MASK))==(GDK_CONTROL_MASK|GDK_MOD1_MASK)&&(event->keyval==GDK_KEY_v||event->keyval==GDK_KEY_V)){paste_image();return TRUE;}return FALSE;}
 static gboolean shortcuts(GtkWidget *w,GdkEventKey *e,gpointer d){(void)w;(void)d;
@@ -643,7 +694,7 @@ int main(int argc,char **argv){
  fixture_phase=g_getenv("AETHER_FIXTURE_PHASE");
  if(!fixture_phase||(!g_getenv("XDG_DATA_HOME"))||(!g_getenv("XDG_STATE_HOME"))||(!g_getenv("XDG_CACHE_HOME")))return 2;
 #endif
- const char *initial=NULL,*extra[25];int resume_after_update=0;int initial_media=0,extra_policy[25],extras=0,dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--resume-after-update"))resume_after_update=1;else if(!strcmp(argv[i],"--software-rendering"))software_rendering=1;else if(!strcmp(argv[i],"--calibrated-text"))calibrated_text=1;else if(!strcmp(argv[i],"--renderer-report"))renderer_report=1;else if(!strcmp(argv[i],"--scheduler-report"))scheduler_report=1;else if((!strcmp(argv[i],"--open-tab")||!strcmp(argv[i],"--open-text-tab")||!strcmp(argv[i],"--open-default-tab")||!strcmp(argv[i],"--open-auto-text-tab")||!strcmp(argv[i],"--open-media-tab"))&&i+1<argc){if(extras>=25||!secure_web_url(argv[i+1]))return 2;extra_policy[extras]=!strcmp(argv[i],"--open-text-tab")?1:!strcmp(argv[i],"--open-default-tab")?0:!strcmp(argv[i],"--open-auto-text-tab")?2:!strcmp(argv[i],"--open-media-tab")?3:-1;extra[extras++]=argv[++i];}else if((!strcmp(argv[i],"--open")||!strcmp(argv[i],"--open-media"))&&i+1<argc){initial_media=!strcmp(argv[i],"--open-media");initial=argv[++i];}else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.16");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.16: --private | --software-rendering | --open ADDRESS | --open-tab URL | --open-text-tab URL | --open-default-tab URL | --open-auto-text-tab URL | --open-media URL | --open-media-tab URL | --renderer-report | --scheduler-report | Ctrl+Alt+V pastes an image | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
+ const char *initial=NULL,*extra[25];int resume_after_update=0;int initial_media=0,extra_policy[25],extras=0,dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--resume-after-update"))resume_after_update=1;else if(!strcmp(argv[i],"--software-rendering"))software_rendering=1;else if(!strcmp(argv[i],"--calibrated-text"))calibrated_text=1;else if(!strcmp(argv[i],"--renderer-report"))renderer_report=1;else if(!strcmp(argv[i],"--scheduler-report"))scheduler_report=1;else if((!strcmp(argv[i],"--open-tab")||!strcmp(argv[i],"--open-text-tab")||!strcmp(argv[i],"--open-default-tab")||!strcmp(argv[i],"--open-auto-text-tab")||!strcmp(argv[i],"--open-media-tab"))&&i+1<argc){if(extras>=25||!secure_web_url(argv[i+1]))return 2;extra_policy[extras]=!strcmp(argv[i],"--open-text-tab")?1:!strcmp(argv[i],"--open-default-tab")?0:!strcmp(argv[i],"--open-auto-text-tab")?2:!strcmp(argv[i],"--open-media-tab")?3:-1;extra[extras++]=argv[++i];}else if((!strcmp(argv[i],"--open")||!strcmp(argv[i],"--open-media"))&&i+1<argc){initial_media=!strcmp(argv[i],"--open-media");initial=argv[++i];}else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.17");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.17: --private | --software-rendering | --open ADDRESS | --open-tab URL | --open-text-tab URL | --open-default-tab URL | --open-auto-text-tab URL | --open-media URL | --open-media-tab URL | --renderer-report | --scheduler-report | Ctrl+Alt+V pastes an image | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
  if(!gtk_init_check(NULL,NULL)){fputs("GTK display unavailable. Run from graphical desktop.\n",stderr);return 1;}
  char state_dir[PATH_MAX];if(snprintf(state_dir,sizeof state_dir,"%s/seth-browser-v0.2",g_get_user_state_dir())>=(int)sizeof state_dir||snprintf(state_path,sizeof state_path,"%s/tabs.txt",state_dir)>=(int)sizeof state_path||snprintf(data_path,sizeof data_path,"%s/seth-browser-v0.2/webkit",g_get_user_data_dir())>=(int)sizeof data_path||snprintf(cache_path,sizeof cache_path,"%s/seth-browser-v0.2/webkit",g_get_user_cache_dir())>=(int)sizeof cache_path)return 1;
  umask(077);if(!test_mode&&!private_mode&&(g_mkdir_with_parents(state_dir,0700)||g_mkdir_with_parents(data_path,0700)||g_mkdir_with_parents(cache_path,0700)||!private_directory(state_dir)||!private_directory(data_path)||!private_directory(cache_path))){fputs("Unsafe or unavailable profile directories; expected owner-only 0700 directories, not symlinks. No profile data changed.\n",stderr);return 1;}
@@ -659,8 +710,8 @@ int main(int argc,char **argv){
      fputs("Aether: normal profile is busy or unsafe. Close the existing normal window.\n",stderr);if(profile_lock>=0)close(profile_lock);return 1;
    }
  }
- window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.16 | Private session":"Aether 0.3.16 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
- GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?(software_rendering?"PRIVATE · SOFTWARE · 0.3.16":"PRIVATE SESSION  ·  0.3.16"):(software_rendering?"SOFTWARE · 0.3.16":"0.3.16"));gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
+ window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.17 | Private session":"Aether 0.3.17 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
+ GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?(software_rendering?"PRIVATE · SOFTWARE · 0.3.17":"PRIVATE SESSION  ·  0.3.17"):(software_rendering?"SOFTWARE · 0.3.17":"0.3.17"));gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
  GtkCssProvider *css=gtk_css_provider_new();
  if(!gtk_css_provider_load_from_data(css,AETHER_CSS,-1,NULL)){fputs("Aether interface failed to load.\n",stderr);return 1;}
  gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(css),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);g_object_unref(css);

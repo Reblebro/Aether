@@ -1,3 +1,10 @@
+# 0.3.17 Ascension review candidate
+
+- Embed and migrate exact Linux updater helpers from a historical binary-only update; preserve the installed launcher and previous helper backup.
+- Add bounded Windows installer staging for verified matching Authenticode publishers. Unsigned clients remain discovery-only; automatic installation is not implemented.
+- Bind explicit image clipboard fallback to its original editor, cancel on focus/navigation changes, and retain the isolated world through asynchronous delivery.
+- Stable publication remains blocked pending mandatory acceptance gates.
+
 # 0.3.16 Vector review candidate
 
 - Explicit stable/preview staging; preserve approved activation and rollback. Recover a consumed staging slot and verify identity after health checks.

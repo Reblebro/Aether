@@ -17,7 +17,10 @@ jobs:
       - run: |
           make core-test render-test all
           python3 -m unittest -v test_calibration test_managed_bundle test_photon_diagnostics
-          python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation test_swarm_w1_delivery test_vector_bundle
+          python3 tools/embed-update-helpers.py --check
+          python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation test_swarm_w1_delivery test_vector_bundle test_helper_migration
+          python3 tools/test_swarm_w2_paste.py
+          python3 -m py_compile tools/ascension-legacy-real.py tools/swarm-w2-extended-fixture.py
           python3 -m unittest discover -s tools -p test_swarm_w4_memory.py -v
           python3 -m py_compile tests/swarm_w3_text_analysis.py tools/vector-migration-real.py
           python3 -c 'import runpy; m=runpy.run_path("tests/swarm_w3_text_analysis.py"); assert m["metric"]([(10,5),(20,10)],lambda x:x)["median_paired_reduction_pct"]==50; assert m["metric"]([],lambda x:x)["valid_pairs"]==0'
@@ -84,6 +87,17 @@ jobs:
             sleep 1
             python3 -u tools/compatibility-fixture.py
           '
+      - name: Verify destination-bound clipboard, race cancellation and pixel integrity
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror tools/swarm-w2-clipboard-owner.c -o "$RUNNER_TEMP/swarm-w2-owner" $(pkg-config --cflags --libs gtk+-3.0)
+          mkdir -p w2-evidence
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/aether-w2-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            AETHER_W2_OWNER="$RUNNER_TEMP/swarm-w2-owner" AETHER_COMPAT_REPORT="$PWD/w2-evidence/compatibility.json" python3 -u tools/swarm-w2-extended-fixture.py
+          '
       - name: Exercise real update button and restart with a test-only next version
         run: |
           python3 -c 'from pathlib import Path; v=Path("VERSION").read_text().strip(); a,b,c=map(int,v.split(".")); Path("/tmp/aether-next.c").write_text(Path("browser.c").read_text().replace(v,f"{a}.{b}.{c+1}"))'
@@ -104,7 +118,9 @@ jobs:
         if: always()
         with:
           name: linux-runtime-measurements
-          path: shell-benchmark.json
+          path: |
+            shell-benchmark.json
+            w2-evidence/
           if-no-files-found: ignore
   windows:
     needs: linux
@@ -230,6 +246,7 @@ jobs:
           (root/"VERSION").write_text(n+"\n")
           path=root/"browser.c";path.write_text(path.read_text().replace(v,n))
           PY
+          python3 "$RUNNER_TEMP/vector-successor/tools/embed-update-helpers.py"
           git -C "$RUNNER_TEMP/vector-successor" -c user.name=Fixture -c user.email=fixture@example.invalid commit -am "Test-only local successor fixture"
           make -C "$RUNNER_TEMP/vector-successor" all
       - name: Historical installed-helper migration, approved successor and rollback
@@ -242,11 +259,28 @@ jobs:
             sleep 1
             python3 -u tools/vector-migration-real.py "$RUNNER_TEMP/legacy-asset/aether-linux-x86_64" "$RUNNER_TEMP/legacy-source" "$RUNNER_TEMP/vector-successor"
           ' | tee vector-migration.log
+      - name: Actual published stable updater migration and next approved activation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/stable-legacy-source" 3924a29148351cb4844daf810005de390a0431fe
+          gh release download v0.2.13 --pattern aether-linux-x86_64 --dir "$RUNNER_TEMP/stable-legacy-asset"
+          chmod 700 "$RUNNER_TEMP/stable-legacy-asset/aether-linux-x86_64"
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/ascension-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -B -u tools/ascension-legacy-real.py "$RUNNER_TEMP/stable-legacy-asset/aether-linux-x86_64" "$RUNNER_TEMP/stable-legacy-source" ./aether "$RUNNER_TEMP/vector-successor/aether"
+          ' | tee ascension-legacy.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: vector-migration-receipt
-          path: vector-migration.log
+          path: |
+            vector-migration.log
+            ascension-legacy.log
           if-no-files-found: warn
 
   media-regression:
