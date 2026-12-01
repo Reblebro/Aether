@@ -1,3 +1,7 @@
+# 0.3.8 candidate
+
+- Separate per-tab software and default compositing. Add keyboard tab cycling and mandatory five-live-tab media regression in both default and mixed mode. No automatic suspension.
+
 # Changelog
 
 ## 0.3.7 Weightless candidate

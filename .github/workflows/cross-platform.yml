@@ -73,7 +73,7 @@ jobs:
           xvfb-run -a python3 -u tools/live-fixture.py --software-rendering
       - name: Verify actual staged activation from previous version
         run: |
-          git worktree add --detach "$RUNNER_TEMP/aether-activation-before" 92370a918185458c02ec200feb52d42bc7105f67
+          git worktree add --detach "$RUNNER_TEMP/aether-activation-before" 8e6eabed4179595956965ae551abbc6cd7d77cdf
           make -C "$RUNNER_TEMP/aether-activation-before" all
           xvfb-run -a python3 -u tools/activation-real.py "$RUNNER_TEMP/aether-activation-before/aether" ./aether
       - uses: actions/upload-artifact@v4
@@ -170,9 +170,11 @@ jobs:
           path: dist/Aether-v*-Windows-x86_64.exe
           if-no-files-found: error
 
+  media-regression:
+    uses: ./.github/workflows/weightless-media.yml
   publish-preview:
     if: github.event_name == 'push' && github.ref == 'refs/heads/cross-platform/windows-preview'
-    needs: [linux, windows, linux-live-and-benchmark]
+    needs: [linux, windows, linux-live-and-benchmark, media-regression]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

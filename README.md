@@ -1,3 +1,7 @@
+## v0.3.8 candidate: mixed text/media rendering
+
+v0.3.7 published. The hosted software compositor reduced scroll CPU 158.49 to 17.68% in five matched trials, but all-software video stalled in all three quality tests. This candidate adds Text + and Default + tabs, Ctrl+Tab switching, and mandatory mixed-mode real-media gates. Default graphics and security unchanged. New tab policies last for the lifetime of the tab; restored URLs use default. No physical GPU or YouTube proof. Candidate not yet published.
+
 # Aether
 
 The Aether will allow you to browse the internet without bloat.
