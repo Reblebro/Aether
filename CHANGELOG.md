@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.10 Launch-first updates and ChatGPT
+
+- Check for verified stable releases before every normal launch, with a bounded timeout and installed-version fallback. Private sessions and diagnostic commands retain their no-update behavior.
+- Add a native ChatGPT start-page button opening the official HTTPS site only when clicked. No third-party preload, tracking or credential capture.
+- Preserve the release verification, prior executable, existing profiles and native interface. Source committed; local compilation, live ChatGPT login and GitHub release publication not yet verified.
+
 ## 0.2.9 Horizon refinement
 
 - Larger native orbital instrument with segmented inner scale and alignment reticles, sharper dark-glass controls, cleaner active tabs and a quieter address field.
