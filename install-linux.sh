@@ -32,7 +32,9 @@ for arg in "$@"; do
   case "$arg" in --private|--version|--help|--self-test-ui) private=1;; esac
 done
 if [[ "$private" == 0 && -f "$root/update_aether.py" ]]; then
-  nohup python3 "$root/update_aether.py" </dev/null >/dev/null 2>&1 &
+  # Finish the verified update check before executing the installed binary.
+  # Offline, rejected or timed-out checks never prevent normal browsing.
+  timeout --kill-after=2s 25s python3 "$root/update_aether.py" --check-now </dev/null >/dev/null 2>&1 || true
 fi
 exec "$root/aether" "$@"
 LAUNCH
@@ -53,4 +55,4 @@ Actions=Private;
 Name=Private session
 Exec="$HOME/.local/bin/aether" --private
 DESKTOP
-printf '\nAether installed. Existing profile preserved. Stable updates checked on normal launch.\nLaunch: ~/.local/bin/aether\n'
+printf '\nAether installed. Existing profile preserved. Stable updates checked before every normal launch.\nLaunch: ~/.local/bin/aether\n'
