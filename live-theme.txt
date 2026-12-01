@@ -1,4 +1,4 @@
 AETHER-THEME-1
-#9deaff
-#10263e
-#497890
+#d5b5ff
+#211a36
+#8266ad
