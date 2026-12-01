@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Trusted native click, real old/new process, real activation and restored selected URL.
-The 0.3.15 binary here is a test-only future-version fixture, never a published asset."""
+The 0.3.16 binary here is a test-only future-version fixture, never a published asset."""
 import http.server,os,pathlib,shutil,signal,subprocess,sys,tempfile,threading,time
 P=pathlib.Path;SOURCE=P(__file__).resolve().parents[1]
 sys.path.insert(0,str(SOURCE))
@@ -15,7 +15,7 @@ def wait(fn,seconds=45):
 def x(*args):return subprocess.check_output(["xdotool",*args],text=True,timeout=8).strip()
 def main():
     old,new=map(lambda s:P(s).resolve(),sys.argv[1:3])
-    assert u.binary_version(old)=="0.3.14" and u.binary_version(new)=="0.3.15"
+    assert u.binary_version(old)=="0.3.15" and u.binary_version(new)=="0.3.16"
     assert os.getuid()!=0 and "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" not in os.environ
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self,*args):pass
@@ -32,7 +32,7 @@ def main():
             for name in ("update_aether.py","preview_channel.py","managed_activation.py"):
                 shutil.copyfile(SOURCE/name,root/name);(root/name).chmod(0o600)
             pending=root/a.PENDING;shutil.copyfile(new,pending);pending.chmod(0o600)
-            p.select(root,"preview");spec={"schema":1,"launcher_schema":1,"tag":"v0.3.15-preview.1","url":f"https://github.com/{p.REPO}/releases/download/v0.3.15-preview.1/{p.ASSET}","size":pending.stat().st_size,"sha256":p.digest_file(pending),"commit":None};p.write_json(root/a.RECEIPT,spec)
+            p.select(root,"preview");spec={"schema":1,"launcher_schema":1,"tag":"v0.3.16-preview.1","url":f"https://github.com/{p.REPO}/releases/download/v0.3.16-preview.1/{p.ASSET}","size":pending.stat().st_size,"sha256":p.digest_file(pending),"commit":None}
             env=dict(os.environ,HOME=d,NO_AT_BRIDGE="1")
             for k in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+k+"_HOME"]=str(home/"xdg"/k.lower())
             url=f"http://127.0.0.1:{server.server_port}/selected";other=f"http://127.0.0.1:{server.server_port}/other"
@@ -53,7 +53,10 @@ def main():
                     return lines[-1].split()[-2:] if lines else None
                 try:
                     wait(lambda:server.events.count("/selected")>=1 and "/other" in server.events,30)
+                    wait(lambda:"AETHER_UPDATE Update" in log.read_text(errors="replace"),15)
+                    p.write_json(root/a.RECEIPT,spec)
                     restart=wait(lambda:point("restart"),20)
+                    print("PASS staged receipt detected while browser stayed open",flush=True)
                     # Trusted click of actual native header button.
                     x("mousemove",*restart,"click","1")
                     confirm=wait(lambda:point("confirm"),15)
@@ -63,7 +66,7 @@ def main():
                     wait(lambda:(root/a.ACTIVE).exists(),90)
                     wait(lambda:server.events.count("/selected")>=2,35)
                     assert p.read_json(root/a.ACTIVE)["sha256"]==spec["sha256"]
-                    assert u.binary_version(binary)=="0.3.15" and u.binary_version(root/a.BACKUP)=="0.3.14"
+                    assert u.binary_version(binary)=="0.3.16" and u.binary_version(root/a.BACKUP)=="0.3.15"
                     assert not (root/a.JOURNAL).exists() and not pending.exists()
                     cp=home/"xdg/state/seth-browser-v0.2/open-tabs-v2.txt"
                     assert cp.read_text().splitlines()==["AETHER-SESSION-2 0",url,other],cp.read_text()

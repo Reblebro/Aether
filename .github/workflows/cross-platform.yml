@@ -1,7 +1,7 @@
 name: Cross-platform candidate
 on:
   push:
-    branches: [cross-platform/windows-preview, zero-drag/0.3.9, photon/0.3.10, apex/0.3.11, inertia/0.3.12, hotfix/0.3.13, update/0.3.14]
+    branches: [cross-platform/windows-preview, zero-drag/0.3.9, photon/0.3.10, apex/0.3.11, inertia/0.3.12, hotfix/0.3.13, update/0.3.14, supremacy/0.3.15]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -83,7 +83,7 @@ jobs:
           '
       - name: Exercise real update button and restart with a test-only next version
         run: |
-          sed "s/0\.3\.14/0.3.15/g" browser.c > /tmp/aether-next.c
+          sed "s/0\.3\.15/0.3.16/g" browser.c > /tmp/aether-next.c
           cc -I. -O2 -std=c11 -Wall -Wextra -Werror /tmp/aether-next.c core.c -o /tmp/aether-next $(pkg-config --cflags --libs gtk+-3.0) -ldl
           xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
             openbox >/tmp/aether-update-wm.log 2>&1 &
@@ -94,7 +94,7 @@ jobs:
           '
       - name: Verify actual staged activation from previous version
         run: |
-          git worktree add --detach "$RUNNER_TEMP/aether-activation-before" c9dcf5d388f7ad7e16fcaa617272691b66db906b
+          git worktree add --detach "$RUNNER_TEMP/aether-activation-before" 1f380a57d6b977b43ffa2a2f376dde7455f41830
           make -C "$RUNNER_TEMP/aether-activation-before" all
           xvfb-run -a python3 -u tools/activation-real.py "$RUNNER_TEMP/aether-activation-before/aether" ./aether
       - uses: actions/upload-artifact@v4
