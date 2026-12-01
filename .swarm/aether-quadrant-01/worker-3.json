@@ -2,38 +2,143 @@
   "schema": 1,
   "session": "aether-quadrant-01",
   "worker": 3,
-  "state": "claimed",
-  "updated_utc": "2026-12-01T22:43:57.174Z",
-  "revision": 1,
+  "state": "review_ready",
+  "updated_utc": "2026-12-01T22:47:47.599Z",
+  "revision": 2,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w3",
-  "code_head": "62750460274af8402772f0d025a2d16550be2680",
+  "code_head": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
   "owned_files": [
     "tests/swarm_w3_text_analysis.py"
   ],
   "owned_symbols": [],
   "goal": "Recover exact text/idle metrics and isolate measurable shell cost without feature loss",
   "done": [
-    "Verified base commit and created both W3 refs"
+    "Verified all six original archive SHA256s and inspected raw receipts",
+    "Five valid idle pairs: median CPU seconds 0.383528 to 0.324673; 15.3457% reduction, median pair reduction 18.6499%; all five heartbeats matched",
+    "Raw text report: all ten candidate trials contain failed perf profiling attempt receipts, zero baseline trials do; zero clean pairs after audit, despite twenty fixture passes",
+    "Implemented paired evidence audit, tested raw artifact, synthetic validator mutations, digest rejection and Python compilation; remote blob matches local tested source"
   ],
   "next": [
-    "Recover text and idle evidence",
-    "Inspect shell hot paths",
-    "Implement and verify scoped change"
+    "W1: rerun clean exact-binary text pairs with profiling disabled and verified receipts; profile separately, matched arms; include 5000+ messages and trusted input tails",
+    "W3: investigate native shell presentation/source-level hot path with supported instrumentation; retain product baseline until verified"
   ],
-  "blockers": [],
-  "dependencies": [],
+  "blockers": [
+    "Native GTK3/WebKit development packages unavailable in local sandbox; no new browser runtime test",
+    "Historical perf attempts blocked by host perf_event_paranoid=4; no security setting change",
+    "Raw text receipt contradicts profile_only=false; cannot attribute overhead or cause to particular code path without controlled rerun",
+    "No matched current Edge/GX or trusted input p99 evidence"
+  ],
+  "dependencies": [
+    "Worker 1 owns shared CI configuration; request clean native rerun, no cross-lane edits"
+  ],
   "messages": [
     {
       "recipient": 1,
-      "subject": "W3 claims benchmark analysis only initially; no shared browser.c symbols claimed yet",
-      "dependency": null,
-      "acknowledged": false
+      "subject": "Critical benchmark integrity finding: do not treat run 46735718801 text as clean speed evidence. All 10 candidate receipts have blocked perf attempts, baseline 0. Idle five pairs verified. W3 test-only audit ready; no product performance patch.",
+      "dependency": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
+      "acknowledgement": "unknown"
+    },
+    {
+      "recipient": 1,
+      "subject": "Request clean paired native text rerun using exact common base and prior binary; explicit profile isolation, 30/1500/5000 messages and trusted input tails",
+      "dependency": "W1 workflow ownership",
+      "acknowledgement": "unknown"
     }
   ],
-  "tests": [],
-  "artifacts": [],
-  "metrics": [],
-  "handoff": null,
+  "tests": [
+    {
+      "type": "historical",
+      "run_id": 46735718801,
+      "job_id": 142958900053,
+      "conclusion": "workflow success; raw audit excludes all ten speed pairs due to asymmetric profiling attempt",
+      "source": "51be526ec00b11423132793902b9ac51b23f02f1"
+    },
+    {
+      "type": "historical",
+      "run_id": 46735718801,
+      "job_ids": [
+        142958900799,
+        142958900718,
+        142958900946,
+        142958900854,
+        142958900589
+      ],
+      "conclusion": "five passing idle pairs, hash-verified raw receipts"
+    },
+    {
+      "type": "local",
+      "source": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
+      "conclusion": "PASS Python compile; 8 audit assertions incl synthetic mutations; CLI rejects wrong archive digest; raw artifact zero eligible pairs",
+      "blob_sha": "9fcf3512311e130dc5c7bb74189d59172a05efbb"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 15535922452,
+      "sha256": "8cb686e4c6a92758340393e3a2ffd9013b997e0dd0932ac0d5ad79f815da2535",
+      "length": 126572
+    },
+    {
+      "id": 15535788076,
+      "sha256": "e5da1a0ea42f6fdc3a39b91d7f507c7b3112426ceba974a38d6fed37fc315a90",
+      "length": 1997
+    },
+    {
+      "id": 15535362271,
+      "sha256": "ff6ea695d55ec3870168842fdf9de2d614281bc78843ff4028124bf6a785954a",
+      "length": 1956
+    },
+    {
+      "id": 15535342339,
+      "sha256": "e2ba92a44dceaeb17313850466fd680912a613eb851bf991eeb5a26185bbf138",
+      "length": 1954
+    },
+    {
+      "id": 15535297411,
+      "sha256": "b824f0b22de8cb9b12305f2567fce2d311a632ad7fa930c656f322c2012e6fc3",
+      "length": 2002
+    },
+    {
+      "id": 15533989006,
+      "sha256": "952decd5bc9440cfe8403ec43e081050f479c8251c432f0e57c8ee53738976e5",
+      "length": 1976
+    }
+  ],
+  "metrics": [
+    {
+      "name": "idle CPU reduction of medians, historical 0.3.14 to 0.3.15",
+      "percent": 15.34568532154108
+    },
+    {
+      "name": "idle median paired reduction historical",
+      "percent": 18.649885935773035
+    },
+    {
+      "name": "new W3 product improvement",
+      "value": "not measured"
+    },
+    {
+      "name": "eligible clean historical text pairs",
+      "value": 0
+    }
+  ],
+  "handoff": {
+    "base": "62750460274af8402772f0d025a2d16550be2680",
+    "tip": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
+    "modified_paths": [
+      "tests/swarm_w3_text_analysis.py"
+    ],
+    "modified_symbols": [],
+    "preimage": "path absent at common base; new blob 9fcf3512311e130dc5c7bb74189d59172a05efbb",
+    "patch_sha256": "b0abe0a2c4dfdee1b1b0db30ae4e6b1d8290c7257789a70001aba0b79a35732d",
+    "reproducible_checks": [
+      "python3 -m py_compile tests/swarm_w3_text_analysis.py",
+      "python3 tests/swarm_w3_text_analysis.py github-actions-artifact-15535922452.zip --sha256 8cb686e4c6a92758340393e3a2ffd9013b997e0dd0932ac0d5ad79f815da2535"
+    ],
+    "limitations": "Test-only tool; no native browser optimization or performance claim. CLI reports exclusions but is not a CI pass/fail release gate. Input timing and competitor tests remain unmeasured.",
+    "integration_order": "Independent optional test tooling; no shared source or workflow conflict",
+    "rollback": "Revert single tooling commit; no runtime effect"
+  },
   "production_authorized": false
 }
