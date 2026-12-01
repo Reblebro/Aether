@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.Wpf;
 
 internal sealed class BrowserWindow : Window
 {
-    private const string Version="0.3.0";
+    private static readonly string Version=typeof(BrowserWindow).Assembly.GetName().Version!.ToString(3);
     private readonly string root;
     private readonly bool priv,test;
     private readonly string? phase;

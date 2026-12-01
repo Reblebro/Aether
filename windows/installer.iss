@@ -1,4 +1,6 @@
+#ifndef AppVersion
 #define AppVersion "0.3.0"
+#endif
 [Setup]
 AppId={{65E76C2D-86B3-4827-9092-5157EE0F4200}
 AppName=Aether

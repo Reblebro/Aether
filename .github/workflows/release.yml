@@ -53,8 +53,10 @@ jobs:
           if-no-files-found: error
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+  cross-platform:
+    uses: ./.github/workflows/cross-platform.yml
   publish:
-    needs: build
+    needs: [build, cross-platform]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -62,6 +64,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: aether-linux-x86_64
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-candidate
       - name: Publish only a new version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -88,4 +93,4 @@ jobs:
           if not target or any(v is not None and v >= target for v in prior):
               raise SystemExit('Release version is not newer')
           PY
-          gh release create "$TAG" aether-linux-x86_64 --target "$GITHUB_SHA" --latest --title "Aether ${TAG#v}" --notes "Linux x86_64 preview: core, updater and native shell tests passed. Live WebKit integration remains unverified."
+          gh release create "$TAG" aether-linux-x86_64 "Aether-$TAG-Windows-x86_64.exe" --target "$GITHUB_SHA" --latest --title "Aether ${TAG#v}" --notes "Cross-platform release: Linux core, updater and shell tests and Windows installed-browser gates passed. Full feature parity and physical-hardware testing remain unverified."
