@@ -20,7 +20,7 @@ jobs:
           test "$(id -u)" -ne 0
           test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
-          git worktree add --detach "$RUNNER_TEMP/aether-competitive-base" bc29316734a0326490a9a5069e29ffd6c593ef9d
+          git worktree add --detach "$RUNNER_TEMP/aether-competitive-base" 92370a918185458c02ec200feb52d42bc7105f67
           make -C "$RUNNER_TEMP/aether-competitive-base" all
           make all
           python3 -m py_compile tools/competitive.py
@@ -31,7 +31,7 @@ jobs:
             wm=$!
             trap "kill $wm 2>/dev/null || true" EXIT
             sleep 1
-            python3 -u tools/competitive.py --aether ./aether --baseline "$RUNNER_TEMP/aether-competitive-base/aether" --repeats 5 --sizes 30 1500
+            python3 -u tools/competitive.py --aether ./aether --baseline "$RUNNER_TEMP/aether-competitive-base/aether" --aether-software --repeats 5 --sizes 30 1500
           '
       - uses: actions/upload-artifact@v4
         if: always()

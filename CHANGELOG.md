@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.7 Weightless candidate
+
+- Explicit software compositing, repeatable matched policy tests, 5000-message fixture support.
+- Explicit live tab launch; avoid writing identical session checkpoints.
+- Integrate controlled binary activation with pre/post health, previous binary and journal recovery; no unattended preview activation or self-upgrade yet.
+
+
 ## 0.3.6 Competitive convergence candidate
 
 - Explicit Linux stable/preview preference, strict ordered release identity, digest/length/ELF checks and non-executable preview quarantine with local receipt. No automatic preview activation or updater self-replacement yet.

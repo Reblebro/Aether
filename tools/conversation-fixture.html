@@ -22,7 +22,7 @@ function append(i){
 function report(phase,data={}){return fetch("/report?token="+encodeURIComponent(token),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phase,...data})}).then(r=>{if(!r.ok)throw Error("receipt rejected")})}
 const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 async function run(){
-  if(![30,300,1500].includes(count))throw Error("bad count");
+  if(![30,300,1500,5000].includes(count))throw Error("bad count");
   for(let i=0;i<count;i++)append(i);
   await Promise.all(Array.from(document.images,img=>img.decode()));
   if(document.fonts)await document.fonts.ready;

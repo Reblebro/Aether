@@ -4,7 +4,11 @@ The Aether will allow you to browse the internet without bloat.
 
 A native C/GTK3 browser with a deep-space interface, manual tab suspension and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
-## Cross-platform development candidate (0.3.6)
+## Cross-platform development candidate (0.3.7)
+
+The v0.3.6 preview passed functional CI. v0.3.7 exposes opt-in software compositing via `--software-rendering`; default hardware/system policy is unchanged. The same-source hosted llvmpipe experiment reduced long-scroll CPU from 184.55% to 21.52% of one core and PSS from 464.06 to 308.82 MiB, five trials each. Physical GPU/media behavior remains unverified. Both policies require live tests. Explicit `--open-tab URL` loads additional real views; no automatic suspension. Integrated Linux explicit staged activation and recovery are gated by a real two-version test. The trusted install includes companion modules; self-upgrade of those modules and automatic preview activation remain outstanding.
+
+## Historical cross-platform candidate (0.3.6)
 
 v0.3.5-preview.1 published and passed cross-platform and competitive workflows. See TEST-RESULTS.json for inspected valid trial counts, memory and CPU ranges; software graphics, unequal Chrome content width and invalid samples limit comparisons. v0.3.6 adds opt-in Linux preview discovery and non-executable staging, with explicit channel preference; **preview activation is not yet implemented**. Stable remains the default. Existing installations must migrate the updater and its companion module through a trusted install. The normal release renderer default is unchanged; a separate experiment binary compares the system WebKit software policy against the default, with per-process CPU receipts. No candidate performance gain claimed before measurements.
 

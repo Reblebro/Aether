@@ -8,7 +8,7 @@ if ! command -v curl >/dev/null || ! command -v python3 >/dev/null || ! command 
 fi
 make clean
 make core-test all
-python3 -m unittest -v test_update_aether test_launcher test_preview_channel
+python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation
 if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
   G_DEBUG=fatal-warnings ./aether --self-test-ui
   G_DEBUG=fatal-warnings ./aether --private --self-test-ui
@@ -23,10 +23,20 @@ tmp=$(mktemp "$root/.aether.XXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
 install -m 700 aether "$tmp"
 mv -fT -- "$tmp" "$root/aether"
-install -m 600 update_aether.py preview_channel.py README.md "$root/"
+install -m 600 update_aether.py preview_channel.py managed_activation.py README.md "$root/"
 cat > "$HOME/.local/bin/aether" <<'LAUNCH'
 #!/usr/bin/env bash
 root="$HOME/.local/share/aether"
+case "${1:-}" in
+  --update-channel) [[ $# == 2 ]] || exit 2; exec python3 "$root/update_aether.py" --channel "$2";;
+  --update-status) [[ $# == 1 ]] || exit 2; exec python3 "$root/update_aether.py" --status;;
+  --apply-staged) [[ $# == 1 ]] || exit 2; exec python3 "$root/update_aether.py" --apply-staged;;
+  --recover-update) [[ $# == 1 ]] || exit 2; exec python3 "$root/update_aether.py" --recover-only;;
+esac
+if [[ -e "$root/activation-journal.json" || -L "$root/activation-journal.json" ]]; then
+  echo 'Interrupted Aether update. Close all Aether windows and run aether --recover-update.' >&2
+  exit 1
+fi
 private=0
 for arg in "$@"; do
   case "$arg" in --private|--version|--help|--self-test-ui) private=1;; esac
@@ -49,10 +59,14 @@ Exec="$HOME/.local/bin/aether"
 Icon=web-browser
 Terminal=false
 Categories=Network;WebBrowser;
-Actions=Private;
+Actions=Private;Software;
 
 [Desktop Action Private]
 Name=Private session
 Exec="$HOME/.local/bin/aether" --private
+
+[Desktop Action Software]
+Name=Software compositing (experimental)
+Exec="$HOME/.local/bin/aether" --software-rendering
 DESKTOP
 printf '\nAether installed. Existing profile preserved. Stable updates checked asynchronously on normal launches.\nLaunch: ~/.local/bin/aether\n'

@@ -75,7 +75,7 @@ def summary(values):
 def percentile(values,p):
     ordered=sorted(values);idx=(len(ordered)-1)*p;lo=int(idx);hi=min(lo+1,len(ordered)-1)
     return ordered[lo]+(ordered[hi]-ordered[lo])*(idx-lo)
-def trial(server,label,binary,count,repeat):
+def trial(server,label,binary,count,repeat,software=False):
     token=secrets.token_hex(16);marker=("AETHER_BENCH_TOKEN="+token).encode()
     with server.lock:server.token=token;server.receipts={}
     with tempfile.TemporaryDirectory(prefix="aether-competitive-") as temp:
@@ -83,7 +83,7 @@ def trial(server,label,binary,count,repeat):
         for key in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+key+"_HOME"]=str(root/key.lower())
         profile=root/"profile";profile.mkdir()
         url=f"http://127.0.0.1:{server.server_port}/conversation?count={count}&token={token}"
-        if label.startswith("Aether"):cmd=[binary,"--open",url]
+        if label.startswith("Aether"):cmd=[binary,*(['--software-rendering'] if software else []),"--open",url]
         elif label=="Firefox":cmd=[binary,"--no-remote","--profile",str(profile),"--new-window",url]
         else:cmd=[binary,"--user-data-dir="+str(profile),"--no-first-run","--no-default-browser-check","--window-size=1100,720",url]
         result={"browser":label,"messages":count,"trial":repeat,"profile":"fresh isolated normal profile","status":"failed","samples":[]}
@@ -137,9 +137,9 @@ def trial(server,label,binary,count,repeat):
         return result
 
 def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--aether",default="./aether");ap.add_argument("--baseline");ap.add_argument("--aether-only",action="store_true");ap.add_argument("--repeats",type=int,default=5);ap.add_argument("--sizes",type=int,nargs="+",default=[30,1500]);ap.add_argument("--output",default="competitive-results.json");args=ap.parse_args()
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("--aether",default="./aether");ap.add_argument("--baseline");ap.add_argument("--aether-only",action="store_true");ap.add_argument("--aether-software",action="store_true");ap.add_argument("--repeats",type=int,default=5);ap.add_argument("--sizes",type=int,nargs="+",default=[30,1500]);ap.add_argument("--output",default="competitive-results.json");args=ap.parse_args()
     if os.getuid()==0 or os.geteuid()==0 or "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" in os.environ:ap.error("ordinary user and enabled renderer sandbox required")
-    if not 1<=args.repeats<=20 or any(n not in (30,300,1500) for n in args.sizes):ap.error("invalid repeats or sizes")
+    if not 1<=args.repeats<=20 or any(n not in (30,300,1500,5000) for n in args.sizes):ap.error("invalid repeats or sizes")
     if not os.environ.get("DISPLAY"):ap.error("graphical X11 session required")
     browsers={"Aether":str(pathlib.Path(args.aether).resolve())}
     if args.baseline:browsers["Aether baseline"]=str(pathlib.Path(args.baseline).resolve())
@@ -151,7 +151,7 @@ def main():
     versions={name:command_output([binary,"--version"]) for name,binary in browsers.items()}
     report={"schema":1,"versions":versions,"unavailable":[x for x in ("Firefox","Chrome","Chromium","Edge") if x not in browsers],
         "environment":{"os":platform.platform(),"cpu":command_output(["lscpu"]),"ram":pathlib.Path("/proc/meminfo").read_text().splitlines()[0],"display":command_output(["xrandr","--current"]),"gpu":command_output(["glxinfo","-B"]),"webkit":command_output(["dpkg-query","-W","libwebkit2gtk-4.1-0"]),"commit":os.environ.get("GITHUB_SHA") or command_output(["git","rev-parse","HEAD"]),"run_id":os.environ.get("GITHUB_RUN_ID")},
-        "configuration":{"seed":0,"repeats":args.repeats,"messages":args.sizes,"fixed_scroll_viewport":[800,420],"idle_seconds":3.2,"scroll_seconds":5,"deadline_seconds":45,"threshold_memory_startup_pct":15,"threshold_late_frame_pct":20,"late_frame_threshold_ms":25,"scroll_method":"deterministic requestAnimationFrame programmatic scrolling; not physical wheel or input latency","limitations":"Fresh normal profiles, cold profile (not cold OS caches); ordinary networking available; first interactive fixture receipt is not chrome-ready time. Xvfb measurements are not physical refresh/GPU/power. Full process attribution best effort: session, descendants and inherited marker, inaccessible detached helpers may be missed. PSS/CPU sampling overhead not separately calibrated; CPU invalid for changed process membership. No GPU energy or physical input metrics."},"trials":[]}
+        "configuration":{"seed":0,"aether_software_policy":args.aether_software,"repeats":args.repeats,"messages":args.sizes,"fixed_scroll_viewport":[800,420],"idle_seconds":3.2,"scroll_seconds":5,"deadline_seconds":45,"threshold_memory_startup_pct":15,"threshold_late_frame_pct":20,"late_frame_threshold_ms":25,"scroll_method":"deterministic requestAnimationFrame programmatic scrolling; not physical wheel or input latency","limitations":"Fresh normal profiles, cold profile (not cold OS caches); ordinary networking available; first interactive fixture receipt is not chrome-ready time. Xvfb measurements are not physical refresh/GPU/power. Full process attribution best effort: session, descendants and inherited marker, inaccessible detached helpers may be missed. PSS/CPU sampling overhead not separately calibrated; CPU invalid for changed process membership. No GPU energy or physical input metrics."},"trials":[]}
     server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Fixture);server.lock=threading.Lock();server.token=None;server.receipts={}
     threading.Thread(target=server.serve_forever,daemon=True).start()
     output=pathlib.Path(args.output)
@@ -162,7 +162,7 @@ def main():
                 order=list(browsers.items())
                 if repeat%2:order.reverse()
                 for label,binary in order:
-                    try:t=trial(server,label,binary,count,repeat+1)
+                    try:t=trial(server,label,binary,count,repeat+1,args.aether_software and label=="Aether")
                     except (OSError,RuntimeError,ValueError) as e:t={"browser":label,"messages":count,"trial":repeat+1,"status":"failed","error":str(e)}
                     report["trials"].append(t);save()
                     print(label,count,repeat+1,t["status"],t.get("error",""),flush=True)

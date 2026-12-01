@@ -15,6 +15,7 @@ import time
 import urllib.parse
 import urllib.request
 import preview_channel as preview
+import managed_activation as activation
 
 REPO = "Reblebro/Aether"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -160,6 +161,9 @@ def run(root, force=False, channel=None):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return
+        if (root/activation.JOURNAL).exists():
+            write_status(root,"Interrupted activation; run aether --recover-update")
+            return
         if channel is not None:
             preview.select(root,channel)
             force=True
@@ -179,9 +183,12 @@ def run(root, force=False, channel=None):
                 data = response.read(MAX_META + 1)
             if len(data) > MAX_META:
                 raise ValueError("release metadata too large")
-            if selected=="preview":
-                spec=preview.choose(json.loads(data),preview.installed_key(root,binary,installed),selected)
-                result=preview.stage(root,spec,open_url) if spec else "No newer eligible preview or stable release"
+            current=preview.installed_key(root,binary,installed)
+            if selected=="preview" or current[3]==0:
+                releases=json.loads(data)
+                if selected=="stable":releases=[releases]
+                spec=preview.choose(releases,current,selected)
+                result=preview.stage(root,spec,open_url) if spec else "No newer eligible release"
             else:
                 spec = asset_spec(json.loads(data), installed)
                 result = fetch_binary(spec, root, binary) if spec else "Current stable version"
@@ -196,7 +203,24 @@ if __name__ == "__main__":
         parser=argparse.ArgumentParser(description=__doc__)
         parser.add_argument("--check-now",action="store_true")
         parser.add_argument("--channel",choices=("stable","preview"))
+        parser.add_argument("--status",action="store_true")
+        parser.add_argument("--apply-staged",action="store_true")
+        parser.add_argument("--recover-only",action="store_true")
         args=parser.parse_args()
-        run(Path(__file__).resolve().parent,force=args.check_now,channel=args.channel)
-    except (OSError, ValueError, subprocess.SubprocessError):
+        root=Path(__file__).resolve().parent
+        if sum((args.status,args.apply_staged,args.recover_only))>1 or ((args.status or args.apply_staged or args.recover_only) and (args.channel or args.check_now)):parser.error("choose one update operation")
+        if not private_root(root):raise ValueError("unsafe install directory")
+        if args.status:
+            print("Selected channel: "+preview.selected(root))
+            if (root/activation.JOURNAL).exists():print("Interrupted activation; recover before launch")
+            else:print("Installed: Aether "+binary_version(root/"aether"))
+            for name in ("active-release.json","migration-receipt.json","staged-release.json","update-status.json"):
+                try:receipt=preview.read_json(root/name)
+                except FileNotFoundError:continue
+                print(name+": "+json.dumps(receipt,sort_keys=True))
+        elif args.apply_staged or args.recover_only:
+            print(activation.apply(root,recovery_only=args.recover_only))
+        else:run(root,force=args.check_now,channel=args.channel)
+    except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as exc:
+        print("Aether update stopped: "+str(exc),file=sys.stderr)
         sys.exit(1)

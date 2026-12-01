@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Live WebKit test; no sandbox exceptions, real renderer, isolated XDG profile."""
-import http.server, os, pathlib, subprocess, tempfile, threading
+import http.server, os, pathlib, subprocess, tempfile, threading, sys
+if any(x!='--software-rendering' for x in sys.argv[1:]):raise SystemExit('unsupported mode')
 
 class Fixture(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -47,6 +48,7 @@ with tempfile.TemporaryDirectory(prefix="aether-live-") as temp:
             env.update({f"XDG_{key}_HOME":str(p/key.lower()) for key in ("DATA","STATE","CACHE","CONFIG")})
             env.update(AETHER_FIXTURE_PHASE=phase,AETHER_FIXTURE_DOWNLOAD=str(p/"fixture.txt"),NO_AT_BRIDGE="1")
             cmd=["./aether-live-test","--open",f"http://127.0.0.1:{server.server_port}/{phase}"]
+            cmd.extend(sys.argv[1:])
             if phase=="private":cmd.append("--private")
             expected={"write":"HTML/JS, input event, cookie/storage write and download", "read":"persistent cookie/storage after restart", "private":"no normal-profile cookie/storage"}[phase]
             print(f"BEGIN {phase}: {expected}", flush=True)
