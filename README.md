@@ -1,3 +1,7 @@
+# Photon v0.3.10 review candidate
+
+Explicit Media + view uses unchanged system compositor, independent of calibrated text intent. Local opt-in media inventory distinguishes availability from actual decoder selection. Cached static orb per scale and size, audio status, and existing live-view security policy. No forced decoder, automatic page reload, or measured video acceleration claim. Versioned bundle code imported from validated Zero Drag branch; production migration still under review. No release publication from this branch.
+
 ## v0.3.9 Zero Drag review candidate
 
 Adaptive text intent resolves compositing before a new view navigates. General/media views keep WebKit defaults; a calibrated text launch can select software for new text views. Unknown evidence defaults to the system policy. No live policy changes, automatic discarding, or decoder selection claims. Opt-in renderer receipts omit URLs and report engine version, policy readback and unknown decoder/GPU work. This is partial adaptive architecture; physical calibration, media CPU improvement and approval remain outstanding. Full release gates run on a review branch without publication.

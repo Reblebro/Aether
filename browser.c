@@ -150,13 +150,13 @@ static void tab_close_click(GtkWidget *w,gpointer data);
 static void update_tab(Tab *t){
  const char *title=t->view?wk.title(t->view):NULL;
  const char *names[]={"","reble.net","reble.4200","reblebro4200.net"};
- if(title&&*title&&g_utf8_validate(title,-1,NULL)){char *safe=g_utf8_substring(title,0,g_utf8_strlen(title,-1)<80?g_utf8_strlen(title,-1):80);snprintf(t->remembered_title,sizeof t->remembered_title,"%s",safe);g_free(safe);while(!g_utf8_validate(t->remembered_title,-1,NULL)&&*t->remembered_title)t->remembered_title[strlen(t->remembered_title)-1]=0;}
+ if(title&&*title&&strcmp(title,t->remembered_title)&&g_utf8_validate(title,-1,NULL)){glong chars=g_utf8_strlen(title,-1);char *safe=g_utf8_substring(title,0,chars<80?chars:80);snprintf(t->remembered_title,sizeof t->remembered_title,"%s",safe);g_free(safe);while(!g_utf8_validate(t->remembered_title,-1,NULL)&&*t->remembered_title)t->remembered_title[strlen(t->remembered_title)-1]=0;}
  const char *label=t->alias&&same_public_origin(t->url)?names[t->alias]:*t->remembered_title?t->remembered_title:same_public_origin(t->url)?"Project Observatory":*t->url?t->url:"New tab";
  label_if_changed(t->label,label);
- label_if_changed(t->indicator,t->dormant?"◐":t->view?(t->software?"S":"●"):t->intent==AETHER_AUTO_TEXT?"A":"✧");
+ label_if_changed(t->indicator,t->dormant?"◐":t->view?(wk.audio(t->view)?"♪":t->software?"S":t->intent==AETHER_MEDIA?"M":"●"):t->intent==AETHER_AUTO_TEXT?"A":"✧");
  name_if_changed(t->indicator,t->dormant?"tab-dormant":t->view?"tab-live":"tab-blank");
  gtk_widget_set_tooltip_text(t->tab_box,*t->url?t->url:label);
- char policy_tip[160];snprintf(policy_tip,sizeof policy_tip,"%s | effective setting: %s%s",t->intent==AETHER_AUTO_TEXT?"Calibrated text intent":t->intent==AETHER_EXPLICIT_TEXT?"Explicit text":"General",*t->effective?t->effective:"not initialized",t->software?"; video may stall":"");gtk_widget_set_tooltip_text(t->indicator,policy_tip);
+ char policy_tip[160];snprintf(policy_tip,sizeof policy_tip,"%s | effective setting: %s%s",t->intent==AETHER_AUTO_TEXT?"Calibrated text intent":t->intent==AETHER_EXPLICIT_TEXT?"Explicit text":t->intent==AETHER_MEDIA?"Media (system compositor)":"General",*t->effective?t->effective:"not initialized",t->software?"; video may stall":"");gtk_widget_set_tooltip_text(t->indicator,policy_tip);
 }
 static void connection_status(Tab *t){
  const char *label="STANDBY",*style="signal-idle";
@@ -187,7 +187,7 @@ static void uri_changed(GObject *o,GParamSpec *p,gpointer data){(void)o;(void)p;
  refresh(t);schedule_session_save();
 }
 static void info_changed(GObject *o,GParamSpec *p,gpointer data){(void)o;(void)p;Tab *t=data;/* Avoid replacing address text while user types; title updates only. */update_tab(t);if(active()==t&&t->view){gtk_widget_set_sensitive(back_button,wk.can_back(t->view));gtk_widget_set_sensitive(forward_button,wk.can_forward(t->view));}}
-static void audio_changed(GObject *v,GParamSpec *p,gpointer data){(void)p;Tab *t=data;if(t->view!=(GtkWidget*)v||!wk.audio(v))return;t->media_observed=1;if(t->software&&active()==t)say("Audio observed in text mode. Open media in a default tab; this live view was not changed.");}
+static void audio_changed(GObject *v,GParamSpec *p,gpointer data){(void)p;Tab *t=data;if(t->view!=(GtkWidget*)v)return;update_tab(t);if(!wk.audio(v))return;t->media_observed=1;if(t->software&&active()==t)say("Audio observed in text mode. Open media in a default tab; this live view was not changed.");}
 static gboolean load_failed(void *v,int event,const char *uri,void *error,gpointer data){(void)v;(void)event;(void)uri;(void)error;Tab *t=data;if(!t->failed)t->failed=1;t->alias=0;update_tab(t);if(active()==t)connection_status(t);return FALSE;}
 static gboolean tls_failed(void *v,const char *uri,void *certificate,unsigned flags,gpointer data){(void)v;(void)uri;(void)certificate;(void)flags;Tab *t=data;t->failed=2;t->alias=0;update_tab(t);if(active()==t)connection_status(t);return FALSE;}
 static void load_changed(void *v,int event,gpointer data){(void)v;Tab *t=data;if(event==0)t->failed=0;if(active()==t)connection_status(t);}
@@ -220,8 +220,23 @@ static gboolean draw_celestial_background(GtkWidget *w,cairo_t *cr,gpointer data
  cairo_set_source_surface(cr,celestial_scene,0,0);cairo_paint(cr);cairo_restore(cr);
  return FALSE;
 }
+typedef struct {cairo_surface_t *surface;int width,height,scale;} OrbCache;
+static void orb_cache_free(gpointer data){OrbCache *cache=data;if(cache->surface)cairo_surface_destroy(cache->surface);g_free(cache);}
 static gboolean draw_core(GtkWidget *w,cairo_t *cr,gpointer data){
- (void)data;paint_celestial_orb(cr,gtk_widget_get_allocated_width(w),gtk_widget_get_allocated_height(w));return FALSE;
+ (void)data;
+ int width=gtk_widget_get_allocated_width(w),height=gtk_widget_get_allocated_height(w),scale=gtk_widget_get_scale_factor(w);
+ if(width<=0||height<=0||scale<=0)return FALSE;
+ if(width>1024/scale||height>1024/scale){paint_celestial_orb(cr,width,height);return FALSE;}
+ OrbCache *cache=g_object_get_data(G_OBJECT(w),"aether-orb-cache");
+ if(!cache||cache->width!=width||cache->height!=height||cache->scale!=scale){
+   cache=g_new0(OrbCache,1);cache->width=width;cache->height=height;cache->scale=scale;
+   cache->surface=cairo_image_surface_create(CAIRO_FORMAT_ARGB32,width*scale,height*scale);
+   if(cairo_surface_status(cache->surface)!=CAIRO_STATUS_SUCCESS){orb_cache_free(cache);paint_celestial_orb(cr,width,height);return FALSE;}
+   cairo_surface_set_device_scale(cache->surface,scale,scale);
+   cairo_t *render=cairo_create(cache->surface);paint_celestial_orb(render,width,height);cairo_destroy(render);
+   g_object_set_data_full(G_OBJECT(w),"aether-orb-cache",cache,orb_cache_free);
+ }
+ cairo_save(cr);cairo_set_source_surface(cr,cache->surface,0,0);cairo_paint(cr);cairo_restore(cr);return FALSE;
 }
 #endif
 static void home(Tab *t){
@@ -324,7 +339,7 @@ static void navigate(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=active();if
 static void count_tabs(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)page;(void)index;(void)d;char text[40];snprintf(text,sizeof text,"%d / %d",gtk_notebook_get_n_pages(n),TAB_MAX);gtk_label_set_text(GTK_LABEL(tab_count),text);}
 static void plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){refresh(t);gtk_widget_grab_focus(address);}}
 static void text_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){t->intent=AETHER_EXPLICIT_TEXT;t->software=1;refresh(t);gtk_widget_grab_focus(address);say("Text tab: use a default tab for video.");}}
-static void default_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){t->intent=AETHER_GENERAL;t->software=0;refresh(t);gtk_widget_grab_focus(address);}}
+static void default_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){t->intent=AETHER_MEDIA;t->software=0;refresh(t);gtk_widget_grab_focus(address);}}
 static void auto_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){t->intent=AETHER_AUTO_TEXT;t->software=0;refresh(t);gtk_widget_grab_focus(address);say(calibrated_text?"Auto text: local calibration selected software for new views.":"Auto text: no accepted calibration; system default.");}}
 static void nav_action(GtkWidget *w,gpointer d){(void)w;Tab *t=active();if(!t||!t->view)return;int op=(int)(long)d;if(op==1)wk.back(t->view);else if(op==2)wk.forward(t->view);else if(op==3)wk.reload(t->view);else wk.stop(t->view);}
 static int confirm(const char *text){GtkWidget *dlg=gtk_message_dialog_new(GTK_WINDOW(window),GTK_DIALOG_MODAL,GTK_MESSAGE_WARNING,GTK_BUTTONS_OK_CANCEL,"%s",text);int r=gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);return r==GTK_RESPONSE_OK;}
@@ -547,7 +562,7 @@ int main(int argc,char **argv){
  fixture_phase=g_getenv("AETHER_FIXTURE_PHASE");
  if(!fixture_phase||(!g_getenv("XDG_DATA_HOME"))||(!g_getenv("XDG_STATE_HOME"))||(!g_getenv("XDG_CACHE_HOME")))return 2;
 #endif
- const char *initial=NULL,*extra[25];int extra_policy[25],extras=0,dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--software-rendering"))software_rendering=1;else if(!strcmp(argv[i],"--calibrated-text"))calibrated_text=1;else if(!strcmp(argv[i],"--renderer-report"))renderer_report=1;else if((!strcmp(argv[i],"--open-tab")||!strcmp(argv[i],"--open-text-tab")||!strcmp(argv[i],"--open-default-tab")||!strcmp(argv[i],"--open-auto-text-tab"))&&i+1<argc){if(extras>=25||!secure_web_url(argv[i+1]))return 2;extra_policy[extras]=!strcmp(argv[i],"--open-text-tab")?1:!strcmp(argv[i],"--open-default-tab")?0:!strcmp(argv[i],"--open-auto-text-tab")?2:-1;extra[extras++]=argv[++i];}else if(!strcmp(argv[i],"--open")&&i+1<argc)initial=argv[++i];else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.9");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.9: --private | --software-rendering | --open ADDRESS | --open-tab URL | --open-text-tab URL | --open-default-tab URL | --open-auto-text-tab URL | --renderer-report | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
+ const char *initial=NULL,*extra[25];int initial_media=0,extra_policy[25],extras=0,dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--software-rendering"))software_rendering=1;else if(!strcmp(argv[i],"--calibrated-text"))calibrated_text=1;else if(!strcmp(argv[i],"--renderer-report"))renderer_report=1;else if((!strcmp(argv[i],"--open-tab")||!strcmp(argv[i],"--open-text-tab")||!strcmp(argv[i],"--open-default-tab")||!strcmp(argv[i],"--open-auto-text-tab")||!strcmp(argv[i],"--open-media-tab"))&&i+1<argc){if(extras>=25||!secure_web_url(argv[i+1]))return 2;extra_policy[extras]=!strcmp(argv[i],"--open-text-tab")?1:!strcmp(argv[i],"--open-default-tab")?0:!strcmp(argv[i],"--open-auto-text-tab")?2:!strcmp(argv[i],"--open-media-tab")?3:-1;extra[extras++]=argv[++i];}else if((!strcmp(argv[i],"--open")||!strcmp(argv[i],"--open-media"))&&i+1<argc){initial_media=!strcmp(argv[i],"--open-media");initial=argv[++i];}else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.10");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.10: --private | --software-rendering | --open ADDRESS | --open-tab URL | --open-text-tab URL | --open-default-tab URL | --open-auto-text-tab URL | --open-media URL | --open-media-tab URL | --renderer-report | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
  if(!gtk_init_check(NULL,NULL)){fputs("GTK display unavailable. Run from graphical desktop.\n",stderr);return 1;}
  char state_dir[PATH_MAX];if(snprintf(state_dir,sizeof state_dir,"%s/seth-browser-v0.2",g_get_user_state_dir())>=(int)sizeof state_dir||snprintf(state_path,sizeof state_path,"%s/tabs.txt",state_dir)>=(int)sizeof state_path||snprintf(data_path,sizeof data_path,"%s/seth-browser-v0.2/webkit",g_get_user_data_dir())>=(int)sizeof data_path||snprintf(cache_path,sizeof cache_path,"%s/seth-browser-v0.2/webkit",g_get_user_cache_dir())>=(int)sizeof cache_path)return 1;
  umask(077);if(!test_mode&&!private_mode&&(g_mkdir_with_parents(state_dir,0700)||g_mkdir_with_parents(data_path,0700)||g_mkdir_with_parents(cache_path,0700)||!private_directory(state_dir)||!private_directory(data_path)||!private_directory(cache_path))){fputs("Unsafe or unavailable profile directories; expected owner-only 0700 directories, not symlinks. No profile data changed.\n",stderr);return 1;}
@@ -563,15 +578,15 @@ int main(int argc,char **argv){
      fputs("Aether: normal profile is busy or unsafe. Close the existing normal window.\n",stderr);if(profile_lock>=0)close(profile_lock);return 1;
    }
  }
- window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.9 | Private session":"Aether 0.3.9 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
- GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?(software_rendering?"PRIVATE · SOFTWARE · 0.3.9":"PRIVATE SESSION  ·  0.3.9"):(software_rendering?"SOFTWARE · 0.3.9":"0.3.9"));gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
+ window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.10 | Private session":"Aether 0.3.10 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
+ GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?(software_rendering?"PRIVATE · SOFTWARE · 0.3.10":"PRIVATE SESSION  ·  0.3.10"):(software_rendering?"SOFTWARE · 0.3.10":"0.3.10"));gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
  GtkCssProvider *css=gtk_css_provider_new();
  if(!gtk_css_provider_load_from_data(css,AETHER_CSS,-1,NULL)){fputs("Aether interface failed to load.\n",stderr);return 1;}
  gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(css),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);g_object_unref(css);
  GtkWidget *root=gtk_box_new(GTK_ORIENTATION_VERTICAL,0);gtk_widget_set_name(root,"aether-root");gtk_container_add(GTK_CONTAINER(window),root);GtkWidget *bar=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);gtk_widget_set_name(bar,"nav-bar");gtk_box_pack_start(GTK_BOX(root),bar,FALSE,FALSE,0);
  back_button=button(bar,"←",G_CALLBACK(nav_action),(void*)1L);forward_button=button(bar,"→",G_CALLBACK(nav_action),(void*)2L);reload_button=button(bar,"↻",G_CALLBACK(nav_action),(void*)3L);button(bar,"■",G_CALLBACK(nav_action),(void*)4L);GtkWidget *home_button=button(bar,"⌂",G_CALLBACK(plus),NULL);gtk_widget_set_tooltip_text(home_button,"Open a new start page");
  address=gtk_entry_new();gtk_widget_set_name(address,"orbit-address");gtk_entry_set_placeholder_text(GTK_ENTRY(address),"Search or enter an HTTPS address");gtk_box_pack_start(GTK_BOX(bar),address,TRUE,TRUE,0);g_signal_connect(address,"activate",G_CALLBACK(navigate),NULL);GtkWidget *go=button(bar,"Go  ↗",G_CALLBACK(navigate),NULL);gtk_widget_set_name(go,"go-button");signal_badge=gtk_label_new("STANDBY");gtk_widget_set_name(signal_badge,"signal-idle");gtk_widget_set_tooltip_text(signal_badge,"Navigation status; HTTPS indicates scheme, not a guarantee of website safety.");gtk_box_pack_start(GTK_BOX(bar),signal_badge,FALSE,FALSE,4);
- GtkWidget *tools=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);gtk_widget_set_name(tools,"session-bar");gtk_box_pack_start(GTK_BOX(root),tools,FALSE,FALSE,0);sleep_button=button(tools,"◐  Suspend",G_CALLBACK(sleep_tab),NULL);GtkWidget *text_button=button(tools,"Text +",G_CALLBACK(text_plus),NULL);gtk_widget_set_tooltip_text(text_button,"Software compositing: video may stall.");GtkWidget *auto_button=button(tools,"Auto Text +",G_CALLBACK(auto_plus),NULL);gtk_widget_set_tooltip_text(auto_button,"New text view: calibrated software or default fallback. No live-view changes.");GtkWidget *default_button=button(tools,"Default +",G_CALLBACK(default_plus),NULL);gtk_widget_set_tooltip_text(default_button,"System default rendering for video and general use.");if(!private_mode){button(tools,"Save session",G_CALLBACK(save_tabs),NULL);button(tools,"Restore session",G_CALLBACK(load_tabs),NULL);}
+ GtkWidget *tools=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);gtk_widget_set_name(tools,"session-bar");gtk_box_pack_start(GTK_BOX(root),tools,FALSE,FALSE,0);sleep_button=button(tools,"◐  Suspend",G_CALLBACK(sleep_tab),NULL);GtkWidget *text_button=button(tools,"Text +",G_CALLBACK(text_plus),NULL);gtk_widget_set_tooltip_text(text_button,"Software compositing: video may stall.");GtkWidget *auto_button=button(tools,"Auto Text +",G_CALLBACK(auto_plus),NULL);gtk_widget_set_tooltip_text(auto_button,"New text view: calibrated software or default fallback. No live-view changes.");GtkWidget *default_button=button(tools,"Media +",G_CALLBACK(default_plus),NULL);gtk_widget_set_tooltip_text(default_button,"System default rendering for video and general use.");if(!private_mode){button(tools,"Save session",G_CALLBACK(save_tabs),NULL);button(tools,"Restore session",G_CALLBACK(load_tabs),NULL);}
  status=gtk_label_new("Ready to explore");gtk_widget_set_name(status,"status");gtk_label_set_ellipsize(GTK_LABEL(status),3);gtk_label_set_xalign(GTK_LABEL(status),0.0f);gtk_box_pack_end(GTK_BOX(tools),status,TRUE,TRUE,8);
 #ifndef TEST_GTK_ABI
  if(!private_mode&&!test_mode){
@@ -601,7 +616,7 @@ int main(int argc,char **argv){
 #endif
  }
 #endif
- if(initial&&active()&&!active()->dormant){gtk_entry_set_text(GTK_ENTRY(address),initial);navigate(NULL,NULL);}
+ if(initial&&active()&&!active()->dormant){if(initial_media){active()->intent=AETHER_MEDIA;active()->software=0;}gtk_entry_set_text(GTK_ENTRY(address),initial);navigate(NULL,NULL);}
  else if(initial)say("Tab limit reached; requested address not opened.");
  /* Explicit requested live tabs only; restored dormant tabs remain dormant. */
  for(int i=0;i<extras;i++){Tab *t=new_tab(extra[i],0);if(t&&extra_policy[i]>=0){t->intent=extra_policy[i];t->software=extra_policy[i]==AETHER_EXPLICIT_TEXT;}if(!t||!wake(t)){fputs("Could not open requested live tab\n",stderr);return 1;}}

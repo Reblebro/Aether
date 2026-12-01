@@ -1,3 +1,9 @@
+# 0.3.10 review candidate
+
+- Media role and actual policy receipt; playing-audio indicator; static orb cache and title update deduplication.
+- Local read-only capability inventory and validation; preserve general and text policies.
+- Import tested versioned bundle prototype; review gates only.
+
 # 0.3.9 review candidate
 
 - New-view rendering intent and policy resolver, explicit effective-policy receipts and audio observation without live reload. Deduplicate native label/style updates. Mixed-media gate verifies actual policy readback.

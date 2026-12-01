@@ -92,9 +92,10 @@ def trial(binary,clip,quality,mixed,five):
         token=secrets.token_hex(16);env=dict(os.environ,NO_AT_BRIDGE="1",AETHER_BENCH_TOKEN=token)
         for k in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+k+"_HOME"]=str(root/k.lower())
         base=f"http://127.0.0.1:{server.server_port}/"
-        cmd=[str(binary),*(["--software-rendering"] if software else []),"--open",base+"media"]
+        cmd=[str(binary),*(["--software-rendering"] if software else []),"--open-media",base+"media"]
         others=["document","conversation","application","search"] if five else []
-        if mixed:cmd.extend(["--calibrated-text","--renderer-report"])
+        cmd.append("--renderer-report")
+        if mixed:cmd.append("--calibrated-text")
         for name in others:cmd+=["--open-auto-text-tab" if mixed and name=="conversation" else "--open-tab",base+name]
         with (root/"browser.log").open("wb") as log:
             p=subprocess.Popen(cmd,env=env,start_new_session=True,stdout=log,stderr=log);known=set();prev=None;previous_time=None
@@ -151,9 +152,9 @@ def trial(binary,clip,quality,mixed,five):
                     result["visible_pages_seen"]=sorted(set(x["page"] for x in receipts() if x["kind"]=="visibility" and x["visible"]=="visible"))
                     if len(result["visible_pages_seen"])<5:raise RuntimeError("not all live views revisited")
                     measure("post_switch",5)
-                if mixed:
-                    log.flush();diagnostic=(root/"browser.log").read_text(errors="replace")
-                    if "intent=2 calibrated=1 selected=software effective=never" not in diagnostic or diagnostic.count("intent=0 calibrated=1 selected=default")<4:raise RuntimeError("mixed policy receipt missing")
+                log.flush();diagnostic=(root/"browser.log").read_text(errors="replace")
+                if not any("intent=3 " in line and "selected=default" in line for line in diagnostic.splitlines()):raise RuntimeError("media policy receipt missing")
+                if mixed and ("intent=2 calibrated=1 selected=software effective=never" not in diagnostic or diagnostic.count("intent=0 calibrated=1 selected=default")<3):raise RuntimeError("mixed policy receipt missing")
                 result["status"]="passed"
             except (OSError,RuntimeError,subprocess.SubprocessError,IndexError,ValueError) as exc:result["error"]=str(exc)
             finally:

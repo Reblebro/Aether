@@ -22,13 +22,13 @@ def health(slot):
 with tempfile.TemporaryDirectory(prefix="aether-bundle-real-") as tmp:
     d=P(tmp);install=d/"install";install.mkdir(mode=0o700);p.select(install,"preview")
     old=prepare(d/"old",P(sys.argv[1]).resolve(),"v0.3.8-preview.1")
-    new=prepare(d/"new",root,"v0.3.9-preview.1")
+    new=prepare(d/"new",root,"v0.3.10-preview.1")
     print(b.transact(install,*old,health),flush=True)
     # Pre/post actual renderer health on both versions. Test rollback on a second isolated installation.
     print(b.transact(install,*new,health),flush=True)
     assert b.active(install).name==new[1] and (install/"slots"/old[1]).exists()
     dispatcher=[sys.executable,str(root/"bundle_dispatch.py"),"--root",str(install),"--"]
-    assert subprocess.check_output(dispatcher+["--version"],text=True,timeout=10).strip()=="Aether 0.3.9"
+    assert subprocess.check_output(dispatcher+["--version"],text=True,timeout=10).strip()=="Aether 0.3.10"
     env=dict(os.environ,NO_AT_BRIDGE="1")
     for k in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+k+"_HOME"]=str(d/("dispatch-"+k.lower()))
     subprocess.run(dispatcher+["--private","--self-test-ui"],env=env,check=True,timeout=35)
