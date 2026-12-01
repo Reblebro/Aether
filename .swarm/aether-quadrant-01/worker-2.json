@@ -3,11 +3,11 @@
   "session": "aether-quadrant-01",
   "worker": 2,
   "state": "working",
-  "updated_utc": "2026-12-01T23:08:18.692Z",
-  "revision": 6,
+  "updated_utc": "2026-12-01T23:10:52.772Z",
+  "revision": 7,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w2",
-  "code_head": "6eb64d80d49537a1af195024aaec47b183038407",
+  "code_head": "53d8d05caa11cfd2daabb3d983826c742765b5c2",
   "owned_files": [
     "tools/compatibility-fixture.py",
     "tools/test_swarm_w2_paste.py",
@@ -39,16 +39,25 @@
     "Committed two-phase isolated-world editor capture and pending-through-dispatch patch; scoped fixture pixel/event/local upload and protected-field coverage.",
     "Vector reconciled four status records, actual heads and integration; read native failed run logs. Capture, clipboard request and PNG encoding reached, dispatch JS rejected; no native image event, native trusted empty text event observed.",
     "Compared prior passing run 46752660162 with red gate; both native Ctrl+V delivered trusted empty text, prior explicit fallback delivered pixel-exact PNG both normal/private. Added sanitized failure classification and lifecycle traces; fixed compiler warning from trace line.",
-    "Native diagnostic proved missing captured JS state, not an expired five-second timer or failed PNG read. Exact reason for state disappearance still unresolved (focus cancellation versus isolated-world lifetime)."
+    "Native diagnostic proved missing captured JS state, not an expired five-second timer or failed PNG read. Exact reason for state disappearance still unresolved (focus cancellation versus isolated-world lifetime).",
+    "Located upstream WebKitGTK bug 325114, fixed 321801@main/4b76c46dfef5 and 2.54 backport a177813af8c85c78f2cb32b5381953bc16ad8443. Official WebKitGTK 2.54.1 release notes explicitly list in-memory clipboard image support. Runner 2.52.6 native trusted empty events are consistent with upstream defect; newer engine not yet tested. Added delayed mixed-MIME GTK owner C fixture source (not yet compiled)."
   ],
   "next": [
-    "Retain named world with supported WebKit user-content script for request lifetime, preserve cancellation reason, retest exact branch."
+    "Inspect exact world-retention native run 46766919717; mixed payload and focus-race fixture source staged independently; native patched-engine comparison requires supported runtime availability."
   ],
   "blockers": [
     "Native dispatch JS rejects after clipboard retrieval; cause not yet classified. Do not integrate red patch.",
     "Local GTK/WebKit development libraries absent."
   ],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "component": "supported WebKitGTK engine",
+      "observation": "upstream fix published 2.54.1",
+      "source": "https://webkitgtk.org/2026/10/02/webkitgtk2.54.1-released.html",
+      "bug": "https://bugs.webkit.org/show_bug.cgi?id=325114",
+      "tested": false
+    }
+  ],
   "messages": [
     {
       "recipient": 1,
@@ -78,6 +87,24 @@
       "recipient": 1,
       "subject": "W2 diagnostic native gate reproduces missing captured state after 1.085s; scoped world lifetime repair in W2 block only.",
       "dependency": "6eb64d80d49537a1af195024aaec47b183038407",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Native Ctrl+V likely upstream engine regression; evaluate supported patched WebKitGTK 2.54.1+ in matched environment. No security bypass or package mixing. 2.54 changes compositor, so rebaseline performance.",
+      "dependency": "https://bugs.webkit.org/show_bug.cgi?id=325114; https://webkitgtk.org/2026/10/02/webkitgtk2.54.1-released.html",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 3,
+      "subject": "Native Ctrl+V likely upstream engine regression; evaluate supported patched WebKitGTK 2.54.1+ in matched environment. No security bypass or package mixing. 2.54 changes compositor, so rebaseline performance.",
+      "dependency": "https://bugs.webkit.org/show_bug.cgi?id=325114; https://webkitgtk.org/2026/10/02/webkitgtk2.54.1-released.html",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "Native Ctrl+V likely upstream engine regression; evaluate supported patched WebKitGTK 2.54.1+ in matched environment. No security bypass or package mixing. 2.54 changes compositor, so rebaseline performance.",
+      "dependency": "https://bugs.webkit.org/show_bug.cgi?id=325114; https://webkitgtk.org/2026/10/02/webkitgtk2.54.1-released.html",
       "acknowledgement": "sent"
     }
   ],
