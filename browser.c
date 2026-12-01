@@ -373,6 +373,9 @@ static gboolean shortcuts(GtkWidget *w,GdkEventKey *e,gpointer d){(void)w;(void)
  }}
 #endif
  if(!(e->state&GDK_CONTROL_MASK))return FALSE;
+ if(e->keyval==GDK_KEY_Tab||e->keyval==GDK_KEY_Page_Down||e->keyval==GDK_KEY_Page_Up||e->keyval==GDK_KEY_ISO_Left_Tab){
+ int n=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),i=gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook));
+ if(n>0){int d=(e->keyval==GDK_KEY_Page_Up||e->keyval==GDK_KEY_ISO_Left_Tab||(e->state&GDK_SHIFT_MASK))?-1:1;gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),(i+n+d)%n);}return TRUE;}
  switch(e->keyval){case GDK_KEY_l:gtk_widget_grab_focus(address);gtk_editable_select_region(GTK_EDITABLE(address),0,-1);return TRUE;case GDK_KEY_t:plus(NULL,NULL);return TRUE;case GDK_KEY_w:close_tab(NULL,NULL);return TRUE;case GDK_KEY_r:nav_action(NULL,(void*)3L);return TRUE;default:return FALSE;}}
 #ifndef TEST_GTK_ABI
 /* Live appearance accepts only a fixed schema and three RGB colors. */
