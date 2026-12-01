@@ -1,0 +1,71 @@
+name: Swarm W2 Windows related popup gate
+on:
+  push:
+    branches: [swarm/aether-quadrant-01/w2]
+    paths: [windows/BrowserWindow.cs, .github/workflows/swarm-w2-windows-popup.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: swarm-w2-windows-popup
+  cancel-in-progress: true
+jobs:
+  related-popup:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Reuse exact Vector artwork
+        uses: actions/download-artifact@v4
+        with:
+          name: shared-celestial-art
+          run-id: 46766826947
+          github-token: ${{ github.token }}
+          path: windows/assets
+      - name: Compile shared native policy
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /LD /O2 /W4 /MT /D_CRT_SECURE_NO_WARNINGS /D_WIN32_WINNT=0x0A00 core.c /link ws2_32.lib /OUT:windows\assets\aether-policy.dll /EXPORT:resolve_input /EXPORT:resolve /EXPORT:navigation_allowed /EXPORT:secure_web_url
+          if errorlevel 1 exit /b 1
+      - name: Build exact candidate
+        shell: pwsh
+        run: |
+          dotnet publish windows/Aether.csproj -c Release -r win-x64 --self-contained true -o windows/publish
+          if($LASTEXITCODE -ne 0){throw 'Compilation failed'}
+          Get-FileHash windows/publish/Aether.exe -Algorithm SHA256
+          Get-FileHash windows/BrowserWindow.cs -Algorithm SHA256
+      - name: Ensure Microsoft-signed WebView2 runtime
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$env:RUNNER_TEMP\WebView2Setup.exe"
+          $sig=Get-AuthenticodeSignature "$env:RUNNER_TEMP\WebView2Setup.exe"
+          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation'){throw 'Runtime signature invalid'}
+          $p=Start-Process "$env:RUNNER_TEMP\WebView2Setup.exe" -ArgumentList '/silent','/install' -PassThru -Wait
+          Write-Host "Bootstrapper result $($p.ExitCode); real WebView2 initialization remains mandatory"
+      - name: Real WebView2 related popup plus existing write and read fixtures
+        shell: pwsh
+        run: |
+          $env:AETHER_TEST_PROFILE=Join-Path $env:RUNNER_TEMP 'AetherW2Popup'
+          $env:AETHER_W2_POPUP_TEST='1'
+          foreach($phase in @('write','read')){
+            $p=Start-Process (Resolve-Path windows/publish/Aether.exe) -ArgumentList "--self-test=$phase" -PassThru
+            if(!$p.WaitForExit(120000)){$p.Kill();throw "Smoke timeout: $phase"}
+            if(Test-Path "$env:AETHER_TEST_PROFILE/assertions-$phase.txt"){Get-Content "$env:AETHER_TEST_PROFILE/assertions-$phase.txt"}
+            if(Test-Path "$env:AETHER_TEST_PROFILE/failure.txt"){Get-Content "$env:AETHER_TEST_PROFILE/failure.txt"}
+            if($p.ExitCode -ne 0 -or !(Test-Path "$env:AETHER_TEST_PROFILE/result-$phase.txt")){throw "Smoke failed: $phase"}
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swarm-w2-windows-popup-evidence
+          path: |
+            ${{ runner.temp }}/AetherW2Popup/assertions-*.txt
+            ${{ runner.temp }}/AetherW2Popup/result-*.txt
+            ${{ runner.temp }}/AetherW2Popup/failure.txt
+          if-no-files-found: warn
