@@ -111,6 +111,27 @@ def mixed_owner(root, owners, delay):
     targets=subprocess.check_output(["xclip","-selection","clipboard","-t","TARGETS","-o"],timeout=5,text=True).splitlines()
     assert "image/png" in targets and "UTF8_STRING" in targets,targets
     return owner,targets
+def confirm_native_close(main):
+    """Accept the real GTK close warning; never suppress the product dialog."""
+    deadline=time.monotonic()+1.2
+    dialog=None
+    while time.monotonic()<deadline:
+        candidate=x("getactivewindow")
+        if candidate!=main:
+            dialog=candidate;break
+        time.sleep(.03)
+    if dialog is None:raise RuntimeError("native close confirmation did not appear")
+    x("key","--clearmodifiers","alt+o")
+    time.sleep(.12)
+    if x("getactivewindow")==dialog:
+        # GTK3 OK/Cancel uses the rightmost affirmative button on this runner.
+        geometry=dict(line.split("=",1) for line in x("getwindowgeometry","--shell",dialog).splitlines() if "=" in line)
+        x("mousemove","--window",dialog,str(int(geometry["WIDTH"])-45),str(int(geometry["HEIGHT"])-25),"click","1")
+    deadline=time.monotonic()+2
+    while time.monotonic()<deadline:
+        if x("getactivewindow")==main:return
+        time.sleep(.03)
+    raise RuntimeError("native close confirmation did not resolve")
 def wait_release(log, offset, seconds=10):
     """Require the native callback to finish before asserting a negative result."""
     end=time.monotonic()+seconds
@@ -258,18 +279,22 @@ def main():
                             offset=log.stat().st_size
                             x("key","--clearmodifiers","ctrl+alt+v")
                             owner_line(owner,"image-request")
+                            render_count=log.read_text(errors="replace").count("AETHER_RENDER ")
                             x("key","--clearmodifiers","ctrl+w")
+                            confirm_native_close(win)
                             owner_line(owner,"image-served")
                             close_trace=wait_release(log,offset);time.sleep(.3)
                             assert not paste_events(),("tab-close race",paste_events())
                             assert not any("event-dispatched" in line for line in close_trace),close_trace
                             assert proc.poll() is None,"browser closed unexpectedly"
-                            trial["close_race"]={"result":"no delivery after tab destruction","trace":close_trace}
+                            trial["close_race"]={"result":"no delivery after confirmed close","trace":close_trace}
                             server.events[:]=[e for e in server.events if e["kind"]!="ready"]
                             x("key","--clearmodifiers","ctrl+l")
                             x("type","--clearmodifiers",f"http://127.0.0.1:{server.server_port}/")
                             x("key","Return")
                             ready=wait(server,"ready",20)
+                            assert log.read_text(errors="replace").count("AETHER_RENDER ")>render_count,"reopen did not create a new renderer"
+                            trial["close_race"]["new_renderer_confirmed"]=True
                             clear_paste();click_element("editor");assert wait(server,"focus-target")["target"]=="editor"
                         owners.append(clipboard(b"Aether clipboard regression","UTF8_STRING"))
                         x("key","--clearmodifiers","ctrl+v")
