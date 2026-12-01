@@ -2,7 +2,7 @@ name: Swarm W2 clipboard native gate
 on:
   push:
     branches: [swarm/aether-quadrant-01/w2]
-    paths: [browser.c, tools/compatibility-fixture.py, tools/test_swarm_w2_paste.py, .github/workflows/swarm-w2-clipboard.yml]
+    paths: [browser.c, tools/compatibility-fixture.py, tools/test_swarm_w2_paste.py, tools/swarm-w2-clipboard-owner.c, tools/swarm-w2-extended-fixture.py, .github/workflows/swarm-w2-clipboard.yml]
 permissions:
   contents: read
 concurrency:
@@ -11,12 +11,16 @@ concurrency:
 jobs:
   clipboard:
     runs-on: ubuntu-26.04
-    timeout-minutes: 9
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox
+      - name: Install supported native test dependencies
+        run: |
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox
+          dpkg-query -W libwebkit2gtk-4.1-0 libgtk-3-0t64 bubblewrap
       - run: |
           set -eux
           test "$(id -u)" -ne 0
@@ -24,14 +28,16 @@ jobs:
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
           make all
           python3 tools/test_swarm_w2_paste.py
+          python3 -m py_compile tools/swarm-w2-extended-fixture.py
+          cc -std=c11 -Wall -Wextra -Werror tools/swarm-w2-clipboard-owner.c -o "$RUNNER_TEMP/swarm-w2-owner" $(pkg-config --cflags --libs gtk+-3.0)
           mkdir -p w2-evidence
-          sha256sum aether browser.c tools/compatibility-fixture.py >w2-evidence/sha256.txt
+          sha256sum aether browser.c tools/swarm-w2-extended-fixture.py tools/swarm-w2-clipboard-owner.c >w2-evidence/sha256.txt
           xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
             openbox >/tmp/aether-wm.log 2>&1 &
             wm=$!
             trap "kill $wm 2>/dev/null || true" EXIT
             sleep 1
-            AETHER_COMPAT_REPORT="$PWD/w2-evidence/compatibility.json" python3 -u tools/compatibility-fixture.py
+            AETHER_W2_OWNER="$RUNNER_TEMP/swarm-w2-owner" AETHER_COMPAT_REPORT="$PWD/w2-evidence/compatibility.json" python3 -u tools/swarm-w2-extended-fixture.py
           '
       - uses: actions/upload-artifact@v4
         if: always()
