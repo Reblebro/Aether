@@ -1,8 +1,15 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using System.IO;
+using System.Reflection;
 
 internal static class Policy
 {
+    // Load only the shipped native policy from the absolute installation path.
+    static Policy(){
+        NativeLibrary.SetDllImportResolver(typeof(Policy).Assembly,(name,assembly,path)=>
+            name=="assets\\aether-policy.dll"?NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory,"assets","aether-policy.dll")):IntPtr.Zero);
+    }
     [DllImport("assets\\aether-policy.dll", CallingConvention=CallingConvention.Cdecl)]
     private static extern int resolve([MarshalAs(UnmanagedType.LPUTF8Str)] string input, byte[] output, UIntPtr size, out int alias);
     [DllImport("assets\\aether-policy.dll", CallingConvention=CallingConvention.Cdecl)]

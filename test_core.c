@@ -4,8 +4,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#ifndef _WIN32
 #include <unistd.h>
 #include <sys/stat.h>
+#endif
 int main(void){char u[URL_MAX];int a;unsigned tests=0;
 #define CHECK(expr) do{assert(expr);tests++;}while(0)
 CHECK(resolve("reble.net",u,sizeof u,&a)&&a==1&&!strcmp(u,SETH_ORIGIN "/"));
@@ -67,6 +69,7 @@ CHECK(!secure_web_url("http://192.168.1.1/"));
 CHECK(!secure_web_url("http://[::ffff:127.0.0.1]/"));
 CHECK(!navigation_allowed("http://example.org/"));
 CHECK(!secure_web_url(NULL));
+#ifndef _WIN32
 char dir[]="/tmp/seth-test.XXXXXX";CHECK(mkdtemp(dir)!=NULL);CHECK(private_directory(dir));CHECK(!chmod(dir,0755)&&!private_directory(dir));CHECK(!chmod(dir,0700)&&private_directory(dir));char path[256];snprintf(path,sizeof path,"%s/session",dir);
 const char *urls[]={"https://example.org","file:///etc/passwd",SETH_ORIGIN "/"};
 CHECK(save_urls(path,urls,3));struct stat st;CHECK(!stat(path,&st)&&(st.st_mode&0777)==0600);
@@ -83,5 +86,6 @@ CHECK(save_urls(auto_path,opened,0)&&read_urls(auto_path,restored,3)==0);
 CHECK(read_urls(path,restored,3)==1);
 unlink(auto_path);
 unlink(path);CHECK(!symlink(dir,path));CHECK(!private_directory(path));CHECK(read_urls(path,restored,3)==0);unlink(path);rmdir(dir);
+#endif
 for(int i=0;i<100000;i++){char s[100];snprintf(s,sizeof s,"reble.net.evil%d.org",i);assert(resolve(s,u,sizeof u,&a)&&a==0);}
 printf("%u checks + 100,000 lookalike addresses passed\n",tests);return 0;}
