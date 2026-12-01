@@ -8,7 +8,7 @@ if ! command -v curl >/dev/null || ! command -v python3 >/dev/null || ! command 
 fi
 make clean
 make core-test all
-python3 -m unittest -v test_update_aether
+python3 -m unittest -v test_update_aether test_launcher
 if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
   G_DEBUG=fatal-warnings ./aether --self-test-ui
   G_DEBUG=fatal-warnings ./aether --private --self-test-ui
@@ -32,9 +32,9 @@ for arg in "$@"; do
   case "$arg" in --private|--version|--help|--self-test-ui) private=1;; esac
 done
 if [[ "$private" == 0 && -f "$root/update_aether.py" ]]; then
-  # Finish the verified update check before executing the installed binary.
-  # Offline, rejected or timed-out checks never prevent normal browsing.
-  timeout --kill-after=2s 25s python3 "$root/update_aether.py" --check-now </dev/null >/dev/null 2>&1 || true
+  # Launch immediately; one bounded, lock-protected updater may stage the next launch.
+  # Its daily interval prevents repeated network requests. Linux rename preserves a running inode.
+  timeout --kill-after=2s 150s python3 "$root/update_aether.py" </dev/null >/dev/null 2>&1 &
 fi
 exec "$root/aether" "$@"
 LAUNCH
@@ -55,4 +55,4 @@ Actions=Private;
 Name=Private session
 Exec="$HOME/.local/bin/aether" --private
 DESKTOP
-printf '\nAether installed. Existing profile preserved. Stable updates checked before every normal launch.\nLaunch: ~/.local/bin/aether\n'
+printf '\nAether installed. Existing profile preserved. Stable updates checked asynchronously on normal launches.\nLaunch: ~/.local/bin/aether\n'

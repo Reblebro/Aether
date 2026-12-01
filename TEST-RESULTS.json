@@ -1,34 +1,97 @@
 {
-  "version": "0.2.5",
-  "core_checks": 75,
-  "lookalike_addresses": 100000,
-  "core_sanitizers": [
-    "address",
-    "undefined behavior"
-  ],
-  "core_sanitizer_result": "passed",
-  "native_gtk_abi_smoke": {
-    "tabs": 500,
-    "webkit_loaded": false,
-    "lazy_placeholder_checks": "passed"
+  "version": "0.3.3",
+  "status": "candidate; current CI not yet verified",
+  "last_verified_source": {
+    "version": "0.3.2",
+    "commit": "220322880a156235e7794d90fc5754610d72971c",
+    "ci_run": 46563151972,
+    "linux_core_native": "passed",
+    "windows_installed_webview2": "passed",
+    "linux_live_webkit": "failed during Bubblewrap startup",
+    "publication": "skipped",
+    "shell_measurements": {
+      "environment": "Ubuntu 24.04 hosted Xvfb, native blank private shell; no live renderer",
+      "baseline_commit": "1d97b71bdf514c0b21cfb1c96a7352e76a55622d",
+      "repeats": 3,
+      "warmup_seconds": 2,
+      "sample_seconds": 3,
+      "pss_mib_median": {
+        "one_tab": {
+          "before": 58.32,
+          "after": 58.34
+        },
+        "five_hundred_tabs": {
+          "before": 73.02,
+          "after": 72.99
+        }
+      },
+      "pss_mib_range": {
+        "one_tab": {
+          "before": [
+            58.11,
+            58.45
+          ],
+          "after": [
+            58.33,
+            58.45
+          ]
+        },
+        "five_hundred_tabs": {
+          "before": [
+            72.87,
+            73.07
+          ],
+          "after": [
+            72.95,
+            73.11
+          ]
+        }
+      },
+      "cpu_percent_one_core_median": {
+        "one_tab": {
+          "before": 0,
+          "after": 0
+        },
+        "five_hundred_tabs": {
+          "before": 0.333,
+          "after": 0.333
+        }
+      },
+      "artifact_id": 15446716481
+    }
   },
-  "official_gtk_header_build": "not tested",
-  "live_webkit": "not tested",
-  "network_benchmark": "not measured",
-  "new_application_workers": 0,
-  "prior_shell_benchmark": {
-    "environment": "Xvfb; native shell; no WebKit",
-    "dormant_tabs": 499,
-    "warmup_seconds": 2,
-    "sample_seconds": 5,
-    "baseline": {
-      "version": "0.2.2",
-      "mean_pss_mib": 80.33,
-      "cpu_percent_one_core": 0.4
+  "historical_v0_2_5": {
+    "version": "0.2.5",
+    "core_checks": 75,
+    "lookalike_addresses": 100000,
+    "core_sanitizers": [
+      "address",
+      "undefined behavior"
+    ],
+    "core_sanitizer_result": "passed",
+    "native_gtk_abi_smoke": {
+      "tabs": 500,
+      "webkit_loaded": false,
+      "lazy_placeholder_checks": "passed"
     },
-    "current": {
-      "mean_pss_mib": 61.86,
-      "cpu_percent_one_core": 0.2
+    "official_gtk_header_build": "not tested",
+    "live_webkit": "not tested",
+    "network_benchmark": "not measured",
+    "new_application_workers": 0,
+    "prior_shell_benchmark": {
+      "environment": "Xvfb; native shell; no WebKit",
+      "dormant_tabs": 499,
+      "warmup_seconds": 2,
+      "sample_seconds": 5,
+      "baseline": {
+        "version": "0.2.2",
+        "mean_pss_mib": 80.33,
+        "cpu_percent_one_core": 0.4
+      },
+      "current": {
+        "mean_pss_mib": 61.86,
+        "cpu_percent_one_core": 0.2
+      }
     }
   }
 }

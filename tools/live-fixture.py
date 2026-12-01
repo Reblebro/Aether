@@ -48,7 +48,16 @@ with tempfile.TemporaryDirectory(prefix="aether-live-") as temp:
             env.update(AETHER_FIXTURE_PHASE=phase,AETHER_FIXTURE_DOWNLOAD=str(p/"fixture.txt"),NO_AT_BRIDGE="1")
             cmd=["./aether-live-test","--open",f"http://127.0.0.1:{server.server_port}/{phase}"]
             if phase=="private":cmd.append("--private")
-            subprocess.run(cmd,env=env,check=True,timeout=60)
-        assert (p/"fixture.txt").read_bytes()==b"aether download fixture"
+            expected={"write":"HTML/JS, input event, cookie/storage write and download", "read":"persistent cookie/storage after restart", "private":"no normal-profile cookie/storage"}[phase]
+            print(f"BEGIN {phase}: {expected}", flush=True)
+            try:
+                subprocess.run(cmd,env=env,check=True,timeout=60)
+            except subprocess.CalledProcessError as exc:
+                raise SystemExit(f"FAIL {phase}: renderer exit={exc.returncode}; expected {expected}") from exc
+            except subprocess.TimeoutExpired as exc:
+                raise SystemExit(f"FAIL {phase}: 60s deadline; expected {expected}") from exc
+            print(f"PASS {phase}: {expected}", flush=True)
+        if not (p/"fixture.txt").is_file() or (p/"fixture.txt").read_bytes()!=b"aether download fixture":
+            raise SystemExit("FAIL download: missing or incorrect exact fixture contents")
         print("PASS live Linux fixture")
     finally:server.shutdown();server.server_close()

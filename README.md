@@ -4,6 +4,12 @@ The Aether will allow you to browse the internet without bloat.
 
 A native C/GTK3 browser with a deep-space interface, manual tab suspension and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
+## Cross-platform development candidate (0.3.3)
+
+Stable Linux remains v0.2.13. The last published opt-in Windows/Linux preview is v0.3.0-preview.1 (unsigned Windows installer). The v0.3.2 source passed Linux native and Windows installed WebView2 checks, but its real Linux fixture failed during Bubblewrap initialization; no newer preview was published. See `TEST-RESULTS.json` and [the verified CI run](https://github.com/Reblebro/Aether/actions/runs/46563151972). v0.3.3 tests an alternative standard hosted runner with mandatory sandbox preflight, clearer fixture failure evidence, and a nonblocking Linux launcher with daily update throttling. These are candidate changes pending CI, not verified release claims. Existing installations retain their existing launcher until the installation script is run again; automatic Linux binary updates do not replace that script. Preview builds retain the stable-only update policy. Windows updates remain discovery-only; signed activation and rollback are not implemented. No physical-device or active-page resource results are established.
+
+The versioned sections below describe historical behavior and limitations at the named versions; do not interpret them as current cross-platform acceptance results.
+
 ## Linux preview (0.2.13)
 
 Close previous instances before installing. On Pop!_OS 24.04 or Ubuntu 24.04, run `bash install-linux.sh`. Launch Aether with `~/.local/bin/aether`. The existing v0.2 profile and launcher paths remain compatible. No server or DNS changes are made.
