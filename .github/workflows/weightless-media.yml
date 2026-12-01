@@ -24,6 +24,9 @@ jobs:
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
           make core-test all
           python3 -m py_compile tools/weightless-media.py
+      - name: Standalone codec witness (not WebKit or hardware acceleration)
+        if: matrix.quality == '720p30' && github.ref == 'refs/heads/swarm/aether-quadrant-01/integration'
+        run: python3 -m unittest discover -s tools -p test_swarm_w4_codec_probe.py -v
       - name: Five loaded views with generated H264/AAC playback
         run: |
           xvfb-run -a -s '-screen 0 1440x900x24' bash -c '
@@ -33,9 +36,15 @@ jobs:
             sleep 1
             python3 -u tools/weightless-media.py --aether ./aether --qualities ${{ matrix.quality }}
           '
+      - name: Independently audit delivered playback receipt
+        if: github.ref == 'refs/heads/swarm/aether-quadrant-01/integration'
+        run: |
+          python3 -c 'import json,runpy,sys; m=runpy.run_path("tools/swarm-w4-media-audit.py"); report=m["audit"](json.load(open("weightless-media.json")),"Aether "+open("VERSION").read().strip(),sys.argv[1]); print(json.dumps(report,indent=2)); assert report["status"]=="passed"' ${{ matrix.quality }} | tee media-audit.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: weightless-media-${{ matrix.quality }}
-          path: weightless-media.json
+          path: |
+            weightless-media.json
+            media-audit.json
           if-no-files-found: warn

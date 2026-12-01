@@ -22,6 +22,8 @@ jobs:
           python3 tools/test_swarm_w2_paste.py
           python3 -m py_compile tools/ascension-legacy-real.py tools/swarm-w2-extended-fixture.py
           python3 -m unittest discover -s tools -p test_swarm_w4_memory.py -v
+          python3 -m unittest discover -s tools -p test_swarm_w4_media_audit.py -v
+          python3 -m unittest discover -s tools -p test_swarm_w3_vector.py -v
           python3 -m py_compile tests/swarm_w3_text_analysis.py tools/vector-migration-real.py
           python3 -c 'import runpy; m=runpy.run_path("tests/swarm_w3_text_analysis.py"); assert m["metric"]([(10,5),(20,10)],lambda x:x)["median_paired_reduction_pct"]==50; assert m["metric"]([],lambda x:x)["valid_pairs"]==0'
           test "$(./aether --version)" = "Aether $(cat VERSION)"

@@ -2,7 +2,7 @@
 """Published historical flat install -> explicit bundle -> next fixture bundle.
 All browsing is local, all profiles temporary, no publication or owner install.
 """
-import hashlib,http.server,importlib.util,json,os,pathlib,shutil,signal,subprocess,sys,tempfile,threading,time
+import contextlib,hashlib,http.server,importlib.util,json,os,pathlib,shutil,signal,subprocess,sys,tempfile,threading,time
 P=pathlib.Path;ROOT=P(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 import bundle_admin as admin,managed_bundle as b,managed_activation as a,preview_channel as p,update_aether as u
 spec=importlib.util.spec_from_file_location("package_tool",ROOT/"tools/package-photon.py")
@@ -18,6 +18,15 @@ def wait(fn,seconds=40):
         if result:return result
         time.sleep(.1)
     raise RuntimeError("fixture deadline")
+def lock_available(root):
+    try:
+        with contextlib.ExitStack() as stack:a.lock(root/"bundle.lock",stack)
+        return True
+    except BlockingIOError:return False
+def require_lock_release(root):
+    start=time.monotonic()
+    wait(lambda:lock_available(root),15)
+    print("PASS bundle lock released after normal close, seconds=%.3f"%(time.monotonic()-start),flush=True)
 def main():
     asset,oldsrc,nextsrc=map(lambda x:P(x).resolve(),sys.argv[1:4])
     assert os.getuid()!=0 and "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" not in os.environ
@@ -85,13 +94,17 @@ localStorage.setItem('vector','yes');document.cookie='vector=yes; Path=/; Max-Ag
             for n in admin.CONTROL:
                 assert b.sha(active/n)==b.sha(one/n)==b.sha(root/"control"/n)
             assert b.sha(active/"update_aether.py")!=old_hashes["update_aether.py"]
-            browse(review,["--resume-after-update"],"/persisted")
+            def check_busy():
+                assert not lock_available(root),"active browser must hold shared bundle lock"
+            browse(review,["--resume-after-update"],"/persisted",check_busy)
+            require_lock_release(root)
             assert checkpoint.read_text().splitlines()==["AETHER-SESSION-2 0",url,other]
             # Execute next approval through installed, verified new helper bootstrap.
             subprocess.run([str(review),"--bundle-apply","--package",str(two),"--manifest-sha256",d2,"--commit",next_commit,"--preview-opt-in"],check=True,timeout=200)
             assert command(review,"--version")=="Aether "+successor
             assert (root/"slots"/d1).is_dir() and b.active(root).name==d2
-            browse(review,["--resume-after-update"],"/persisted")
+            browse(review,["--resume-after-update"],"/persisted",check_busy)
+            require_lock_release(root)
             calls=[]
             def reject(slot):
                 admin.health(slot);calls.append(slot)
