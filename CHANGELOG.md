@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 Cross-platform candidate
+
+- Share native URL policy and celestial art across Linux and an experimental Windows WPF/WebView2 host. Add Windows profile/session storage, tabs, navigation, bookmarks/history, download UI and an installer candidate. Add cross-platform build and Windows installed-browser smoke workflow. Windows update discovery is read-only pending signed activation and rollback. No stable publication until verified.
+
 ## 0.2.13 Celestial
 
 - Replace the technical instrument start page with native violet nebula scenery, distant planet, luminous ringed orb and translucent amethyst surfaces. Remove redundant status cards while keeping navigation, ChatGPT and project shortcuts.

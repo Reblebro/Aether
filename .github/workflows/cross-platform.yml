@@ -1,0 +1,99 @@
+name: Cross-platform candidate
+on:
+  push:
+    branches: [cross-platform/windows-preview]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth
+      - run: |
+          make core-test all
+          python3 -m unittest -v test_update_aether
+          test "$(./aether --version)" = "Aether $(cat VERSION)"
+          bash -n install-linux.sh
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a ./aether --self-test-ui
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a ./aether --private --self-test-ui
+          mkdir -p artwork
+          cc -std=c11 -Wall -Wextra -Werror tools/export-art.c -o export-art $(pkg-config --cflags --libs cairo)
+          ./export-art artwork/scene.png artwork/orb.png
+          cp aether aether-linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-celestial-art
+          path: artwork
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-candidate
+          path: aether-linux-x86_64
+  windows:
+    needs: linux
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-celestial-art
+          path: windows/assets
+      - name: Compile shared native C navigation policy
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /LD /O2 /W4 /D_WIN32_WINNT=0x0A00 core.c /link ws2_32.lib /OUT:windows\assets\aether-policy.dll /EXPORT:resolve /EXPORT:navigation_allowed /EXPORT:secure_web_url
+      - name: Compile and publish self-contained Windows app
+        run: dotnet publish windows/Aether.csproj -c Release -r win-x64 --self-contained true -o windows/publish
+      - name: Obtain Microsoft signed runtime bootstrapper
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile windows/MicrosoftEdgeWebview2Setup.exe
+          $sig=Get-AuthenticodeSignature windows/MicrosoftEdgeWebview2Setup.exe
+          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation'){throw 'Runtime signature invalid'}
+      - name: Build single-file installer
+        shell: pwsh
+        run: |
+          $iscc="C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if(!(Test-Path $iscc)){choco install innosetup -y --no-progress; if($LASTEXITCODE -ne 0){throw 'Inno Setup installation failed'}}
+          & $iscc windows/installer.iss
+          if($LASTEXITCODE -ne 0){throw 'Installer build failed'}
+      - name: Install and exercise real WebView2 workloads
+        shell: pwsh
+        run: |
+          $installer=Resolve-Path dist/Aether-v0.3.0-Windows-x86_64.exe
+          $p=Start-Process $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -PassThru -Wait
+          if($p.ExitCode -ne 0){throw "Installation failed: $($p.ExitCode)"}
+          $exe=Join-Path $env:LOCALAPPDATA 'Programs\Aether\Aether.exe'
+          $env:AETHER_TEST_PROFILE=Join-Path $env:RUNNER_TEMP 'AetherSmoke'
+          foreach($phase in @('write','read')){
+            $p=Start-Process $exe -ArgumentList "--self-test=$phase" -PassThru
+            if(!$p.WaitForExit(120000)){$p.Kill();throw "Smoke timeout: $phase"}
+            if(Test-Path "$env:AETHER_TEST_PROFILE/failure.txt"){Get-Content "$env:AETHER_TEST_PROFILE/failure.txt"}
+            if($p.ExitCode -ne 0 -or !(Test-Path "$env:AETHER_TEST_PROFILE/result-$phase.txt")){throw "Smoke failed: $phase"}
+          }
+          $uninstaller=Join-Path (Split-Path $exe) 'unins000.exe'
+          $p=Start-Process $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if($p.ExitCode -ne 0 -or (Test-Path $exe)){throw 'Uninstallation failed'}
+          if(!(Test-Path "$env:AETHER_TEST_PROFILE/session.json")){throw 'Profile lost'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-diagnostics
+          path: |
+            install.log
+            ${{ runner.temp }}/AetherSmoke/result-*.txt
+            ${{ runner.temp }}/AetherSmoke/failure.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-candidate
+          path: dist/Aether-v0.3.0-Windows-x86_64.exe
+          if-no-files-found: error

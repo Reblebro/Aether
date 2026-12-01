@@ -3,12 +3,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <ctype.h>
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#define strncasecmp _strnicmp
+#define inet_pton InetPtonA
+#else
+#include <strings.h>
 #include <unistd.h>
 #include <arpa/inet.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#endif
 static int safe(const char *s) {
     if (!s || !*s || strlen(s)>=URL_MAX) return 0;
     for (const unsigned char *p=(const unsigned char*)s; *p; ++p)
@@ -86,12 +93,14 @@ int secure_web_url(const char *uri){
     return 0;
 }
 /* Check the Aether-owned profile directory itself, not arbitrary XDG ancestors. */
+#ifndef _WIN32
 int private_directory(const char *path){
     int fd=open(path,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
     if(fd<0)return 0;
     struct stat st;int ok=!fstat(fd,&st)&&S_ISDIR(st.st_mode)&&st.st_uid==getuid()&&(st.st_mode&0777)==0700;
     close(fd);return ok;
 }
+ #endif
 /* Policy applies to navigations, not all resource requests. */
 int navigation_allowed(const char *uri){
     return uri && (secure_web_url(uri)||!strcmp(uri,"about:blank")||!strcmp(uri,"about:srcdoc"));
@@ -99,6 +108,7 @@ int navigation_allowed(const char *uri){
 int duplicate_navigation(const char *target,const char *current,int loading){
     return loading && target && current && valid_web_url(target) && !strcmp(target,current);
 }
+#ifndef _WIN32
 int save_urls(const char *path,const char *const *urls,size_t count){
     if(count>TAB_MAX)return 0;
     size_t n=strlen(path)+16;char *temp=malloc(n);if(!temp)return 0;
@@ -128,3 +138,5 @@ size_t read_urls(const char *path,char (*urls)[URL_MAX],size_t cap){
         else if(!bad)line[k++]=(char)c;
     }fclose(f);return n;
 }
+
+#endif
