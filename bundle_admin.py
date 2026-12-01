@@ -55,14 +55,15 @@ def install_control(root,slot):
     return receipt
 def launcher_text(receipt):
     args=" ".join(shlex.quote(digest+"  "+name) for name,digest in sorted(receipt.items()))
-    guards="".join('test -f "$root/control/'+name+'" && test ! -L "$root/control/'+name+'"\n' for name in sorted(receipt))
-    return ("#!/bin/sh\nset -eu\nroot=\"$HOME/.local/share/aether-photon\"\n"
-            guards+"test \"$(find \\\"$root/control\\\" -mindepth 1 -maxdepth 1 | wc -l)\" = "+str(len(receipt))+"\n"
-            "printf '%s\\n' "+args+" | (cd \"$root/control\" && sha256sum --status -c -)\n"
-            "case \"$1\" in\n"
-            "  --bundle-apply) shift; exec python3 -B -E -s \"$root/control/bundle_admin.py\" apply \"$@\";;\n"
-            "  --bundle-recover) shift; exec python3 -B -E -s \"$root/control/bundle_admin.py\" recover \"$@\";;\n"
-            "esac\nexec python3 -B -E -s \"$root/control/bundle_dispatch.py\" --root \"$root\" -- \"$@\"\n").replace('case "$1"','case "'+chr(36)+'{1:-}"')
+    lines=['#!/bin/sh','set -eu','root="$HOME/.local/share/aether-photon"']
+    lines.extend('test -f "$root/control/'+name+'" && test ! -L "$root/control/'+name+'"' for name in sorted(receipt))
+    lines.append('test "$(find "$root/control" -mindepth 1 -maxdepth 1 | wc -l)" = '+str(len(receipt)))
+    lines.extend(["printf '%s\\n' "+args+' | (cd "$root/control" && sha256sum --status -c -)',
+        'case "'+chr(36)+'{1:-}" in',
+        '  --bundle-apply) shift; exec python3 -B -E -s "$root/control/bundle_admin.py" apply "$@";;',
+        '  --bundle-recover) shift; exec python3 -B -E -s "$root/control/bundle_admin.py" recover "$@";;',
+        'esac','exec python3 -B -E -s "$root/control/bundle_dispatch.py" --root "$root" -- "$@"'])
+    return "\n".join(lines)+"\n"
 def apply(home,package,digest,commit,opt_in,health_fn=health):
     a.safe_root(package);data=b.manifest(package/"manifest.json",digest)
     if data.get("schema")!=2 or data.get("commit")!=commit:raise ValueError("unexpected source commit")
