@@ -58,12 +58,18 @@ static int profile_lock=-1;
 static gboolean session_ready=FALSE;
 static guint session_timer=0;
 static void schedule_session_save(void);
-static int engine_failed=0, test_mode=0, private_mode=0, software_rendering=0, calibrated_text=0, renderer_report=0;
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];} Tab;
+static int engine_failed=0, test_mode=0, private_mode=0, software_rendering=0, calibrated_text=0, renderer_report=0, scheduler_report=0;
+static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
+static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;} Tab;
 static Tab *active(void){GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)));return p?g_object_get_data(G_OBJECT(p),"tab"):NULL;}
 static void label_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_label_get_text(GTK_LABEL(w)),s))gtk_label_set_text(GTK_LABEL(w),s);}
 static void name_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_widget_get_name(w),s))gtk_widget_set_name(w,s);}
 static void say(const char *s){label_if_changed(status,s);}
+/* Cache only text actually assigned to native widgets; ownership follows widget lifetime. */
+static void tooltip_if_changed(GtkWidget *w,const char *s){const char *old=g_object_get_data(G_OBJECT(w),"aether-tooltip");if(old&&!strcmp(old,s)){if(scheduler_report)tooltip_skips++;return;}gtk_widget_set_tooltip_text(w,s);g_object_set_data_full(G_OBJECT(w),"aether-tooltip",g_strdup(s),g_free);if(scheduler_report)tooltip_changes++;}
+static void entry_if_changed(GtkWidget *w,const char *s){if(!strcmp(gtk_entry_get_text(GTK_ENTRY(w)),s)){if(scheduler_report)entry_skips++;return;}gtk_entry_set_text(GTK_ENTRY(w),s);if(scheduler_report)entry_changes++;}
+static void sensitive_if_changed(GtkWidget *w,gboolean enabled){enabled=!!enabled;if(gtk_widget_get_sensitive(w)==enabled){if(scheduler_report)sensitivity_skips++;return;}gtk_widget_set_sensitive(w,enabled);if(scheduler_report)sensitivity_changes++;}
 static unsigned active_downloads=0;
 #ifdef AETHER_WEB_TEST
 static const char *fixture_phase;
@@ -155,8 +161,8 @@ static void update_tab(Tab *t){
  label_if_changed(t->label,label);
  label_if_changed(t->indicator,t->dormant?"◐":t->view?(wk.audio(t->view)?"♪":t->software?"S":t->intent==AETHER_MEDIA?"M":"●"):t->intent==AETHER_AUTO_TEXT?"A":"✧");
  name_if_changed(t->indicator,t->dormant?"tab-dormant":t->view?"tab-live":"tab-blank");
- gtk_widget_set_tooltip_text(t->tab_box,*t->url?t->url:label);
- char policy_tip[160];snprintf(policy_tip,sizeof policy_tip,"%s | effective setting: %s%s",t->intent==AETHER_AUTO_TEXT?"Calibrated text intent":t->intent==AETHER_EXPLICIT_TEXT?"Explicit text":t->intent==AETHER_MEDIA?"Media (system compositor)":"General",*t->effective?t->effective:"not initialized",t->software?"; video may stall":"");gtk_widget_set_tooltip_text(t->indicator,policy_tip);
+ tooltip_if_changed(t->tab_box,*t->url?t->url:label);
+ char policy_tip[160];snprintf(policy_tip,sizeof policy_tip,"%s | effective setting: %s%s",t->intent==AETHER_AUTO_TEXT?"Calibrated text intent":t->intent==AETHER_EXPLICIT_TEXT?"Explicit text":t->intent==AETHER_MEDIA?"Media (system compositor)":"General",*t->effective?t->effective:"not initialized",t->software?"; video may stall":"");tooltip_if_changed(t->indicator,policy_tip);
 }
 static void connection_status(Tab *t){
  const char *label="STANDBY",*style="signal-idle";
@@ -178,15 +184,19 @@ static void refresh(Tab *t){
  if(!t)return;
  update_tab(t);
  if(active()!=t)return;
- gtk_widget_set_sensitive(back_button,t->view&&wk.can_back(t->view));gtk_widget_set_sensitive(forward_button,t->view&&wk.can_forward(t->view));gtk_widget_set_sensitive(reload_button,t->view!=NULL);gtk_widget_set_sensitive(sleep_button,t->view!=NULL);
- gtk_entry_set_text(GTK_ENTRY(address),t->url);
+ sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);
+ entry_if_changed(address,t->url);
  connection_status(t);
 }
 static void uri_changed(GObject *o,GParamSpec *p,gpointer data){(void)o;(void)p;Tab *t=data;if(!t->view)return;const char *u=wk.uri(t->view);if(u&&valid_web_url(u)){snprintf(t->url,sizeof t->url,"%s",u);}else {/* Never show stale trusted origin after unsupported navigation. */t->url[0]=0;t->alias=0;}
  if(!same_public_origin(t->url))t->alias=0;
  refresh(t);schedule_session_save();
 }
-static void info_changed(GObject *o,GParamSpec *p,gpointer data){(void)o;(void)p;Tab *t=data;/* Avoid replacing address text while user types; title updates only. */update_tab(t);if(active()==t&&t->view){gtk_widget_set_sensitive(back_button,wk.can_back(t->view));gtk_widget_set_sensitive(forward_button,wk.can_forward(t->view));}}
+/* Title/history notifications are not security or origin changes. Coalesce one
+ * pending idle update per tab; URI, TLS, audio, load and switch paths stay immediate. */
+static gboolean flush_tab_info(gpointer data){Tab *t=data;t->info_idle=0;if(scheduler_report)info_flushes++;update_tab(t);if(active()==t&&t->view){sensitive_if_changed(back_button,wk.can_back(t->view));sensitive_if_changed(forward_button,wk.can_forward(t->view));}return G_SOURCE_REMOVE;}
+static void cancel_tab_info(Tab *t){if(t->info_idle){g_source_remove(t->info_idle);t->info_idle=0;if(scheduler_report)info_cancelled++;}}
+static void info_changed(GObject *o,GParamSpec *p,gpointer data){(void)o;(void)p;Tab *t=data;if(scheduler_report)info_events++;if(t->info_idle){if(scheduler_report)info_coalesced++;return;}t->info_idle=g_idle_add_full(G_PRIORITY_HIGH_IDLE,flush_tab_info,t,NULL);}
 static void audio_changed(GObject *v,GParamSpec *p,gpointer data){(void)p;Tab *t=data;if(t->view!=(GtkWidget*)v)return;update_tab(t);if(!wk.audio(v))return;t->media_observed=1;if(t->software&&active()==t)say("Audio observed in text mode. Open media in a default tab; this live view was not changed.");}
 static gboolean load_failed(void *v,int event,const char *uri,void *error,gpointer data){(void)v;(void)event;(void)uri;(void)error;Tab *t=data;if(!t->failed)t->failed=1;t->alias=0;update_tab(t);if(active()==t)connection_status(t);return FALSE;}
 static gboolean tls_failed(void *v,const char *uri,void *certificate,unsigned flags,gpointer data){(void)v;(void)uri;(void)certificate;(void)flags;Tab *t=data;t->failed=2;t->alias=0;update_tab(t);if(active()==t)connection_status(t);return FALSE;}
@@ -330,20 +340,20 @@ static Tab *new_tab(const char *url,int select){
  if(url&&secure_web_url(url)){snprintf(t->url,sizeof t->url,"%s",url);t->dormant=1;}
  g_object_set_data(G_OBJECT(t->page),"tab",t);if(!t->dormant)home(t);update_tab(t);gtk_widget_show_all(t->page);int index=gtk_notebook_append_page(GTK_NOTEBOOK(notebook),t->page,t->tab_box);gtk_notebook_set_tab_reorderable(GTK_NOTEBOOK(notebook),t->page,TRUE);gtk_widget_show_all(t->tab_box);if(select)gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),index);schedule_session_save();return t;
 }
-static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)n;(void)index;(void)d;Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(t){if(t->dormant&&!t->placeholder&&!t->view)home(t);gtk_entry_set_text(GTK_ENTRY(address),t->url);gtk_widget_set_sensitive(back_button,t->view&&wk.can_back(t->view));gtk_widget_set_sensitive(forward_button,t->view&&wk.can_forward(t->view));gtk_widget_set_sensitive(reload_button,t->view!=NULL);gtk_widget_set_sensitive(sleep_button,t->view!=NULL);connection_status(t);schedule_session_save();}}
+static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)n;(void)index;(void)d;Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(t){if(t->dormant&&!t->placeholder&&!t->view)home(t);entry_if_changed(address,t->url);sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);connection_status(t);schedule_session_save();}}
 static void navigate(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=active();if(!t)return;char u[URL_MAX];int a;if(!resolve_input(gtk_entry_get_text(GTK_ENTRY(address)),u,sizeof u,&a)){say("Invalid address or search. Use ? before an explicit search.");return;}
  if(!secure_web_url(u)){say("Blocked public HTTP: enter an HTTPS address. Local loopback HTTP is permitted.");return;}
  if(t->view&&duplicate_navigation(u,wk.uri(t->view),wk.loading(t->view))){say("Already loading this address.");return;}
  t->failed=0;if(t->session){wk.session_unref(t->session);t->session=NULL;}t->alias=a;t->remembered_title[0]=0;snprintf(t->url,sizeof t->url,"%s",u);if(t->view)wk.load(t->view,u);else if(!wake(t))return;refresh(t);schedule_session_save();
 }
-static void count_tabs(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)page;(void)index;(void)d;char text[40];snprintf(text,sizeof text,"%d / %d",gtk_notebook_get_n_pages(n),TAB_MAX);gtk_label_set_text(GTK_LABEL(tab_count),text);}
+static void count_tabs(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)page;(void)index;(void)d;char text[40];snprintf(text,sizeof text,"%d / %d",gtk_notebook_get_n_pages(n),TAB_MAX);label_if_changed(tab_count,text);}
 static void plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){refresh(t);gtk_widget_grab_focus(address);}}
 static void text_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){t->intent=AETHER_EXPLICIT_TEXT;t->software=1;refresh(t);gtk_widget_grab_focus(address);say("Text tab: use a default tab for video.");}}
 static void default_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){t->intent=AETHER_MEDIA;t->software=0;refresh(t);gtk_widget_grab_focus(address);}}
 static void auto_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){t->intent=AETHER_AUTO_TEXT;t->software=0;refresh(t);gtk_widget_grab_focus(address);say(calibrated_text?"Auto text: local calibration selected software for new views.":"Auto text: no accepted calibration; system default.");}}
 static void nav_action(GtkWidget *w,gpointer d){(void)w;Tab *t=active();if(!t||!t->view)return;int op=(int)(long)d;if(op==1)wk.back(t->view);else if(op==2)wk.forward(t->view);else if(op==3)wk.reload(t->view);else wk.stop(t->view);}
 static int confirm(const char *text){GtkWidget *dlg=gtk_message_dialog_new(GTK_WINDOW(window),GTK_DIALOG_MODAL,GTK_MESSAGE_WARNING,GTK_BUTTONS_OK_CANCEL,"%s",text);int r=gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);return r==GTK_RESPONSE_OK;}
-static void release_view(Tab *t){if(!t->view)return;GtkWidget *v=t->view;t->view=NULL;g_signal_handlers_disconnect_by_data(v,t);gtk_widget_destroy(v);}
+static void release_view(Tab *t){cancel_tab_info(t);if(!t->view)return;GtkWidget *v=t->view;t->view=NULL;g_signal_handlers_disconnect_by_data(v,t);gtk_widget_destroy(v);}
 static void sleep_tab(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=active();if(!t||!t->view)return;if(active_downloads){say("Wait for active downloads before suspending tabs.");return;}if(wk.audio(t->view)||wk.loading(t->view)){say("Wait for loading/audio to stop before sleeping this tab.");return;}if(!*t->url){say("No restorable HTTP(S) address.");return;}
  if(!confirm("Suspend this tab? Running scripts, unsaved forms and media state may be lost. Navigation history is retained where WebKit supports it."))return;
  if(active_downloads||wk.audio(t->view)||wk.loading(t->view)){say("Tab became active while confirming. Sleep cancelled.");return;}
@@ -371,11 +381,13 @@ static gboolean save_open_session(gpointer unused){
  int same=last&&n==last_n&&index==last_index;
  for(int i=0;same&&i<n;i++)if(strcmp(last[i],urls[i]))same=0;
  if(same)return G_SOURCE_REMOVE;
+ if(scheduler_report)session_writes++;
  if(!save_checkpoint(checkpoint_path,urls,(size_t)n,(size_t)index))fputs("Aether: open-session checkpoint not saved.\n",stderr);
  else if(last){for(int i=0;i<n;i++)snprintf(last[i],URL_MAX,"%s",urls[i]);last_n=n;last_index=index;}
  return G_SOURCE_REMOVE;
 }
 static void schedule_session_save(void){
+ if(scheduler_report)session_requests++;
  if(!session_ready||private_mode||test_mode||session_timer)return;
  session_timer=g_timeout_add(1200,save_open_session,NULL);
 }
@@ -522,7 +534,7 @@ static gboolean ui_test(gpointer d){(void)d;
  assert(!strcmp(live_theme_current,"#8ef3ff"));
  puts("Live theme: valid palette applied; malformed and bright-panel data rejected");
 #endif
- assert(!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *t=new_tab(SETH_ORIGIN "/",1);assert(t&&t->dormant&&t->placeholder&&!t->view&&!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==2);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *other=new_tab(SETH_ORIGIN "/",0);assert(other&&active()!=other&&!other->placeholder);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(other->placeholder&&!other->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,other);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);for(int i=0;i<499;i++){Tab *idle=new_tab(SETH_ORIGIN "/",0);assert(idle&&!idle->placeholder&&!idle->view); }assert(!new_tab(NULL,0));assert(!wk.handle);puts("GTK native shell: 500 tabs, no WebKit loaded, limit enforced");gtk_main_quit();return FALSE;}
+ assert(!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *t=new_tab(SETH_ORIGIN "/",1);assert(t&&t->dormant&&t->placeholder&&!t->view&&!wk.handle);scheduler_report=1;unsigned long events=info_events,coalesced=info_coalesced,skips=tooltip_skips;for(int j=0;j<100;j++)info_changed(NULL,NULL,t);assert(t->info_idle&&info_events==events+100&&info_coalesced==coalesced+99);cancel_tab_info(t);assert(!t->info_idle);update_tab(t);update_tab(t);assert(tooltip_skips>=skips+4);puts("PASS scheduler burst coalescing, cancellation and unchanged tooltip guards");assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==2);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *other=new_tab(SETH_ORIGIN "/",0);assert(other&&active()!=other&&!other->placeholder);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(other->placeholder&&!other->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,other);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);for(int i=0;i<499;i++){Tab *idle=new_tab(SETH_ORIGIN "/",0);assert(idle&&!idle->placeholder&&!idle->view); }assert(!new_tab(NULL,0));assert(!wk.handle);puts("GTK native shell: 500 tabs, no WebKit loaded, limit enforced");gtk_main_quit();return FALSE;}
 #ifdef AETHER_WEB_TEST
 /* Only built into the separate CI binary. No fixture destination override,
  * test navigation or test callbacks are present in the released executable. */
@@ -562,7 +574,7 @@ int main(int argc,char **argv){
  fixture_phase=g_getenv("AETHER_FIXTURE_PHASE");
  if(!fixture_phase||(!g_getenv("XDG_DATA_HOME"))||(!g_getenv("XDG_STATE_HOME"))||(!g_getenv("XDG_CACHE_HOME")))return 2;
 #endif
- const char *initial=NULL,*extra[25];int initial_media=0,extra_policy[25],extras=0,dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--software-rendering"))software_rendering=1;else if(!strcmp(argv[i],"--calibrated-text"))calibrated_text=1;else if(!strcmp(argv[i],"--renderer-report"))renderer_report=1;else if((!strcmp(argv[i],"--open-tab")||!strcmp(argv[i],"--open-text-tab")||!strcmp(argv[i],"--open-default-tab")||!strcmp(argv[i],"--open-auto-text-tab")||!strcmp(argv[i],"--open-media-tab"))&&i+1<argc){if(extras>=25||!secure_web_url(argv[i+1]))return 2;extra_policy[extras]=!strcmp(argv[i],"--open-text-tab")?1:!strcmp(argv[i],"--open-default-tab")?0:!strcmp(argv[i],"--open-auto-text-tab")?2:!strcmp(argv[i],"--open-media-tab")?3:-1;extra[extras++]=argv[++i];}else if((!strcmp(argv[i],"--open")||!strcmp(argv[i],"--open-media"))&&i+1<argc){initial_media=!strcmp(argv[i],"--open-media");initial=argv[++i];}else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.10");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.10: --private | --software-rendering | --open ADDRESS | --open-tab URL | --open-text-tab URL | --open-default-tab URL | --open-auto-text-tab URL | --open-media URL | --open-media-tab URL | --renderer-report | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
+ const char *initial=NULL,*extra[25];int initial_media=0,extra_policy[25],extras=0,dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--software-rendering"))software_rendering=1;else if(!strcmp(argv[i],"--calibrated-text"))calibrated_text=1;else if(!strcmp(argv[i],"--renderer-report"))renderer_report=1;else if(!strcmp(argv[i],"--scheduler-report"))scheduler_report=1;else if((!strcmp(argv[i],"--open-tab")||!strcmp(argv[i],"--open-text-tab")||!strcmp(argv[i],"--open-default-tab")||!strcmp(argv[i],"--open-auto-text-tab")||!strcmp(argv[i],"--open-media-tab"))&&i+1<argc){if(extras>=25||!secure_web_url(argv[i+1]))return 2;extra_policy[extras]=!strcmp(argv[i],"--open-text-tab")?1:!strcmp(argv[i],"--open-default-tab")?0:!strcmp(argv[i],"--open-auto-text-tab")?2:!strcmp(argv[i],"--open-media-tab")?3:-1;extra[extras++]=argv[++i];}else if((!strcmp(argv[i],"--open")||!strcmp(argv[i],"--open-media"))&&i+1<argc){initial_media=!strcmp(argv[i],"--open-media");initial=argv[++i];}else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.11");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.11: --private | --software-rendering | --open ADDRESS | --open-tab URL | --open-text-tab URL | --open-default-tab URL | --open-auto-text-tab URL | --open-media URL | --open-media-tab URL | --renderer-report | --scheduler-report | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
  if(!gtk_init_check(NULL,NULL)){fputs("GTK display unavailable. Run from graphical desktop.\n",stderr);return 1;}
  char state_dir[PATH_MAX];if(snprintf(state_dir,sizeof state_dir,"%s/seth-browser-v0.2",g_get_user_state_dir())>=(int)sizeof state_dir||snprintf(state_path,sizeof state_path,"%s/tabs.txt",state_dir)>=(int)sizeof state_path||snprintf(data_path,sizeof data_path,"%s/seth-browser-v0.2/webkit",g_get_user_data_dir())>=(int)sizeof data_path||snprintf(cache_path,sizeof cache_path,"%s/seth-browser-v0.2/webkit",g_get_user_cache_dir())>=(int)sizeof cache_path)return 1;
  umask(077);if(!test_mode&&!private_mode&&(g_mkdir_with_parents(state_dir,0700)||g_mkdir_with_parents(data_path,0700)||g_mkdir_with_parents(cache_path,0700)||!private_directory(state_dir)||!private_directory(data_path)||!private_directory(cache_path))){fputs("Unsafe or unavailable profile directories; expected owner-only 0700 directories, not symlinks. No profile data changed.\n",stderr);return 1;}
@@ -578,8 +590,8 @@ int main(int argc,char **argv){
      fputs("Aether: normal profile is busy or unsafe. Close the existing normal window.\n",stderr);if(profile_lock>=0)close(profile_lock);return 1;
    }
  }
- window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.10 | Private session":"Aether 0.3.10 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
- GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?(software_rendering?"PRIVATE · SOFTWARE · 0.3.10":"PRIVATE SESSION  ·  0.3.10"):(software_rendering?"SOFTWARE · 0.3.10":"0.3.10"));gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
+ window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.11 | Private session":"Aether 0.3.11 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
+ GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?(software_rendering?"PRIVATE · SOFTWARE · 0.3.11":"PRIVATE SESSION  ·  0.3.11"):(software_rendering?"SOFTWARE · 0.3.11":"0.3.11"));gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
  GtkCssProvider *css=gtk_css_provider_new();
  if(!gtk_css_provider_load_from_data(css,AETHER_CSS,-1,NULL)){fputs("Aether interface failed to load.\n",stderr);return 1;}
  gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(css),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);g_object_unref(css);
@@ -624,6 +636,7 @@ int main(int argc,char **argv){
  g_timeout_add(100,fixture_tick,NULL);
  #endif
  gtk_main();
+ scheduler_receipt();
 #ifndef TEST_GTK_ABI
  if(celestial_scene)cairo_surface_destroy(celestial_scene);
 #endif

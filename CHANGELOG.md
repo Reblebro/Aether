@@ -1,3 +1,7 @@
+# 0.3.11 review candidate
+
+- Coalesce duplicate title/history signals per tab; cancel pending updates on teardown. Guard redundant tooltip, entry and sensitivity changes. Add aggregate opt-in scheduler counters and burst regression.
+
 # 0.3.10 review candidate
 
 - Media role and actual policy receipt; playing-audio indicator; static orb cache and title update deduplication.

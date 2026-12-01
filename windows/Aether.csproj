@@ -4,7 +4,7 @@
     <UseWPF>true</UseWPF><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier><PlatformTarget>x64</PlatformTarget>
     <SelfContained>true</SelfContained><PublishTrimmed>false</PublishTrimmed>
-    <AssemblyName>Aether</AssemblyName><Version>0.3.10</Version>
+    <AssemblyName>Aether</AssemblyName><Version>0.3.11</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>

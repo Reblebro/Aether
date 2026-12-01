@@ -1,3 +1,7 @@
+# Apex v0.3.11 review candidate
+
+Demand-driven native tab metadata updates, duplicate widget-write guards, and opt-in counter receipts. Origin, TLS, audio and page navigation updates remain immediate. No live tab suspension, frame-rate change, engine migration or new release. Performance validation pending.
+
 # Photon review
 
 Complete versioned review distribution uses a separately pinned manifest and explicit owner opt-in, installs aether-photon without replacing the normal Aether launcher or default browser. No unattended activation. Local media diagnostics only; no GPU decode claim. See docs/photon-09.md for current evidence.
