@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "session": "aether-quadrant-01",
+  "base_commit": "62750460274af8402772f0d025a2d16550be2680",
+  "integration_head": "62750460274af8402772f0d025a2d16550be2680",
+  "workers": [
+    {
+      "worker": 1,
+      "state": "working",
+      "head": "a53b6970d83fd44b5ad50735bb5689cdec6551b1",
+      "revision": 2
+    },
+    {
+      "worker": 2,
+      "state": "working",
+      "head": "064009cd98015ffa324ae8b60eedb80d2c05f6da",
+      "revision": 3
+    },
+    {
+      "worker": 3,
+      "state": "claimed",
+      "head": "62750460274af8402772f0d025a2d16550be2680",
+      "revision": 1
+    },
+    {
+      "worker": 4,
+      "state": "claimed",
+      "head": "62750460274af8402772f0d025a2d16550be2680",
+      "revision": 1
+    }
+  ],
+  "integrated": [],
+  "candidate_version": "0.3.16 (proposed, not assigned)",
+  "tests": [],
+  "production_authorized": false,
+  "remaining": [
+    "W1 regression CI",
+    "peer lane review",
+    "combined six gates",
+    "exact artifacts",
+    "legacy helper delivery compatibility",
+    "native Windows upgrade rollback"
+  ]
+}

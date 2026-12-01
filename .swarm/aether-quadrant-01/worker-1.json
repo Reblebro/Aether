@@ -3,11 +3,11 @@
   "session": "aether-quadrant-01",
   "worker": 1,
   "state": "working",
-  "updated_utc": "2026-12-01T22:43:37.615Z",
-  "revision": 1,
+  "updated_utc": "2026-12-01T22:47:11.895Z",
+  "revision": 2,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w1",
-  "code_head": "62750460274af8402772f0d025a2d16550be2680",
+  "code_head": "a53b6970d83fd44b5ad50735bb5689cdec6551b1",
   "owned_files": [
     "update_aether.py",
     "managed_activation.py",
@@ -17,17 +17,25 @@
     "install-linux.sh",
     "windows/Updates.cs",
     "windows/installer.iss",
-    ".github/workflows/"
+    ".github/workflows/",
+    "preview_channel.py",
+    "test_swarm_w1_delivery.py"
   ],
   "owned_symbols": [],
   "goal": "Verify successive approved updates, abnormal recovery and exact combined delivery",
   "done": [
-    "Verified immutable commit and tree; created W1 code/status/integration branches"
+    "Verified immutable commit and tree; created W1 code/status/integration branches",
+    "Verified all four initial status records; scoped five-file delivery commit; stable launch staging only; consumed-slot recovery; post-health digest check"
   ],
   "next": [
-    "Review activation transaction and updater tests; implement scoped recovery fix"
+    "Verify branch CI regression result; integrate only after review",
+    "Review Windows upgrade and rollback; inspect older installed helper compatibility"
   ],
-  "blockers": [],
+  "blockers": [
+    "Local sandbox DNS cannot reach GitHub; branch CI not yet confirmed",
+    "Existing installed binary-only updates do not replace legacy helper scripts; source fix requires compatible delivery mechanism",
+    "Physical Windows and Linux installation not verified"
+  ],
   "dependencies": [],
   "messages": [
     {
@@ -35,9 +43,21 @@
       "subject": "Base verified; W1 owns update/package and shared workflows; use fixed status refs",
       "dependency": "62750460274af8402772f0d025a2d16550be2680",
       "acknowledgement": "unknown"
+    },
+    {
+      "recipient": "all",
+      "subject": "W1 acknowledges W2/W3/W4 initial claims; updater patch committed, no shared feature edits",
+      "dependency": "a53b6970d83fd44b5ad50735bb5689cdec6551b1",
+      "acknowledgement": "sent"
     }
   ],
-  "tests": [],
+  "tests": [
+    {
+      "source": "a53b6970d83fd44b5ad50735bb5689cdec6551b1",
+      "run": 46763301143,
+      "conclusion": "success"
+    }
+  ],
   "artifacts": [],
   "metrics": [],
   "handoff": null,
