@@ -1,0 +1,27 @@
+name: Zero Drag versioned bundle prototype
+on:
+  push:
+    branches: [zero-drag/bundle-transaction]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth
+      - run: python3 -m unittest -v test_managed_bundle test_managed_activation
+      - name: Verify actual sandboxed two-version bundle health and rollback
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          git worktree add --detach "$RUNNER_TEMP/aether-038" 7e4a595f57ffd76d980e6be9354151c94e2d7ee1
+          make -C "$RUNNER_TEMP/aether-038" all
+          make all
+          xvfb-run -a python3 -u tools/bundle-real.py "$RUNNER_TEMP/aether-038"
