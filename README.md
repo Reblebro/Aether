@@ -4,7 +4,7 @@ The Aether will allow you to browse the internet without bloat.
 
 A native C/GTK3 browser with a deep-space interface, manual tab suspension and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
-## Linux preview (0.2.9)
+## Linux preview (0.2.10)
 
 Close previous instances before installing. On Pop!_OS 24.04 or Ubuntu 24.04, run `bash install-linux.sh`. Launch Aether with `~/.local/bin/aether`. The existing v0.2 profile and launcher paths remain compatible. No server or DNS changes are made.
 
@@ -15,6 +15,8 @@ Sleep tabs manually; unsaved forms, scripts, scroll and media state may be lost.
 ## Horizon interface (0.2.9)
 
 Precision orbital instrument artwork with an additional segmented scale and alignment reticles, a compact navigation console, an explicit connection-state indicator, and local engine/storage status cards. The artwork redraws on GTK expose/resize; no animation timers or browser renderer are added. HTTPS in the indicator describes the URL scheme, not a guarantee of website safety. Existing sessions and automatic update policy are unchanged. The new interface has not yet been compiled or visually tested in this development session.
+
+The native start page includes a ChatGPT shortcut to https://chatgpt.com/. It does not preload the site, store credentials itself, or bypass login. Account sign-in, authentication redirects and site functionality have not yet been verified with live WebKit.
 
 ## Connection security (experimental)
 
@@ -28,11 +30,11 @@ Public HTTP navigation is blocked; exact loopback HTTP authorities remain availa
 
 Launch the separate private session using `aether --private` or the desktop entry's Private session action. Its WebKit data manager is ephemeral and checked before use; it does not initialize the regular profile directories, save or restore session URLs, or intentionally persist website cookies and storage. Normal mode preserves the existing profile and logins. Private mode also disables WebGL; both modes disable WebRTC, media streams and web console output to stdout, with WebRTC/media-stream settings checked before navigation. This may break video calls, peer-to-peer apps and WebGL-dependent sites in private mode. The browser does not disguise your public IP, browser fingerprint or logged-in account; websites and network operators can still observe their usual traffic metadata. OS-level caches, swap and crash artifacts are outside this guarantee. No live renderer or build validation for this version has been performed yet.
 
-## Automatic updates (0.2.7)
+## Automatic updates (0.2.10)
 
-One-time installation of this version installs a user-local updater. Normal launches start a nonblocking check for the latest published stable GitHub release, at most once per 24 hours. Private sessions, version queries and native tests do not start it. The updater requires a newer numeric release tag, the fixed Linux x86_64 asset name, the exact GitHub download URL, the SHA-256 digest published by GitHub and the expected byte length. It stages the executable in the private install directory, checks its reported version, retains the prior executable and atomically replaces the binary for the next launch. It never runs a remote installer, requests root, or changes browser profiles. If a release or digest is unavailable, the existing version remains installed. The trust boundary is the GitHub repository/release account and HTTPS; this is not independent code signing. Only the application binary is updated automatically; system WebKit updates remain with the operating system.
+One-time installation of this version installs a user-local updater. Every normal launch checks for the latest published stable GitHub release before starting the browser executable. The launcher bounds the check to 25 seconds (plus a two-second termination grace period); an offline, rejected or timed-out check falls back to the installed version. No permanent updater service is used. Private sessions, version queries and native tests do not start it. The updater requires a newer numeric release tag, the fixed Linux x86_64 asset name, the exact GitHub download URL, the SHA-256 digest published by GitHub and the expected byte length. It stages the executable in the private install directory, checks its reported version, retains the prior executable and atomically replaces the binary before the browser starts, if the check completes within the launch budget. It never runs a remote installer, requests root, or changes browser profiles. If a release or digest is unavailable, the existing version remains installed. The trust boundary is the GitHub repository/release account and HTTPS; this is not independent code signing. Only the application binary is updated automatically; system WebKit updates remain with the operating system.
 
-A tag of the form vX.Y.Z triggers the release workflow, which builds, runs core and updater regression tests and both native UI smoke tests, and publishes the binary only after those checks succeed. Full live WebKit integration is not covered. Untagged commits are not downloadable stable releases. This new workflow and updater have not yet been executed in this development session.
+A versioned changelog update on main triggers the release workflow, which builds, runs core and updater regression tests and both native UI smoke tests, and publishes a new version only after those checks succeed. Full live WebKit integration is not covered. Untagged commits are not downloadable stable releases. This new workflow and updater have not yet been executed in this development session.
 
 ## Without bloat
 
