@@ -1,0 +1,80 @@
+name: Photon strict presentation accounting
+on:
+  push:
+    branches: [photon/presentation-accounting]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - codec: h264
+            width: 1920
+            height: 1080
+            fps: 60
+            repeats: 3
+            encoder: libx264
+          - codec: vp9
+            width: 1280
+            height: 720
+            fps: 30
+            repeats: 1
+            encoder: libvpx-vp9
+          - codec: av1
+            width: 1280
+            height: 720
+            fps: 30
+            repeats: 1
+            encoder: libsvtav1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 gir1.2-gstreamer-1.0 gir1.2-gst-plugins-base-1.0 xvfb xauth openbox ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-tools gstreamer1.0-x gstreamer1.0-gl mesa-utils vainfo
+      - name: Generate identical stream for both native sinks
+        env:
+          CODEC: ${{ matrix.codec }}
+          W: ${{ matrix.width }}
+          H: ${{ matrix.height }}
+          FPS: ${{ matrix.fps }}
+          ENC: ${{ matrix.encoder }}
+        run: |
+          case "$CODEC" in
+            h264) opts=(-preset ultrafast -crf 25);;
+            vp9) opts=(-deadline realtime -cpu-used 8 -crf 32 -b:v 0);;
+            av1) opts=(-preset 12 -crf 35);;
+          esac
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=${W}x${H}:rate=$FPS" -f lavfi -i sine=frequency=440:sample_rate=48000 -t 45 -threads 4 -pix_fmt yuv420p -c:v "$ENC" "${opts[@]}" -c:a libopus clip.mkv
+          ffprobe -v error -show_streams -of json clip.mkv > native-clip.json
+          sha256sum clip.mkv > native-clip.sha256
+      - name: Compare actual visible native sinks and decoder caps
+        env:
+          W: ${{ matrix.width }}
+          H: ${{ matrix.height }}
+          REPEATS: ${{ matrix.repeats }}
+          FPS: ${{ matrix.fps }}
+        run: |
+          test "$(id -u)" -ne 0
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/aether-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            /usr/bin/python3 -u tools/native_pipeline.py --clip clip.mkv --width "$W" --height "$H" --fps "$FPS" --repeats "$REPEATS"
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strict-native-${{ matrix.codec }}
+          path: |
+            native-pipeline.json
+            native-clip.json
+            native-clip.sha256
+            *.png
+          if-no-files-found: error
