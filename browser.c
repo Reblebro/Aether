@@ -446,12 +446,24 @@ static GtkWidget *button(GtkWidget *bar,const char *label,GCallback cb,gpointer 
  * The isolated world binds one request to the original focused editor. */
 #define AETHER_PASTE_EDITOR "const eligible=el=>!!(el&&el.isConnected&&!el.closest('[inert]')&&(el.isContentEditable||(el.tagName==='TEXTAREA'&&!el.disabled&&!el.readOnly)||(el.tagName==='INPUT'&&['text','search'].includes(el.type)&&!el.disabled&&!el.readOnly)));"
 #define AETHER_PASTE_CAPTURE "(()=>{const dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));" AETHER_PASTE_EDITOR "if(location.href!==new TextDecoder().decode(dec('%s'))||!document.hasFocus())throw Error('destination changed');const el=document.activeElement;if(!eligible(el))throw Error('focus an editor');const old=globalThis.__aetherPaste;if(old)old.dispose();const state={token:'%s',el,created:performance.now(),dispose:()=>{document.removeEventListener('focusout',state.dispose,true);window.removeEventListener('blur',state.dispose);if(globalThis.__aetherPaste===state)delete globalThis.__aetherPaste;}};globalThis.__aetherPaste=state;document.addEventListener('focusout',state.dispose,true);window.addEventListener('blur',state.dispose);setTimeout(state.dispose,5000);return true})()"
-#define AETHER_PASTE_DISPATCH "(()=>{const dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));" AETHER_PASTE_EDITOR "const state=globalThis.__aetherPaste;if(!state||state.token!=='%s')throw Error('paste request expired');const el=state.el;state.dispose();if(location.href!==new TextDecoder().decode(dec('%s'))||!document.hasFocus()||document.activeElement!==el||!eligible(el)||performance.now()-state.created>5000)throw Error('destination changed');const file=new File([dec('%s')],'clipboard.png',{type:'image/png'});const dt=new DataTransfer();dt.items.add(file);el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true,composed:true}));return true})()"
+#define AETHER_PASTE_DISPATCH "(()=>{const dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));" AETHER_PASTE_EDITOR "const state=globalThis.__aetherPaste;if(!state)throw Error('AETHER_PASTE_STATE_MISSING');if(state.token!=='%s')throw Error('AETHER_PASTE_TOKEN_MISMATCH');const el=state.el;state.dispose();if(location.href!==new TextDecoder().decode(dec('%s')))throw Error('AETHER_PASTE_URI_CHANGED');if(!document.hasFocus())throw Error('AETHER_PASTE_DOCUMENT_BLURRED');if(document.activeElement!==el)throw Error('AETHER_PASTE_EDITOR_CHANGED');if(!eligible(el))throw Error('AETHER_PASTE_EDITOR_INELIGIBLE');if(performance.now()-state.created>5000)throw Error('AETHER_PASTE_EXPIRED');const file=new File([dec('%s')],'clipboard.png',{type:'image/png'});const dt=new DataTransfer();dt.items.add(file);el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true,composed:true}));return true})()"
 typedef struct {GWeakRef view;char *uri,*token;guint serial;gint64 began;} ImagePaste;
 static int image_paste_pending=0;
 static int page_focus(GtkWidget *view){GtkWidget *focused=gtk_window_get_focus(GTK_WINDOW(window));return focused&&(focused==view||gtk_widget_is_ancestor(focused,view));}
 static void paste_trace(const char *stage){if(renderer_report)fprintf(stderr,"AETHER_IMAGE_PASTE %s\n",stage);}
-static void image_paste_free(ImagePaste *p){g_weak_ref_clear(&p->view);g_free(p->uri);g_free(p->token);g_free(p);image_paste_pending=0;}
+static void paste_trace_error(const char *stage,GError *error){
+ if(!renderer_report)return;
+ /* Only fixed reason codes: never print arbitrary JS exceptions, URI or clipboard bytes. */
+ const char *reason="unknown";
+ if(!error)reason="no-result";
+ else {
+  const char *m=error->message?error->message:"";
+  const char *known[]={"AETHER_PASTE_STATE_MISSING","AETHER_PASTE_TOKEN_MISMATCH","AETHER_PASTE_URI_CHANGED","AETHER_PASTE_DOCUMENT_BLURRED","AETHER_PASTE_EDITOR_CHANGED","AETHER_PASTE_EDITOR_INELIGIBLE","AETHER_PASTE_EXPIRED","destination changed","focus an editor","ReferenceError","TypeError","SecurityError","SyntaxError","NotSupportedError"};
+  for(guint i=0;i<G_N_ELEMENTS(known);i++)if(strstr(m,known[i])){reason=known[i];break;}
+ }
+ fprintf(stderr,"AETHER_IMAGE_PASTE %s reason=%s error_code=%d\n",stage,reason,error?error->code:0);
+}
+static void image_paste_free(ImagePaste *p){g_weak_ref_clear(&p->view);g_free(p->uri);g_free(p->token);g_free(p);image_paste_pending=0;paste_trace("request-released");}
 static GObject *image_paste_destination(ImagePaste *p){
  GObject *v=g_weak_ref_get(&p->view);Tab *t=active();
  if(!v||!t||t->view!=(GtkWidget*)v||t->navigation_serial!=p->serial||t->failed||wk.loading(v)||!page_focus(GTK_WIDGET(v))||!gtk_window_is_active(GTK_WINDOW(window))||g_get_monotonic_time()-p->began>5000000||g_strcmp0(wk.uri(v),p->uri)){if(v)g_object_unref(v);paste_trace("destination-or-focus-changed");return NULL;}
@@ -460,7 +472,7 @@ static GObject *image_paste_destination(ImagePaste *p){
 static void image_paste_finished(GObject *v,GAsyncResult *res,gpointer data){
  ImagePaste *p=data;GError *error=NULL;void *value=wk.evaluate_finish(v,res,&error);
  if(value)g_object_unref(value);
- if(error||!value){paste_trace("javascript-rejected");say("Image paste could not be delivered. Use the site's attachment picker.");g_clear_error(&error);}
+ if(error||!value){paste_trace_error("javascript-rejected",error);say("Image paste could not be delivered. Use the site's attachment picker.");g_clear_error(&error);}
  else {paste_trace("event-dispatched");say("Image paste event sent. Check the attachment preview before sending.");}
  image_paste_free(p);
 }
@@ -476,13 +488,13 @@ static void image_received(GtkClipboard *clipboard,GdkPixbuf *pix,gpointer data)
   * receive the synthetic event. A successful dispatch is not an upload. */
  gchar *script=g_strdup_printf(AETHER_PASTE_DISPATCH,p->token,url,payload);
  g_free(url);g_free(payload);
- paste_trace("image-ready");wk.evaluate(v,script,-1,"AetherImagePaste",NULL,NULL,image_paste_finished,p);g_free(script);g_object_unref(v);
+ if(renderer_report)fprintf(stderr,"AETHER_IMAGE_PASTE image-ready mime=image/png bytes=%" G_GSIZE_FORMAT " age_us=%" G_GINT64_FORMAT "\n",length,g_get_monotonic_time()-p->began);wk.evaluate(v,script,-1,"AetherImagePaste",NULL,NULL,image_paste_finished,p);g_free(script);g_object_unref(v);
 }
 static void image_paste_captured(GObject *view,GAsyncResult *res,gpointer data){
  ImagePaste *p=data;GError *error=NULL;void *value=wk.evaluate_finish(view,res,&error);GObject *v=image_paste_destination(p);
  if(value)g_object_unref(value);
- if(error||!value||!v){paste_trace("editor-capture-rejected");g_clear_error(&error);if(v)g_object_unref(v);image_paste_free(p);return;}
- paste_trace("clipboard-request");gtk_clipboard_request_image(gtk_widget_get_clipboard(GTK_WIDGET(v),GDK_SELECTION_CLIPBOARD),image_received,p);g_object_unref(v);
+ if(error||!value||!v){paste_trace_error("editor-capture-rejected",error);g_clear_error(&error);if(v)g_object_unref(v);image_paste_free(p);return;}
+ paste_trace("editor-capture-complete");paste_trace("clipboard-request");gtk_clipboard_request_image(gtk_widget_get_clipboard(GTK_WIDGET(v),GDK_SELECTION_CLIPBOARD),image_received,p);g_object_unref(v);
 }
 static void paste_image(void){
  Tab *t=active();const char *u=t&&t->view?wk.uri(t->view):NULL;
