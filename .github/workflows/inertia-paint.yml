@@ -1,0 +1,57 @@
+name: Inertia causal GTK frame and launch attribution
+on:
+  push:
+    branches: [inertia/paint-attribution]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  measure:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-0 python3 xvfb xauth openbox mesa-utils
+      - name: Independently instrument exact parent and new source
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          git worktree add --detach "$RUNNER_TEMP/apex-source" a7fe06b4922f5c88ba42b9c73fc829f44af94a79
+          python3 tools/inject-paint-probe.py browser.c /tmp/inertia-probe.c
+          python3 tools/inject-paint-probe.py "$RUNNER_TEMP/apex-source/browser.c" /tmp/apex-probe.c
+          cc -O2 -std=c11 -Wall -Wextra -Werror -Itools -I. /tmp/inertia-probe.c core.c -o inertia-probe $(pkg-config --cflags --libs gtk+-3.0) -ldl
+          cc -O2 -std=c11 -Wall -Wextra -Werror -Itools -I"$RUNNER_TEMP/apex-source" /tmp/apex-probe.c "$RUNNER_TEMP/apex-source/core.c" -o apex-probe $(pkg-config --cflags --libs gtk+-3.0) -ldl
+          sha256sum inertia-probe apex-probe
+      - name: Three matched diagnostic pairs, not production speed trials
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/inertia-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/photon-competitive.py --aether ./inertia-probe --baseline ./apex-probe --aether-software --baseline-software --aether-only --repeats 3 --sizes 30 1500 --output paint-results.json
+          '
+          python3 - <<'PY'
+          import json
+          d=json.load(open("paint-results.json"))
+          for t in d["trials"]:
+              rows=t["paint_probe"]
+              assert rows,"missing frame probe"
+              end=rows[-1]
+              lo=t["phase_monotonic"]["scroll"]*1e6;hi=t["phase_monotonic"]["done"]*1e6
+              phase=[r for r in rows if lo<=r["mono_us"]<=hi]
+              assert len(phase)>=2,"clock-domain or sample coverage mismatch"
+              a,b=phase[0],phase[-1];elapsed=b["mono_us"]-a["mono_us"]
+              print(t["browser"],t["messages"],"home",end["home_count"],"home wall us",end["home_wall_us"],"engine wall us",end["engine_wall_us"],"view wall us",end["view_wall_us"],"paint thread CPU one-core",100*(b["frame_thread_cpu_us"]-a["frame_thread_cpu_us"])/elapsed,"draws",b["draws"]-a["draws"],"presentation records",b["complete_presentation_records"]-a["complete_presentation_records"])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inertia-paint-attribution
+          path: paint-results.json
+          if-no-files-found: error

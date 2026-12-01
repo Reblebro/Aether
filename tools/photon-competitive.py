@@ -197,7 +197,7 @@ def trial(server,label,binary,count,repeat,software=False,use_scope=False,profil
                 if "done" not in receipts or "ready" not in receipts or "scroll" not in receipts:raise RuntimeError("fixture deadline or missing receipts")
                 ready=receipts["ready"][1];done=receipts["done"][1];frames=done["frames_ms"]
                 if not done["ok"] or ready["visibility"]!="visible" or ready["client"]!=[798,418] or ready["dpr"]!=1 or ready["scroll_height"]!=count*360 or len(frames)<2 or done["elapsed_ms"]>10000:raise RuntimeError("visual/content/frame assertion failed")
-                result.update(status="passed",ready=ready,done=done,first_interactive_page_ms=1000*(receipts["ready"][0]-start),
+                result.update(status="passed",phase_monotonic={k:receipts[k][0] for k in ("ready","scroll","done")},ready=ready,done=done,first_interactive_page_ms=1000*(receipts["ready"][0]-start),
                     frame_ms={f"p{int(pct*100)}":percentile(frames,pct) for pct in (.5,.95,.99)},late_over_25ms=sum(x>25 for x in frames),late_over_50ms=sum(x>50 for x in frames),frame_count=len(frames))
                 for phase in ("idle","scroll"):
                     items=[s for s in result["samples"] if s["phase"]==phase]
@@ -242,6 +242,7 @@ def trial(server,label,binary,count,repeat,software=False,use_scope=False,profil
         result["profile_cleanup_ok"]=not profile.exists()
         if not result["profile_cleanup_ok"]:
             result["status"]="failed";result["error"]="isolated profile cleanup deadline"
+        result["paint_probe"]=[{k:int(v) for k,v in (s.split("=",1) for s in line.split()[1:])} for line in (root/"stderr").read_text(errors="replace").splitlines() if line.startswith("INERTIA_PAINT ")][:90]
         if result["status"]!="passed":result["diagnostic"]= (root/"stderr").read_text(errors="replace")[-3000:].replace(token,"<fixture-token>")
         return result
 
