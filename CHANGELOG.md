@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.5 Resource housekeeping and modern sandbox candidate
+
+- Defer automatic palette sync until 12 seconds after startup, increase unchanged/offline intervals up to five minutes, retain explicit user refresh. Add deterministic policy regression checks.
+- Move hosted live renderer and competitive comparison to Ubuntu 26.04 after the isolated successful sandbox probe; require real live gates as before. Compare against pinned v0.3.4 under the same runner.
+- Windows update discovery unchanged; independently validated quarantine prototype remains on its research branch pending signed download/activation integration.
+
+
 ## 0.3.4 Competitive measurement candidate
 
 - Add full-renderer Linux comparative conversation fixture and raw trial artifacts; distinguish installed Firefox, Chrome and Chromium. No performance wins claimed without results.

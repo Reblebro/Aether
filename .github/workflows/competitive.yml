@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   matched-linux:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
           test "$(id -u)" -ne 0
           test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
-          git worktree add --detach "$RUNNER_TEMP/aether-competitive-base" ce58d0048a872185838b4c6c663c2b8b3a138e45
+          git worktree add --detach "$RUNNER_TEMP/aether-competitive-base" 6aa7fa4561f944a564084b9c333dac442f221b36
           make -C "$RUNNER_TEMP/aether-competitive-base" all
           make all
           python3 -m py_compile tools/competitive.py

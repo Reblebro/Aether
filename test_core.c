@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "core.h"
+#include "theme_policy.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -10,6 +11,16 @@
 #endif
 int main(void){char u[URL_MAX];int a;unsigned tests=0;
 #define CHECK(expr) do{assert(expr);tests++;}while(0)
+CHECK(aether_theme_delay(300,1,1)==60);
+CHECK(aether_theme_delay(60,0,1)==120);
+CHECK(aether_theme_delay(120,0,1)==240);
+CHECK(aether_theme_delay(240,0,1)==300);
+CHECK(aether_theme_delay(300,0,0)==300);
+CHECK(aether_theme_delay(0,0,0)==120);
+unsigned poll_time=AETHER_THEME_INITIAL,poll_delay=AETHER_THEME_MIN,poll_count=0;
+while(poll_time<3600){++poll_count;poll_delay=aether_theme_delay(poll_delay,poll_count==1,1);poll_time+=poll_delay;}
+CHECK(poll_count==14);
+printf("Unchanged-palette policy: %u scheduled checks per first hour versus 60 fixed checks (idealized immediate responses)\n",poll_count);
 CHECK(resolve_input("cats and dogs",u,sizeof u,&a)&&!strcmp(u,"https://duckduckgo.com/?q=cats%20and%20dogs"));
 CHECK(resolve_input("? C++ GTK",u,sizeof u,&a)&&!strcmp(u,"https://duckduckgo.com/?q=C%2B%2B%20GTK"));
 CHECK(resolve_input("weather",u,sizeof u,&a)&&!strcmp(u,"https://duckduckgo.com/?q=weather"));

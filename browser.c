@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "core.h"
+#include "theme_policy.h"
 #include "astral.h"
 #ifdef TEST_GTK_ABI
 #include "gtk_abi.h"
@@ -357,7 +358,21 @@ static gboolean shortcuts(GtkWidget *w,GdkEventKey *e,gpointer d){(void)w;(void)
 static GtkCssProvider *live_theme_provider;
 static GtkWidget *live_theme_label;
 static gboolean live_theme_pending;
+static guint live_theme_timer;
+static unsigned live_theme_delay=AETHER_THEME_MIN;
 static char live_theme_current[24];
+static gboolean poll_live_theme(gpointer unused);
+static void schedule_live_theme(unsigned seconds){
+ if(live_theme_timer)g_source_remove(live_theme_timer);
+ live_theme_timer=g_timeout_add_seconds(seconds,poll_live_theme,NULL);
+}
+static void refresh_live_theme(GtkWidget *widget,gpointer unused){
+ (void)widget;(void)unused;
+ if(private_mode||test_mode||live_theme_pending)return;
+ if(live_theme_timer){g_source_remove(live_theme_timer);live_theme_timer=0;}
+ live_theme_delay=AETHER_THEME_MIN;
+ poll_live_theme(NULL);
+}
 static gboolean parse_live_theme(const char *data,gsize len,char colors[24]){
  const gsize prefix=sizeof(LIVE_THEME_PREFIX)-1;
  if(!data||len!=prefix+24||memcmp(data,LIVE_THEME_PREFIX,prefix))return FALSE;
@@ -409,27 +424,31 @@ static gboolean apply_live_theme(const char *data,gsize len){
 static void live_theme_received(GObject *object,GAsyncResult *result,gpointer unused){
  (void)unused;
  GSubprocess *proc=G_SUBPROCESS(object);GBytes *bytes=NULL;GError *error=NULL;
+ char before[24];memcpy(before,live_theme_current,sizeof before);
  gboolean ok=g_subprocess_communicate_finish(proc,result,&bytes,NULL,&error);
  if(ok&&g_subprocess_get_successful(proc)&&bytes){
    gsize len=0;const char *data=g_bytes_get_data(bytes,&len);
    ok=apply_live_theme(data,len);
  }else ok=FALSE;
- gtk_label_set_text(GTK_LABEL(live_theme_label),ok?"LIVE UI":"UI OFFLINE");
+ gtk_button_set_label(GTK_BUTTON(live_theme_label),ok?"LIVE UI":"UI OFFLINE");
  if(bytes)g_bytes_unref(bytes);
  g_clear_error(&error);live_theme_pending=FALSE;
+ live_theme_delay=aether_theme_delay(live_theme_delay,memcmp(before,live_theme_current,sizeof before)!=0,ok);
+ schedule_live_theme(live_theme_delay);
 }
 static gboolean poll_live_theme(gpointer unused){
  (void)unused;
- if(live_theme_pending)return G_SOURCE_CONTINUE;
+ live_theme_timer=0;
+ if(live_theme_pending)return G_SOURCE_REMOVE;
  GError *error=NULL;
  GSubprocess *proc=g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE|G_SUBPROCESS_FLAGS_STDERR_SILENCE,
    &error,"curl","--disable","--fail","--silent","--connect-timeout","3","--max-time","6",
    "--max-filesize","128","--proto","=https","--header","Cache-Control: no-cache",LIVE_THEME_URL,NULL);
- if(!proc){g_clear_error(&error);gtk_label_set_text(GTK_LABEL(live_theme_label),"UI OFFLINE");return G_SOURCE_CONTINUE;}
+ if(!proc){g_clear_error(&error);gtk_button_set_label(GTK_BUTTON(live_theme_label),"UI OFFLINE");live_theme_delay=aether_theme_delay(live_theme_delay,0,0);schedule_live_theme(live_theme_delay);return G_SOURCE_REMOVE;}
  live_theme_pending=TRUE;
  g_subprocess_communicate_async(proc,NULL,NULL,live_theme_received,NULL);
  g_object_unref(proc);
- return G_SOURCE_CONTINUE;
+ return G_SOURCE_REMOVE;
 }
 #endif
 static void quit(GtkWidget *w,gpointer d){(void)w;(void)d;gtk_main_quit();}
@@ -486,7 +505,7 @@ int main(int argc,char **argv){
  fixture_phase=g_getenv("AETHER_FIXTURE_PHASE");
  if(!fixture_phase||(!g_getenv("XDG_DATA_HOME"))||(!g_getenv("XDG_STATE_HOME"))||(!g_getenv("XDG_CACHE_HOME")))return 2;
 #endif
- const char *initial=NULL;int dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--open")&&i+1<argc)initial=argv[++i];else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.4");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.4: --private | --open ADDRESS | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
+ const char *initial=NULL;int dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--open")&&i+1<argc)initial=argv[++i];else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.5");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.5: --private | --open ADDRESS | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
  if(!gtk_init_check(NULL,NULL)){fputs("GTK display unavailable. Run from graphical desktop.\n",stderr);return 1;}
  char state_dir[PATH_MAX];if(snprintf(state_dir,sizeof state_dir,"%s/seth-browser-v0.2",g_get_user_state_dir())>=(int)sizeof state_dir||snprintf(state_path,sizeof state_path,"%s/tabs.txt",state_dir)>=(int)sizeof state_path||snprintf(data_path,sizeof data_path,"%s/seth-browser-v0.2/webkit",g_get_user_data_dir())>=(int)sizeof data_path||snprintf(cache_path,sizeof cache_path,"%s/seth-browser-v0.2/webkit",g_get_user_cache_dir())>=(int)sizeof cache_path)return 1;
  umask(077);if(!test_mode&&!private_mode&&(g_mkdir_with_parents(state_dir,0700)||g_mkdir_with_parents(data_path,0700)||g_mkdir_with_parents(cache_path,0700)||!private_directory(state_dir)||!private_directory(data_path)||!private_directory(cache_path))){fputs("Unsafe or unavailable profile directories; expected owner-only 0700 directories, not symlinks. No profile data changed.\n",stderr);return 1;}
@@ -502,8 +521,8 @@ int main(int argc,char **argv){
      fputs("Aether: normal profile is busy or unsafe. Close the existing normal window.\n",stderr);if(profile_lock>=0)close(profile_lock);return 1;
    }
  }
- window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.4 | Private session":"Aether 0.3.4 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
- GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?"PRIVATE SESSION  ·  0.3.4":"0.3.4");gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
+ window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.5 | Private session":"Aether 0.3.5 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
+ GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?"PRIVATE SESSION  ·  0.3.5":"0.3.5");gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
  GtkCssProvider *css=gtk_css_provider_new();
  if(!gtk_css_provider_load_from_data(css,AETHER_CSS,-1,NULL)){fputs("Aether interface failed to load.\n",stderr);return 1;}
  gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(css),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);g_object_unref(css);
@@ -514,8 +533,9 @@ int main(int argc,char **argv){
  status=gtk_label_new("Ready to explore");gtk_widget_set_name(status,"status");gtk_label_set_ellipsize(GTK_LABEL(status),3);gtk_label_set_xalign(GTK_LABEL(status),0.0f);gtk_box_pack_end(GTK_BOX(tools),status,TRUE,TRUE,8);
 #ifndef TEST_GTK_ABI
  if(!private_mode&&!test_mode){
-   live_theme_label=gtk_label_new("UI CONNECTING");gtk_widget_set_name(live_theme_label,"live-theme-label");
-   gtk_widget_set_tooltip_text(live_theme_label,"Live native palette sync; no executable or website changes.");
+   live_theme_label=gtk_button_new_with_label("UI SYNC");gtk_widget_set_name(live_theme_label,"live-theme-label");
+   g_signal_connect(live_theme_label,"clicked",G_CALLBACK(refresh_live_theme),NULL);
+   gtk_widget_set_tooltip_text(live_theme_label,"Refresh native palette now. Automatic checks adapt up to five minutes; no executable or website changes.");
    gtk_box_pack_end(GTK_BOX(tools),live_theme_label,FALSE,FALSE,4);
  }
 #endif
@@ -532,10 +552,10 @@ int main(int argc,char **argv){
 #ifndef TEST_GTK_ABI
  else if(!private_mode){
 #ifndef AETHER_WEB_TEST
- poll_live_theme(NULL);g_timeout_add_seconds(60,poll_live_theme,NULL);
+ schedule_live_theme(AETHER_THEME_INITIAL);
 #else
- /* Keep the reference in the test build without performing network polling. */
- if(!fixture_phase)poll_live_theme(NULL);
+ /* No automatic network polling during controlled live fixtures. */
+ if(!fixture_phase)schedule_live_theme(AETHER_THEME_INITIAL);
 #endif
  }
 #endif

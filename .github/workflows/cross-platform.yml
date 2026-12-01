@@ -34,9 +34,9 @@ jobs:
           name: linux-candidate
           path: aether-linux-x86_64
   linux-live-and-benchmark:
-    # Temporary compatible hosted image; no WebKit or host sandbox overrides.
-    # Ubuntu 22.04 runner retirement: 2027-04-17. Re-evaluate Noble/Resolute with a supported sandbox configuration before then.
-    runs-on: ubuntu-22.04
+    # Stock 26.04 passed real WebKit with AppArmor restriction enabled.
+    # Probe evidence: https://github.com/Reblebro/Aether/actions/runs/46566592897
+    runs-on: ubuntu-26.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4

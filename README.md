@@ -4,7 +4,11 @@ The Aether will allow you to browse the internet without bloat.
 
 A native C/GTK3 browser with a deep-space interface, manual tab suspension and an on-demand system WebKitGTK 4.1 renderer. No bundled browser engine, mandatory account, application telemetry or permanent AI workers.
 
-## Cross-platform development candidate (0.3.4)
+## Cross-platform development candidate (0.3.5)
+
+The v0.3.4 preview is published with all existing functional gates passed. v0.3.5 migrates hosted live validation to Ubuntu 26.04 after a successful stock-runner WebKit probe and reduces avoidable live palette polling: first automatic check after 12 seconds, then adaptive 60–300 second delays, with explicit refresh from the palette button. A local compiled policy simulation produces 14 scheduled checks rather than 60 in one unchanged-palette hour (ideal immediate responses; not measured energy). Private and fixture modes retain no automatic polling. Actual startup and scroll impact still require the matched renderer benchmark; no superiority claim. The separate Windows quarantine prototype passed controlled ACL/integrity tests but is not part of production activation.
+
+## Historical cross-platform candidate (0.3.4)
 
 [v0.3.3-preview.1](https://github.com/Reblebro/Aether/releases/tag/v0.3.3-preview.1) passed all four CI jobs and published all three assets. Linux live WebKit passed with ordinary-user sandbox enabled on Ubuntu 22.04. Stable v0.2.13 is unchanged. v0.3.4 adds an independent competitive benchmark workflow and bounded Windows update metadata discovery (no installer execution). No competitive advantage or current candidate test success is established until actual results are inspected. `tools/competitive.py` uses fresh isolated normal profiles, fixed 800×420 scrolling surface, real local HTML/JS with 30/1500 messages, five alternating trials, page receipts, frame tails and PSS/CPU process-attribution diagnostics. Script scrolling is not physical input latency. See `docs/continuation-05.md` for limitations.
 
