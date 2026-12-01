@@ -33,6 +33,34 @@ jobs:
         with:
           name: linux-candidate
           path: aether-linux-x86_64
+  linux-live-and-benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth
+      - name: Build matched baseline and current binaries
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/aether-before" 1d97b71bdf514c0b21cfb1c96a7352e76a55622d
+          make -C "$RUNNER_TEMP/aether-before" all
+          make all
+      - name: Measure matched idle and dormant workloads
+        run: |
+          NO_AT_BRIDGE=1 xvfb-run -a python3 tools/compare-shell.py "$RUNNER_TEMP/aether-before/aether" ./aether > shell-benchmark.json
+          cat shell-benchmark.json
+      - name: Compile separate live-engine test binary
+        run: cc -DAETHER_WEB_TEST -O2 -std=c11 -Wall -Wextra -Werror browser.c core.c -o aether-live-test $(pkg-config --cflags --libs gtk+-3.0) -ldl
+      - name: Verify live WebKit HTML, JS, download, restart and private isolation
+        run: xvfb-run -a python3 tools/live-fixture.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-runtime-measurements
+          path: shell-benchmark.json
+          if-no-files-found: ignore
   windows:
     needs: linux
     runs-on: windows-2022
@@ -120,7 +148,7 @@ jobs:
 
   publish-preview:
     if: github.event_name == 'push' && github.ref == 'refs/heads/cross-platform/windows-preview'
-    needs: [linux, windows]
+    needs: [linux, windows, linux-live-and-benchmark]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -152,7 +180,7 @@ jobs:
           test -s "Aether-v$version-Windows-x86_64.exe"
           test -s aether-linux-x86_64
           sha256sum "Aether-v$version-Windows-x86_64.exe" aether-linux-x86_64 > SHA256SUMS.txt
-          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether $version Windows compatibility preview" --notes "Experimental, opt-in cross-platform preview. Linux and Windows CI gates passed, including Windows installation, browsing fixtures, HTTPS, download, restart/cookies and uninstallation. Windows installer is unsigned; automatic Windows installation and rollback, physical-device verification and full parity remain incomplete. Stable Linux is unchanged."
+          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether $version Windows compatibility preview" --notes "Experimental, opt-in cross-platform preview. Linux and Windows CI gates passed, including matched Linux shell measurements, live WebKit fixture and Windows installed-browser checks. Windows installer is unsigned; automatic Windows installation and rollback, physical-device verification and full parity remain incomplete. Stable Linux is unchanged."
           gh release upload "$tag" "Aether-v$version-Windows-x86_64.exe" aether-linux-x86_64 SHA256SUMS.txt
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp | jq --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("ambiguous release") end' > assets.json
           python3 - <<'PY'

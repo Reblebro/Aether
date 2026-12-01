@@ -61,11 +61,27 @@ typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view;vo
 static Tab *active(void){GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)));return p?g_object_get_data(G_OBJECT(p),"tab"):NULL;}
 static void say(const char *s){gtk_label_set_text(GTK_LABEL(status),s);}
 static unsigned active_downloads=0;
+#ifdef AETHER_WEB_TEST
+static const char *fixture_phase;
+static int fixture_result=1;
+static int fixture_started_download=0;
+#endif
 #ifndef TEST_GTK_ABI
 static void download_failed(void *download,GError *error,gpointer data){(void)error;(void)data;g_object_set_data(G_OBJECT(download),"aether-failed",GINT_TO_POINTER(1));say("Download cancelled or failed.");}
 static void download_finished(void *download,gpointer data){(void)data;if(active_downloads)active_downloads--;if(!g_object_get_data(G_OBJECT(download),"aether-failed"))say("Download finished.");}
 static gboolean choose_download(void *download,const char *suggested,gpointer data){
  (void)data;
+#ifdef AETHER_WEB_TEST
+ if(fixture_phase){
+  const char *path=g_getenv("AETHER_FIXTURE_DOWNLOAD");
+  struct stat st;
+  if(path&&lstat(path,&st)!=0&&errno==ENOENT){
+   char *uri=g_filename_to_uri(path,NULL,NULL);
+   if(uri){wk.download_overwrite(download,FALSE);wk.download_destination(download,uri);g_free(uri);return TRUE;}
+  }
+  wk.cancel_download(download);return TRUE;
+ }
+#endif
  GtkWidget *dlg=gtk_file_chooser_dialog_new("Save download",GTK_WINDOW(window),GTK_FILE_CHOOSER_ACTION_SAVE,"Cancel",GTK_RESPONSE_CANCEL,"Save",GTK_RESPONSE_ACCEPT,NULL);
  GtkFileChooser *chooser=GTK_FILE_CHOOSER(dlg);
  const char *folder=g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
@@ -431,8 +447,46 @@ static gboolean ui_test(gpointer d){(void)d;
  puts("Live theme: valid palette applied; malformed and bright-panel data rejected");
 #endif
  assert(!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *t=new_tab(SETH_ORIGIN "/",1);assert(t&&t->dormant&&t->placeholder&&!t->view&&!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==2);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *other=new_tab(SETH_ORIGIN "/",0);assert(other&&active()!=other&&!other->placeholder);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(other->placeholder&&!other->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,other);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);for(int i=0;i<499;i++){Tab *idle=new_tab(SETH_ORIGIN "/",0);assert(idle&&!idle->placeholder&&!idle->view); }assert(!new_tab(NULL,0));assert(!wk.handle);puts("GTK native shell: 500 tabs, no WebKit loaded, limit enforced");gtk_main_quit();return FALSE;}
+#ifdef AETHER_WEB_TEST
+/* Only built into the separate CI binary. No fixture destination override,
+ * test navigation or test callbacks are present in the released executable. */
+static gboolean fixture_tick(gpointer unused){
+ (void)unused;
+ static unsigned ticks=0;
+ Tab *t=active();
+ if(++ticks>450||!t||!t->view||t->failed==2){fputs("Linux live fixture timeout/engine failure\n",stderr);gtk_main_quit();return G_SOURCE_REMOVE;}
+ if(!fixture_started_download&&t->failed==1){fputs("Linux live fixture navigation failed\n",stderr);gtk_main_quit();return G_SOURCE_REMOVE;}
+ if(wk.loading(t->view))return G_SOURCE_CONTINUE;
+ const char *title=wk.title(t->view);
+ if(!strcmp(fixture_phase,"write")){
+  if(!fixture_started_download&&title&&!strcmp(title,"AETHER-WRITE-OK")){
+   puts("PASS Linux HTML, JavaScript, form interaction, cookie and localStorage write");
+   char *next=g_strdup_printf("%s/........",t->url);
+   char *slash=strstr(next,"://");slash=slash?strchr(slash+3,'/'):NULL;
+   if(!slash){g_free(next);gtk_main_quit();return G_SOURCE_REMOVE;}
+   strcpy(slash+1,"download");
+   fixture_started_download=1;wk.load(t->view,next);g_free(next);
+   return G_SOURCE_CONTINUE;
+  }
+  if(fixture_started_download&&!active_downloads){
+   const char *path=g_getenv("AETHER_FIXTURE_DOWNLOAD");char *content=NULL;gsize n=0;
+   if(path&&g_file_get_contents(path,&content,&n,NULL)&&n==23&&!memcmp(content,"aether download fixture",23)){
+    g_free(content);puts("PASS Linux real download content");fixture_result=0;gtk_main_quit();return G_SOURCE_REMOVE;
+   }
+   g_free(content);
+  }
+ }else if(title&&((!strcmp(fixture_phase,"read")&&!strcmp(title,"AETHER-READ-OK"))||(!strcmp(fixture_phase,"private")&&!strcmp(title,"AETHER-PRIVATE-OK")))){
+  printf("PASS Linux %s cookie and localStorage assertion\n",fixture_phase);fixture_result=0;gtk_main_quit();return G_SOURCE_REMOVE;
+ }
+ return G_SOURCE_CONTINUE;
+}
+#endif
 int main(int argc,char **argv){
- const char *initial=NULL;int dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--open")&&i+1<argc)initial=argv[++i];else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.1");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.1: --private | --open ADDRESS | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
+#ifdef AETHER_WEB_TEST
+ fixture_phase=g_getenv("AETHER_FIXTURE_PHASE");
+ if(!fixture_phase||(!g_getenv("XDG_DATA_HOME"))||(!g_getenv("XDG_STATE_HOME"))||(!g_getenv("XDG_CACHE_HOME")))return 2;
+#endif
+ const char *initial=NULL;int dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--open")&&i+1<argc)initial=argv[++i];else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.2");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.2: --private | --open ADDRESS | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
  if(!gtk_init_check(NULL,NULL)){fputs("GTK display unavailable. Run from graphical desktop.\n",stderr);return 1;}
  char state_dir[PATH_MAX];if(snprintf(state_dir,sizeof state_dir,"%s/seth-browser-v0.2",g_get_user_state_dir())>=(int)sizeof state_dir||snprintf(state_path,sizeof state_path,"%s/tabs.txt",state_dir)>=(int)sizeof state_path||snprintf(data_path,sizeof data_path,"%s/seth-browser-v0.2/webkit",g_get_user_data_dir())>=(int)sizeof data_path||snprintf(cache_path,sizeof cache_path,"%s/seth-browser-v0.2/webkit",g_get_user_cache_dir())>=(int)sizeof cache_path)return 1;
  umask(077);if(!test_mode&&!private_mode&&(g_mkdir_with_parents(state_dir,0700)||g_mkdir_with_parents(data_path,0700)||g_mkdir_with_parents(cache_path,0700)||!private_directory(state_dir)||!private_directory(data_path)||!private_directory(cache_path))){fputs("Unsafe or unavailable profile directories; expected owner-only 0700 directories, not symlinks. No profile data changed.\n",stderr);return 1;}
@@ -448,8 +502,8 @@ int main(int argc,char **argv){
      fputs("Aether: normal profile is busy or unsafe. Close the existing normal window.\n",stderr);if(profile_lock>=0)close(profile_lock);return 1;
    }
  }
- window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.1 | Private session":"Aether 0.3.1 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
- GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?"PRIVATE SESSION  ·  0.3.1":"0.3.1");gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
+ window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.2 | Private session":"Aether 0.3.2 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
+ GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?"PRIVATE SESSION  ·  0.3.2":"0.3.2");gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
  GtkCssProvider *css=gtk_css_provider_new();
  if(!gtk_css_provider_load_from_data(css,AETHER_CSS,-1,NULL)){fputs("Aether interface failed to load.\n",stderr);return 1;}
  gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(css),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);g_object_unref(css);
@@ -476,14 +530,28 @@ int main(int argc,char **argv){
  if(restored&&!initial)say("Previous tabs restored in standby; select Resume tab to load a page.");
  if(test_mode)g_timeout_add(50,ui_test,NULL);
 #ifndef TEST_GTK_ABI
- else if(!private_mode){poll_live_theme(NULL);g_timeout_add_seconds(60,poll_live_theme,NULL);}
+ else if(!private_mode){
+#ifndef AETHER_WEB_TEST
+ poll_live_theme(NULL);g_timeout_add_seconds(60,poll_live_theme,NULL);
+#else
+ /* Keep the reference in the test build without performing network polling. */
+ if(!fixture_phase)poll_live_theme(NULL);
+#endif
+ }
 #endif
  if(initial&&active()&&!active()->dormant){gtk_entry_set_text(GTK_ENTRY(address),initial);navigate(NULL,NULL);}
  else if(initial)say("Tab limit reached; requested address not opened.");
+ #ifdef AETHER_WEB_TEST
+ g_timeout_add(100,fixture_tick,NULL);
+ #endif
  gtk_main();
 #ifndef TEST_GTK_ABI
  if(celestial_scene)cairo_surface_destroy(celestial_scene);
 #endif
  if(profile_lock>=0)close(profile_lock);
+#ifdef AETHER_WEB_TEST
+ return fixture_result;
+#else
  return 0;
+#endif
 }

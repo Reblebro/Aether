@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 Live verification candidate
+
+- Add a separate test-only native WebKit integration binary and loopback fixture for HTML, JavaScript, form events, download content, persistent cookies/local storage and private isolation. No test download override is shipped.
+- Add repeated matched Linux native-shell PSS and CPU comparisons against v0.3.0 preview, with separate 1-tab and 500-tab workloads. Release gate requires both platform tests and live Linux checks.
+
 ## 0.3.1 Daily browsing preview
 
 - Shared conservative address/search parsing (DuckDuckGo; explicit ? query), Linux download destination chooser, active-download guards, native zoom/fullscreen shortcuts, and reduced live palette polling.
