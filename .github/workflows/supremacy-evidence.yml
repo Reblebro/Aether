@@ -1,0 +1,66 @@
+name: Supremacy exact installed and text evidence
+on:
+  push:
+    branches: [supremacy/exact-evidence]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [compatibility, text, idle-0, idle-1, idle-2, idle-3, idle-4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Minimal runtime dependencies
+        run: sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 update && sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 install -y --no-install-recommends python3 libgtk-3-0t64 libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox
+      - name: Download and verify both exact immutable candidate artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          gh api repos/Reblebro/Aether/actions/artifacts/15531197350/zip > old.zip
+          gh api repos/Reblebro/Aether/actions/artifacts/15533978360/zip > new.zip
+          echo '02f20c84891b95cd17dad91e25f2c77994219624b560799fd75dc901d306242c  old.zip' | sha256sum -c
+          echo '69d775aacc2cf035015240f4191358b5462d70f52deb03dcd14b45b8468b36f6  new.zip' | sha256sum -c
+          python3 - <<'PY'
+          import pathlib,zipfile
+          for src,dst in [('old.zip','old-aether'),('new.zip','aether')]:
+              with zipfile.ZipFile(src) as z:
+                  assert z.namelist()==['aether-linux-x86_64']
+                  pathlib.Path(dst).write_bytes(z.read('aether-linux-x86_64'))
+          PY
+          echo 'f0dbd546f9852669b3a0b3b5c70b66f39b2295af4955c49f4e514f1cb47cdad9  old-aether' | sha256sum -c
+          echo '0d319b4a3e87835a2be683b2853fa86d5f14cd4cf1115e1d75c9f831f449e55b  aether' | sha256sum -c
+          chmod 700 old-aether aether
+      - name: Run isolated exact evidence
+        env:
+          TASK: ${{ matrix.task }}
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/supremacy-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            case "$TASK" in
+              compatibility) python3 -u tools/compatibility-fixture.py;;
+              text) python3 -u tools/photon-competitive.py --aether ./aether --baseline ./old-aether --aether-only --aether-software --baseline-software --repeats 5 --sizes 30 1500;;
+              idle-*) python3 -u tools/supremacy-idle.py ./old-aether ./aether "${TASK#idle-}";;
+            esac
+          '
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.task != 'compatibility'
+        with:
+          name: supremacy-${{ matrix.task }}
+          path: |
+            competitive-results.json
+            idle-pair.json
+          if-no-files-found: error
