@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.9 Horizon refinement
+
+- Larger native orbital instrument with segmented inner scale and alignment reticles, sharper dark-glass controls, cleaner active tabs and a quieter address field.
+- Refined start screen, typography and session panels. No added animation timers, services or network requests. Existing security, update behavior and profile paths retained.
+- Source committed; compilation, visual smoke tests and stable release publication have not been verified for this revision.
+
 ## 0.2.8 Horizon
 
 - Native Cairo orbital instrument, new start page, compact system-state cards, illuminated navigation and distinct active tabs.
