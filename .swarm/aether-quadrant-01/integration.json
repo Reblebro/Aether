@@ -2,22 +2,22 @@
   "schema": 1,
   "session": "aether-quadrant-01",
   "cycle": 3,
-  "updated_utc": "2026-12-01T23:41:42.556Z",
+  "updated_utc": "2026-12-01T23:44:53.597Z",
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
-  "integration_head": "46ef9a8def490917b09cbc703431ebf812d76e7b",
-  "integration_tree": "28bdafdbe2808dc22da37ea033d5395093440e34",
+  "integration_head": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+  "integration_tree": "78ceca83099e816d7f4c3152544eb8e7864f11f1",
   "candidate_version": "0.3.17",
   "candidate_status": "verification_pending_stable_publication_blocked",
   "workers": [
     {
       "worker": 1,
       "state": "working",
-      "revision": 7,
-      "status_head": "791ac0cdf5495e8cf7ac2f06d562b3d7f9b99050",
+      "revision": 8,
+      "status_head": "0ffcbddd6235ff9ba76712ab393d479279945a43",
       "reported_code_head": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
       "actual_code_head": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
       "included": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
-      "scope": "Linux embedded migration and Windows signer-pinned staging"
+      "scope": "Linux embedded migration and Windows signed staging"
     },
     {
       "worker": 2,
@@ -27,7 +27,7 @@
       "reported_code_head": "a3ff6f8026495291d80b136369abdfcce6070b7d",
       "actual_code_head": "a3ff6f8026495291d80b136369abdfcce6070b7d",
       "included": "79f102fbf7a93b54d56f65aec6d5edc6756ccb6a",
-      "scope": "Linux clipboard only; Windows red excluded"
+      "scope": "native-green Linux clipboard only"
     },
     {
       "worker": 3,
@@ -36,8 +36,8 @@
       "status_head": "276400b9a60675efceda69262a6644e92ba25e41",
       "reported_code_head": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
       "actual_code_head": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
-      "included": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
-      "scope": "Vector diagnostics retained; Ascension rerun pending"
+      "included": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
+      "scope": "locally validated benchmark tooling only; native speed audit red"
     },
     {
       "worker": 4,
@@ -46,30 +46,30 @@
       "status_head": "33c032cb483dce801069d0bcffd11b0b7748bad0",
       "reported_code_head": "30d18222bc47943ae247ac775644d65c2088df1b",
       "actual_code_head": "30d18222bc47943ae247ac775644d65c2088df1b",
-      "included": "b4875233c609c79b60fe4cc96b3e096997fb1438",
-      "scope": "Vector diagnostics retained; new audit/probe ready for next scoped import"
+      "included": "30d18222bc47943ae247ac775644d65c2088df1b",
+      "scope": "locally validated codec and media audit tooling only"
     }
   ],
   "integrated": [
     {
       "worker": 1,
       "tip": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
-      "scope": "embedded Linux helpers and signed Windows staging"
+      "scope": "Linux embedded migration and Windows signed staging"
     },
     {
       "worker": 2,
       "tip": "79f102fbf7a93b54d56f65aec6d5edc6756ccb6a",
-      "scope": "native-green clipboard only"
+      "scope": "native-green Linux clipboard only"
     },
     {
       "worker": 3,
-      "tip": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
-      "scope": "prior diagnostic tooling"
+      "tip": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
+      "scope": "locally validated benchmark tooling only; native speed audit red"
     },
     {
       "worker": 4,
-      "tip": "b4875233c609c79b60fe4cc96b3e096997fb1438",
-      "scope": "prior diagnostic tooling"
+      "tip": "30d18222bc47943ae247ac775644d65c2088df1b",
+      "scope": "locally validated codec and media audit tooling only"
     }
   ],
   "tests": [
@@ -108,25 +108,25 @@
     {
       "source": "46ef9a8def490917b09cbc703431ebf812d76e7b",
       "run": 46771950545,
-      "conclusion": "in progress",
+      "conclusion": "migration job failed; Linux build/live and Windows passed, media as recorded",
       "jobs": [
         {
           "id": 143087481283,
           "name": "linux-live-and-benchmark",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143087481819,
           "name": "media-regression / media (720p30)",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143087481833,
           "name": "media-regression / media (1080p30)",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143087481867,
@@ -143,12 +143,87 @@
         {
           "id": 143087849348,
           "name": "vector-migration",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "failure"
         },
         {
           "id": 143087849502,
           "name": "windows",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "observation": "Bundle exclusive lock remained held immediately after normal close; safety guard refused activation. New fixture asserts shared lock held while browser open and waits at most 15s for exclusive lock release."
+    },
+    {
+      "source": "d86d4c63247e9229e877e602b223be0eb032b552",
+      "run": 46772481158,
+      "conclusion": "superseded by final gate-hardening commit",
+      "jobs": [
+        {
+          "id": 143089308172,
+          "name": "linux-live-and-benchmark",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143089308474,
+          "name": "linux",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143089308589,
+          "name": "media-regression / media (1080p60)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143089308803,
+          "name": "media-regression / media (1080p30)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143089308829,
+          "name": "media-regression / media (720p30)",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
+    },
+    {
+      "source": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+      "run": 46772573900,
+      "conclusion": "pending",
+      "jobs": [
+        {
+          "id": 143089629531,
+          "name": "linux",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143089629885,
+          "name": "linux-live-and-benchmark",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143089629997,
+          "name": "media-regression / media (1080p60)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143089630141,
+          "name": "media-regression / media (1080p30)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143089630900,
+          "name": "media-regression / media (720p30)",
           "status": "in_progress",
           "conclusion": null
         }
@@ -160,8 +235,8 @@
     "Existing Windows installations are discovery-only and cannot remotely acquire an auto-install function from a new release. A one-time migration/install is needed; no configured trusted Authenticode signer. New staged updater does not execute or roll back installers.",
     "Linux first binary-only legacy update proven through injected release endpoint; successor activation uses explicit native restart confirmation (not unattended installation).",
     "W2 native ordinary image paste remains unavailable in hosted engine; explicit fallback passed. W2 Windows popup gate 46771515587 red, excluded.",
-    "W3 new clean benchmark run 46771030933 pending; W4 diagnostic-only handoff ready, no measured new browser optimization or physical GPU/power claim.",
-    "Combined 0.3.17 gates pending; stable publication conditional and withheld."
+    "W3 native clean rerun 46771030933 failed; diagnostic tooling only. W4 local tests passed; combined diagnostic checks pending. No new overall speed or GPU gain measured.",
+    "Final exact 0.3.17 run 46772573900 not complete. Previous migration refusal remains evidence; new lock release witness not yet proven."
   ],
   "artifacts": [],
   "previous_verified_candidate": {
@@ -211,5 +286,6 @@
       }
     ]
   },
-  "release_authority": "Owner authorized publication only after mandatory gates pass; current production gates not satisfied"
+  "release_authority": "Owner authorized publication only after mandatory gates pass; current production gates not satisfied",
+  "latest_stable_verified": "v0.2.13"
 }
