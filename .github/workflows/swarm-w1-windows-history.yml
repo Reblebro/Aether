@@ -1,0 +1,44 @@
+name: Swarm W1 historical Windows installer witness
+on:
+  push:
+    branches: [swarm/aether-quadrant-01/w1]
+    paths:
+      - tools/vector-windows-history.ps1
+      - .github/workflows/swarm-w1-windows-history.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: swarm-w1-windows-history
+  cancel-in-progress: false
+jobs:
+  historical-upgrade:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-candidate
+          run-id: 46766826947
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Fetch exact historical installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.3.14-preview.1 --pattern Aether-v0.3.14-Windows-x86_64.exe --dir historical
+          if($LASTEXITCODE -ne 0){throw 'Historical download failed'}
+      - name: Explicit install, upgrade and manual restore with same isolated WebView2 profile
+        shell: pwsh
+        run: |
+          ./tools/vector-windows-history.ps1 -OldInstaller historical/Aether-v0.3.14-Windows-x86_64.exe -CandidateInstaller candidate/Aether-v0.3.16-Windows-x86_64.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vector-windows-history-receipt
+          path: vector-windows-receipt
+          if-no-files-found: warn
