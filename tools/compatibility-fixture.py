@@ -18,7 +18,8 @@ editor.addEventListener('paste',async e=>{
 auth.onclick=()=>window.open('/popup','fixture-auth','width=500,height=400');
 window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data==='fixture-auth-ok')report('opener');});
 setTimeout(()=>window.open('/blocked','unsolicited'),2000);
-report('ready');
+const rect=e=>{let r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height]};
+report('ready',{viewport:[innerWidth,innerHeight],editor:rect(editor),auth:rect(auth)});
 </script>"""
 POPUP=b"""<!doctype html><title>Auth fixture popup</title><script>
 fetch('/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'popup',opener:!!window.opener})});
@@ -69,11 +70,18 @@ def main():
                 with log.open("wb") as out:
                     proc=subprocess.Popen([str(P("./aether").resolve()),*(["--private"] if private else []),"--renderer-report","--open",f"http://127.0.0.1:{server.server_port}/"],env=env,stdout=out,stderr=out,start_new_session=True)
                     try:
-                        wait(server,"ready",30)
-                        win=x("search","--onlyvisible","--pid",str(proc.pid)).splitlines()[-1]
+                        ready=wait(server,"ready",30)
+                        win=x("search","--all","--onlyvisible","--pid",str(proc.pid),"--name","^Aether 0.3.13").splitlines()[-1]
                         x("windowactivate","--sync",win);time.sleep(2.5)
+                        g=dict(line.split("=",1) for line in x("getwindowgeometry","--shell",win).splitlines() if "=" in line)
+                        w,h=int(g["WIDTH"]),int(g["HEIGHT"]);vw,vh=ready["viewport"]
+                        print("Fixture geometry",w,h,ready,flush=True)
+                        assert 0<vw<=w and 0<vh<=h
+                        def click_element(name):
+                            left,top,width,height=ready[name]
+                            x("mousemove","--window",win,str(int((w-vw)/2+left+width/2)),str(int(h-vh+top+height/2)),"click","1")
                         assert not any(i["kind"]=="unsolicited" for i in server.events)
-                        x("mousemove","--window",win,"200","235","click","1");wait(server,"editor-focus",5);time.sleep(.2)
+                        click_element("editor");wait(server,"editor-focus",5);time.sleep(.2)
                         owners.append(clipboard(png(),"image/png"))
                         x("key","--clearmodifiers","ctrl+alt+v")
                         im=wait(server,"image")
@@ -83,7 +91,7 @@ def main():
                         x("key","--clearmodifiers","ctrl+v")
                         item=wait(server,"text");assert item["value"]=="Aether clipboard regression" and item["trusted"],item
                         print("PASS ordinary trusted text paste",flush=True)
-                        x("mousemove","--window",win,"200","375","click","1")
+                        click_element("auth")
                         item=wait(server,"popup");assert item["opener"],item
                         wait(server,"opener")
                         time.sleep(2)
