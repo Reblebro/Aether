@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 Daily browsing preview
+
+- Shared conservative address/search parsing (DuckDuckGo; explicit ? query), Linux download destination chooser, active-download guards, native zoom/fullscreen shortcuts, and reduced live palette polling.
+- Linux atomic ordered checkpoint with blank slots and selected tab; migrate old URL lists without overwriting them. Windows atomic previous-snapshot recovery, bounded checkpoint delay, protected suspension and shared immutable artwork. Add search and checkpoint regressions plus expanded installed-browser tests.
+- Retain existing security restrictions and stable channel. Windows signed activation/rollback and physical hardware testing remain incomplete.
+
 ## 0.3.0 Cross-platform candidate
 
 - Share native URL policy and celestial art across Linux and an experimental Windows WPF/WebView2 host. Add Windows profile/session storage, tabs, navigation, bookmarks/history, download UI and an installer candidate. Add cross-platform build and Windows installed-browser smoke workflow. Windows update discovery is read-only pending signed activation and rollback. No stable publication until verified.

@@ -10,6 +10,16 @@
 #endif
 int main(void){char u[URL_MAX];int a;unsigned tests=0;
 #define CHECK(expr) do{assert(expr);tests++;}while(0)
+CHECK(resolve_input("cats and dogs",u,sizeof u,&a)&&!strcmp(u,"https://duckduckgo.com/?q=cats%20and%20dogs"));
+CHECK(resolve_input("? C++ GTK",u,sizeof u,&a)&&!strcmp(u,"https://duckduckgo.com/?q=C%2B%2B%20GTK"));
+CHECK(resolve_input("weather",u,sizeof u,&a)&&!strcmp(u,"https://duckduckgo.com/?q=weather"));
+CHECK(resolve_input("reble.net",u,sizeof u,&a)&&a==1);
+CHECK(!resolve_input("http://example.org",u,sizeof u,&a));
+CHECK(!resolve_input("https://user:pw@example.org",u,sizeof u,&a));
+CHECK(!resolve_input("file:///etc/passwd",u,sizeof u,&a));
+CHECK(!resolve_input("bad@host",u,sizeof u,&a));
+CHECK(!resolve_input("https://bad..org",u,sizeof u,&a));
+CHECK(!resolve_input("cats",u,8,&a));
 CHECK(resolve("reble.net",u,sizeof u,&a)&&a==1&&!strcmp(u,SETH_ORIGIN "/"));
 CHECK(resolve(" REBLE.4200/path?q=1#x ",u,sizeof u,&a)&&a==2&&!strcmp(u,SETH_ORIGIN "/path?q=1#x"));
 CHECK(resolve("reblebro4200.net",u,sizeof u,&a)&&a==3);
@@ -84,6 +94,14 @@ CHECK(read_urls(auto_path,restored,3)==3&&!strcmp(restored[0],opened[0])&&!strcm
 CHECK(read_urls(path,restored,3)==1&&!strcmp(restored[0],"https://example.org/"));
 CHECK(save_urls(auto_path,opened,0)&&read_urls(auto_path,restored,3)==0);
 CHECK(read_urls(path,restored,3)==1);
+const char *slots[]={"https://example.org","","https://chatgpt.com/"};
+size_t selected=99;
+CHECK(save_checkpoint(auto_path,slots,3,1));
+CHECK(read_checkpoint(auto_path,restored,3,&selected)==3&&selected==1&&!restored[1][0]&&!strcmp(restored[2],slots[2]));
+CHECK(!save_checkpoint(auto_path,slots,3,3));
+CHECK(read_checkpoint(auto_path,restored,3,&selected)==3&&selected==1);
+FILE *broken=fopen(auto_path,"wb");CHECK(broken!=NULL);CHECK(fputs("AETHER-SESSION-2 0\nhttps://example.org",broken)>=0);CHECK(!fclose(broken));
+CHECK(!read_checkpoint(auto_path,restored,3,&selected));
 unlink(auto_path);
 unlink(path);CHECK(!symlink(dir,path));CHECK(!private_directory(path));CHECK(read_urls(path,restored,3)==0);unlink(path);rmdir(dir);
 #endif

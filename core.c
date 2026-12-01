@@ -92,6 +92,37 @@ int secure_web_url(const char *uri){
     }
     return 0;
 }
+/* Address/search distinction is deliberately conservative. Explicit URLs and
+ * domain-shaped input never fall back to a search after validation fails. */
+int resolve_input(const char *input,char *out,size_t cap,int *alias){
+    if(!input||!out||!cap||!alias)return 0;
+    while(*input==' '||*input=='\t')input++;
+    size_t n=strlen(input);while(n&&(input[n-1]==' '||input[n-1]=='\t'))n--;
+    if(!n||n>=URL_MAX)return 0;
+    char text[URL_MAX];memcpy(text,input,n);text[n]=0;
+    int explicit_search=text[0]=='?';
+    if(!explicit_search){
+        if(strchr(text,':')||strchr(text,'.')||strchr(text,'/')||strchr(text,'@')||strchr(text,'\\')||strchr(text,'[')||!strncasecmp(text,"localhost",9)){
+            return resolve(text,out,cap,alias)&&secure_web_url(out);
+        }
+    }else{
+        memmove(text,text+1,n);n--;while(n&&text[0]==' '){memmove(text,text+1,n);n--;}
+    }
+    if(!n)return 0;
+    const char prefix[]="https://duckduckgo.com/?q=";
+    size_t pos=sizeof prefix-1;if(cap<=pos)return 0;memcpy(out,prefix,pos);
+    const char hex[]="0123456789ABCDEF";
+    for(size_t i=0;i<n;i++){
+        unsigned char ch=(unsigned char)text[i];
+        if(ch<32||ch==127)return 0;
+        int plain=(ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch=='-'||ch=='_'||ch=='~'||ch=='.';
+        if(cap-pos< (size_t)(plain?2:4))return 0;
+        if(plain)out[pos++]=(char)ch;
+        else{out[pos++]='%';out[pos++]=hex[ch>>4];out[pos++]=hex[ch&15];}
+    }
+    out[pos]=0;*alias=0;return secure_web_url(out);
+}
+
 /* Check the Aether-owned profile directory itself, not arbitrary XDG ancestors. */
 #ifndef _WIN32
 int private_directory(const char *path){
@@ -139,4 +170,56 @@ size_t read_urls(const char *path,char (*urls)[URL_MAX],size_t cap){
     }fclose(f);return n;
 }
 
+#endif
+
+#ifndef _WIN32
+/* A single atomic file preserves blank tabs, order and active index. Old URL
+ * snapshots stay readable and untouched for fallback/migration. */
+int save_checkpoint(const char *path,const char *const *urls,size_t count,size_t selected){
+    if(!count||count>TAB_MAX||selected>=count)return 0;
+    size_t len=strlen(path)+16;char *temp=malloc(len);if(!temp)return 0;
+    snprintf(temp,len,"%s.tmp.XXXXXX",path);int fd=mkstemp(temp);
+    if(fd<0){free(temp);return 0;}
+    FILE *f=fdopen(fd,"w");int ok=f!=NULL;
+    if(f){
+        if(fprintf(f,"AETHER-SESSION-2 %zu\n",selected)<0)ok=0;
+        for(size_t i=0;i<count;i++){
+            const char *u=secure_web_url(urls[i])?urls[i]:"about:blank";
+            if(fprintf(f,"%s\n",u)<0)ok=0;
+        }
+        if(fflush(f)||fsync(fd))ok=0;
+        if(fclose(f))ok=0;
+    }else close(fd);
+    if(ok&&rename(temp,path))ok=0;
+    if(!ok)unlink(temp);
+    free(temp);return ok;
+}
+size_t read_checkpoint(const char *path,char (*urls)[URL_MAX],size_t cap,size_t *selected){
+    if(!selected||!cap)return 0;
+    *selected=0;
+    int fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);if(fd<0)return 0;
+    struct stat st;
+    if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_uid!=getuid()||(st.st_mode&077)||st.st_size>(off_t)(TAB_MAX*URL_MAX+64)){close(fd);return 0;}
+    FILE *f=fdopen(fd,"r");if(!f){close(fd);return 0;}
+    char line[URL_MAX];size_t n=0,k=0,index=0;int ch,bad=0,header=0;
+    while((ch=fgetc(f))!=EOF){
+        if(ch!='\n'){if(!ch||k>=sizeof line-1){bad=1;break;}line[k++]=(char)ch;continue;}
+        line[k]=0;k=0;
+        if(!header){
+            const char prefix[]="AETHER-SESSION-2 ";
+            if(strncmp(line,prefix,sizeof prefix-1)||!line[sizeof prefix-1]){bad=1;break;}
+            for(const char *p=line+sizeof prefix-1;*p;p++){if(*p<'0'||*p>'9'||index>=TAB_MAX){bad=1;break;}index=index*10+(size_t)(*p-'0');}
+            if(bad)break;
+            header=1;continue;
+        }
+        if(n>=cap||n>=TAB_MAX){bad=1;break;}
+        if(!strcmp(line,"about:blank"))urls[n++][0]=0;
+        else if(secure_web_url(line))strcpy(urls[n++],line);
+        else{bad=1;break;}
+    }
+    if(ferror(f)||k||!header||index>=n)bad=1;
+    fclose(f);
+    if(bad)return 0;
+    *selected=index;return n;
+}
 #endif

@@ -24,8 +24,9 @@ internal sealed class BrowserWindow : Window
     private readonly DispatcherTimer checkpoint=new(){Interval=TimeSpan.FromSeconds(1)};
     private CoreWebView2Environment? environment;
     private Task<CoreWebView2Environment>? environmentTask;
-    private bool starting=true,closing;
-    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;}
+    private bool starting=true,closing,checkingUpdate;
+    private static readonly Dictionary<string,BitmapImage> artworks=new();
+    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Loading;internal int Downloads;internal double Zoom=1;}
     private readonly List<Page> pages=[];
     private Page? Active=>pages.FirstOrDefault(x=>x.Tab==tabs.SelectedItem);
     private static Brush Color(string s)=>(Brush)new BrushConverter().ConvertFromString(s)!;
@@ -53,21 +54,24 @@ internal sealed class BrowserWindow : Window
         left.Children.Add(Button("⌂",()=>AddPage("",true)));
         var go=Button("Go ↗",()=>NavigateActive());DockPanel.SetDock(go,Dock.Right);nav.Children.Add(go);
         address.Margin=new Thickness(5);address.Padding=new Thickness(9);address.Background=Color("#090D1B");address.Foreground=Color("#EDF0FF");address.BorderBrush=Color("#8266AD");
-        address.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){NavigateActive();e.Handled=true;}};nav.Children.Add(address);
+        address.ToolTip="Search or enter HTTPS address";address.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){NavigateActive();e.Handled=true;}};nav.Children.Add(address);
         var tools=new StackPanel{Orientation=Orientation.Horizontal,Background=Color("#151326")};DockPanel.SetDock(tools,Dock.Top);shell.Children.Add(tools);
         tools.Children.Add(Button("+ New tab",()=>AddPage("",true)));
         tools.Children.Add(Button("Suspend",()=>{if(Active is Page p)Suspend(p);}));
         if(!priv){tools.Children.Add(Button("Bookmark",()=>{if(Active is Page p){session.Bookmark(p.Url);Save();}}));tools.Children.Add(Button("Bookmarks",()=>ShowList(session.Data.Bookmarks)));tools.Children.Add(Button("History",()=>ShowList(session.Data.History)));tools.Children.Add(Button("Check updates",()=>CheckUpdates()));}
         status.Margin=new Thickness(12,8,0,0);status.Foreground=Color("#D5B5FF");tools.Children.Add(status);
-        tabs.Background=Color("#100E20");tabs.BorderThickness=new Thickness(0);tabs.SelectionChanged+=(_,e)=>{if(e.Source==tabs&&Active is Page p){address.Text=p.Url;status.Text=p.View is null?(p.Url==""?"Ready to explore":"Suspended tab"):"Page ready";QueueSave();}};shell.Children.Add(tabs);
+        tabs.Background=Color("#100E20");tabs.BorderThickness=new Thickness(0);tabs.SelectionChanged+=(_,e)=>{if(e.Source==tabs&&Active is Page p){if(p.View==null&&p.Host.Children.Count==0)Home(p);address.Text=p.Url;status.Text=p.View is null?(p.Url==""?"Ready to explore":"Suspended tab"):"Page ready";QueueSave();}};shell.Children.Add(tabs);
         PreviewKeyDown+=(_,e)=>{
+            if(e.Key==Key.F11){WindowStyle=WindowStyle==WindowStyle.None?WindowStyle.SingleBorderWindow:WindowStyle.None;WindowState=WindowStyle==WindowStyle.None?WindowState.Maximized:WindowState.Normal;e.Handled=true;return;}
             if((Keyboard.Modifiers&ModifierKeys.Control)!=0){
-                if(e.Key==Key.L){address.Focus();address.SelectAll();e.Handled=true;}
+                if(e.Key==Key.R){Active?.View?.Reload();e.Handled=true;}
+                else if(e.Key is Key.OemPlus or Key.Add or Key.OemMinus or Key.Subtract or Key.D0 or Key.NumPad0){if(Active is Page z&&z.View!=null){z.Zoom=e.Key is Key.D0 or Key.NumPad0?1:Math.Clamp(z.Zoom+(e.Key is Key.OemMinus or Key.Subtract?-.1:.1),.5,3);z.View.ZoomFactor=z.Zoom;}e.Handled=true;}
+                else if(e.Key==Key.L){address.Focus();address.SelectAll();e.Handled=true;}
                 else if(e.Key==Key.T){AddPage("",true);e.Handled=true;}
                 else if(e.Key==Key.W&&Active is Page p){ClosePage(p);e.Handled=true;}
             }
         };
-        Closing+=(_,_)=>{closing=true;checkpoint.Stop();Save();foreach(var p in pages)p.View?.Dispose();};
+        Closing+=(_,e)=>{if(!test&&pages.Any(p=>p.Downloads>0)){e.Cancel=true;status.Text="Wait for active downloads";return;}closing=true;checkpoint.Stop();Save();foreach(var p in pages)p.View?.Dispose();};
         checkpoint.Tick+=(_,_)=>{checkpoint.Stop();Save();};
         Loaded+=async (_,_)=>{
             if(!priv)foreach(var url in session.Data.Tabs)AddPage(url,false);
@@ -81,17 +85,20 @@ internal sealed class BrowserWindow : Window
     }
     private Page AddPage(string url,bool select)
     {
-        if(pages.Count>=500)return Active??pages[0];
+        if(pages.Count>=500){status.Text="Tab limit reached";return Active??pages[0];}
         var p=new Page{Url=url};p.Tab.Content=p.Host;
         p.Tab.Background=Color("#302441");p.Tab.Foreground=Color("#EDF0FF");
         var header=new StackPanel{Orientation=Orientation.Horizontal};
         var label=Text(url==""?"✧ New tab":new Uri(url).Host,13);label.MaxWidth=180;label.TextTrimming=TextTrimming.CharacterEllipsis;header.Children.Add(label);
         header.Children.Add(Button("×",()=>ClosePage(p)));p.Tab.Header=header;
-        pages.Add(p);tabs.Items.Add(p.Tab);Home(p);
+        pages.Add(p);tabs.Items.Add(p.Tab);if(select||tabs.SelectedItem==p.Tab)Home(p);
         if(select)tabs.SelectedItem=p.Tab;QueueSave();return p;
     }
     private void Caption(Page p,string title){if(p.Tab.Header is StackPanel header&&header.Children[0] is TextBlock text)text.Text=string.IsNullOrWhiteSpace(title)?"New tab":title;}
-    private Image Artwork(string name,Stretch stretch)=>new(){Source=new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory,"assets",name))),Stretch=stretch};
+    private Image Artwork(string name,Stretch stretch){
+        if(!artworks.TryGetValue(name,out var image)){image=new BitmapImage();image.BeginInit();image.UriSource=new Uri(Path.Combine(AppContext.BaseDirectory,"assets",name));image.CacheOption=BitmapCacheOption.OnLoad;image.EndInit();image.Freeze();artworks.Add(name,image);}
+        return new Image{Source=image,Stretch=stretch};
+    }
     private void Home(Page p)
     {
         p.Host.Children.Clear();
@@ -130,26 +137,37 @@ internal sealed class BrowserWindow : Window
                 if(p.Closed||closing)return;
                 var core=view.CoreWebView2;
                 core.Settings.AreHostObjectsAllowed=false;core.Settings.IsWebMessageEnabled=false;core.Settings.AreDevToolsEnabled=false;core.Settings.IsPasswordAutosaveEnabled=false;core.Settings.IsGeneralAutofillEnabled=false;
-                core.NavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri)){e.Cancel=true;status.Text="Blocked unsupported or insecure navigation";}};
+                core.NavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri)){e.Cancel=true;status.Text="Blocked unsupported or insecure navigation";return;}p.Loading=true;};
                 core.FrameNavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri))e.Cancel=true;};
-                core.NewWindowRequested+=(_,e)=>{e.Handled=true;if(e.IsUserInitiated&&Policy.Persistable(e.Uri)){var next=AddPage("",true);_ = Navigate(next,e.Uri);}};
+                core.NewWindowRequested+=(_,e)=>{e.Handled=true;if(e.IsUserInitiated&&pages.Count<500&&Policy.Persistable(e.Uri)){var next=AddPage("",true);_ = Navigate(next,e.Uri);}};
                 core.PermissionRequested+=(_,e)=>{e.State=CoreWebView2PermissionState.Deny;};
                 core.ServerCertificateErrorDetected+=(_,e)=>e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
                 core.SourceChanged+=(_,_)=>{if(Policy.Persistable(core.Source)){p.Url=core.Source;if(Active==p)address.Text=p.Url;QueueSave();}};
                 core.DocumentTitleChanged+=(_,_)=>Caption(p,core.DocumentTitle);
-                core.NavigationCompleted+=(_,e)=>{if(Active==p)status.Text=e.IsSuccess?"Page ready":"Navigation failed: "+e.WebErrorStatus;if(e.IsSuccess&&!priv){session.Visit(p.Url);QueueSave();}};
-                core.ProcessFailed+=(_,e)=>{status.Text="Renderer stopped: "+e.ProcessFailedKind;};
+                core.NavigationCompleted+=(_,e)=>{p.Loading=false;if(Active==p)status.Text=e.IsSuccess?"Page ready":"Navigation failed: "+e.WebErrorStatus;if(e.IsSuccess&&!priv){session.Visit(p.Url);QueueSave();}};
+                core.ProcessFailed+=(_,e)=>{p.Loading=false;status.Text="Renderer stopped: "+e.ProcessFailedKind;};
                 // Native download UI remains enabled. Private downloads are blocked.
-                core.DownloadStarting+=(_,e)=>{if(priv){e.Cancel=true;return;}if(test){e.ResultFilePath=Path.Combine(root,"fixture-download.txt");e.Handled=true;}};
+                core.DownloadStarting+=(_,e)=>{
+                    if(priv||p.Downloads>=8){e.Cancel=true;return;}
+                    var op=e.DownloadOperation;p.Downloads++;
+                    bool finished=false;
+                    void End(){if(!finished&&op.State!=CoreWebView2DownloadState.InProgress){finished=true;p.Downloads=Math.Max(0,p.Downloads-1);}}
+                    op.StateChanged+=(_,_)=>End();End();
+                    if(test){e.ResultFilePath=Path.Combine(root,"fixture-download.txt");e.Handled=true;}
+                };
             }
-            p.View.CoreWebView2.Navigate(uri);if(Active==p)address.Text=uri;QueueSave();
+            p.View.ZoomFactor=p.Zoom;p.View.CoreWebView2.Navigate(uri);if(Active==p)address.Text=uri;QueueSave();
         }catch(Exception e){p.View?.Dispose();p.View=null;if(!p.Closed&&!closing)Home(p);status.Text="Engine unavailable: "+e.Message;if(test)throw;}
         finally{p.Busy=false;}
     }
     private void NavigateActive(){var uri=Policy.Resolve(address.Text);if(uri==null){status.Text="Enter a valid HTTPS destination";return;}if(Active is Page p)_=Navigate(p,uri);}
-    private void Suspend(Page p){if(p.Busy)return;p.View?.Dispose();p.View=null;Home(p);QueueSave();}
-    private void ClosePage(Page p){p.Closed=true;p.View?.Dispose();pages.Remove(p);tabs.Items.Remove(p.Tab);if(pages.Count==0&&!closing)AddPage("",true);QueueSave();}
-    private void QueueSave(){if(starting||closing||priv)return;checkpoint.Stop();checkpoint.Start();}
+    private bool CanRelease(Page p){
+        if(p.Busy||p.Loading||p.Downloads>0||p.View?.CoreWebView2?.IsDocumentPlayingAudio==true){status.Text="Wait for loading, audio or downloads";return false;}
+        return p.View==null||test||MessageBox.Show(this,"Live forms, scripts and media state may be lost. Continue?","Aether",MessageBoxButton.OKCancel,MessageBoxImage.Warning)==MessageBoxResult.OK;
+    }
+    private void Suspend(Page p){if(!CanRelease(p))return;p.View?.Dispose();p.View=null;Home(p);QueueSave();}
+    private void ClosePage(Page p){if(!CanRelease(p))return;p.Closed=true;p.View?.Dispose();pages.Remove(p);tabs.Items.Remove(p.Tab);if(pages.Count==0&&!closing)AddPage("",true);QueueSave();}
+    private void QueueSave(){if(starting||closing||priv||checkpoint.IsEnabled)return;checkpoint.Start();}
     private void Save(){if(priv||starting)return;try{session.Save(pages.Select(x=>x.Url),tabs.SelectedIndex);}catch(Exception e){status.Text="Session could not be saved: "+e.Message;}}
     private void ShowList(string[] urls){
         var list=new ListBox{ItemsSource=urls,Background=Color("#151326"),Foreground=Color("#EDF0FF")};
@@ -157,14 +175,16 @@ internal sealed class BrowserWindow : Window
         list.MouseDoubleClick+=(_,_)=>{if(list.SelectedItem is string url){dialog.Close();var p=AddPage("",true);_=Navigate(p,url);}};dialog.ShowDialog();
     }
     private async void CheckUpdates()=>await CheckUpdatesAsync();
-    private async Task CheckUpdatesAsync(){try{var message=await Updates.Check(Version);if(!closing)status.Text=message;}catch{if(!closing)status.Text="Update check unavailable";}}
+    private async Task CheckUpdatesAsync(){if(checkingUpdate)return;checkingUpdate=true;try{var message=await Updates.Check(Version);if(!closing)status.Text=message;}catch{if(!closing)status.Text="Update check unavailable";}finally{checkingUpdate=false;}}
     private async Task RunTest()
     {
         try{
             void Require(bool b,string m){if(!b)throw new Exception(m);File.AppendAllText(Path.Combine(root,"assertions-"+phase+".txt"),"PASS "+m+Environment.NewLine);}
             Require(Policy.Resolve("reble.net")?.StartsWith("https://")==true,"alias");
+            Require(Policy.Resolve("? C++ GTK")=="https://duckduckgo.com/?q=C%2B%2B%20GTK","shared search encoding");
             Require(Policy.Resolve("http://example.com")==null&&!Policy.Allowed("file:///C:/Windows/win.ini"),"navigation policy");
             if(phase=="read"){
+                Require(session.Data.Tabs.Length==3&&session.Data.Tabs[1]==""&&session.Data.Selected==2,"restored tab order, blank slot and selected index");
                 Require(session.Data.Tabs.Any(u=>u.Contains("127.0.0.1")),"restored tab");
                 var p=Active??pages[0];var fixture=session.Data.Tabs.First(u=>u.Contains("127.0.0.1"));
                 await Navigate(p,fixture);
@@ -214,7 +234,7 @@ internal sealed class BrowserWindow : Window
                 var external=AddPage("",true);await Navigate(external,"https://example.com/");
                 for(int i=0;i<100;i++){await Task.Delay(200);if(await external.View!.CoreWebView2.ExecuteScriptAsync("document.title")=="\"Example Domain\"")break;}
                 Require(await external.View!.CoreWebView2.ExecuteScriptAsync("document.title")=="\"Example Domain\"","external HTTPS browsing");
-                Suspend(external);Require(external.View==null,"tab suspension");ClosePage(external);tabs.SelectedItem=p.Tab;Save();
+                Suspend(external);Require(external.View==null,"tab suspension");await Navigate(external,external.Url);for(int i=0;i<100&&external.Loading;i++)await Task.Delay(100);Require(external.View!=null&&!external.Loading,"tab resumed");ClosePage(external);AddPage("",false);AddPage("https://example.com/",true);Save();
                 await Task.Delay(700);cancel.Cancel();server.Stop();await serve;
             }
             File.WriteAllText(Path.Combine(root,"result-"+phase+".txt"),"PASS");Application.Current.Shutdown(0);
