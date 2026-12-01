@@ -1,44 +1,137 @@
 {
   "schema": 1,
   "session": "aether-quadrant-01",
+  "cycle": 2,
+  "updated_utc": "2026-12-01T23:09:20.482Z",
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
-  "integration_head": "62750460274af8402772f0d025a2d16550be2680",
+  "integration_head": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+  "integration_tree": "b88322230058c527001f43f410a30007f3b6e999",
+  "candidate_version": "0.3.16",
+  "candidate_status": "verification_pending",
   "workers": [
     {
       "worker": 1,
       "state": "working",
-      "head": "a53b6970d83fd44b5ad50735bb5689cdec6551b1",
-      "revision": 2
+      "revision": 4,
+      "status_head": "749474eea13aa43b259b2ea89aa8d9a10a72f2cc",
+      "reported_code_head": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
+      "actual_code_head": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
+      "included": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
+      "scope": "delivery changes and migration witness"
     },
     {
       "worker": 2,
       "state": "working",
-      "head": "064009cd98015ffa324ae8b60eedb80d2c05f6da",
-      "revision": 3
+      "revision": 6,
+      "status_head": "10a880802173caa031435eb98bdb282eefe35173",
+      "reported_code_head": "6eb64d80d49537a1af195024aaec47b183038407",
+      "actual_code_head": "76cdbd77ea17524bbe8b6baf1b3e76dac7c938db",
+      "included": null,
+      "scope": "excluded until native green"
     },
     {
       "worker": 3,
-      "state": "claimed",
-      "head": "62750460274af8402772f0d025a2d16550be2680",
-      "revision": 1
+      "state": "working",
+      "revision": 3,
+      "status_head": "3275646a7a07872873f45bd1c93dc7f3eb46d14e",
+      "reported_code_head": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
+      "actual_code_head": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
+      "included": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
+      "scope": "diagnostic only"
     },
     {
       "worker": 4,
-      "state": "claimed",
-      "head": "62750460274af8402772f0d025a2d16550be2680",
-      "revision": 1
+      "state": "review_ready",
+      "revision": 3,
+      "status_head": "36a671cf4269888ddc85e9c937848dbd47c54dde",
+      "reported_code_head": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+      "actual_code_head": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+      "included": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+      "scope": "diagnostic only"
     }
   ],
-  "integrated": [],
-  "candidate_version": "0.3.16 (proposed, not assigned)",
-  "tests": [],
+  "integrated": [
+    {
+      "worker": 1,
+      "tip": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
+      "scope": "delivery plus migration guard and fixture"
+    },
+    {
+      "worker": 3,
+      "tip": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
+      "scope": "exact diagnostic blob 9fcf3512311e130dc5c7bb74189d59172a05efbb only"
+    },
+    {
+      "worker": 4,
+      "tip": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+      "scope": "exact diagnostic blobs 16e85535a9543421feca55a39ecef6f4794bb7f3 and dc22005f9de348343b8f6cca8ab7815d2b4a9ddc only"
+    }
+  ],
+  "tests": [
+    {
+      "source": "a53b6970d83fd44b5ad50735bb5689cdec6551b1",
+      "run": 46763301143,
+      "job": 143057256137,
+      "conclusion": "success",
+      "count": 30
+    },
+    {
+      "source": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+      "run": 46766826947,
+      "conclusion": "in progress",
+      "jobs": [
+        {
+          "id": 143069650958,
+          "name": "linux",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 143069651497,
+          "name": "media-regression / media (1080p30)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143069651543,
+          "name": "media-regression / media (1080p60)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143069651700,
+          "name": "linux-live-and-benchmark",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143069652032,
+          "name": "media-regression / media (720p30)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143069990345,
+          "name": "vector-migration",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143069990435,
+          "name": "windows",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
+    }
+  ],
   "production_authorized": false,
   "remaining": [
-    "W1 regression CI",
-    "peer lane review",
-    "combined six gates",
-    "exact artifacts",
-    "legacy helper delivery compatibility",
-    "native Windows upgrade rollback"
+    "W2 native fix and review",
+    "Exact combined CI and artifact hashes",
+    "Actual historical bundle migration pass",
+    "Windows upgrade/rollback",
+    "Clean matched text and media improvements",
+    "Owner approval of exact candidate"
   ]
 }

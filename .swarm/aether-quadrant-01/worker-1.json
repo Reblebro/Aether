@@ -3,11 +3,11 @@
   "session": "aether-quadrant-01",
   "worker": 1,
   "state": "working",
-  "updated_utc": "2026-12-01T23:05:20.027Z",
-  "revision": 3,
+  "updated_utc": "2026-12-01T23:09:20.482Z",
+  "revision": 4,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w1",
-  "code_head": "a53b6970d83fd44b5ad50735bb5689cdec6551b1",
+  "code_head": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
   "owned_files": [
     "update_aether.py",
     "managed_activation.py",
@@ -29,16 +29,19 @@
   "done": [
     "Verified immutable commit and tree; created W1 code/status/integration branches",
     "Verified all four initial status records; scoped five-file delivery commit; stable launch staging only; consumed-slot recovery; post-health digest check",
-    "Vector: verified W1 30 tests in job 143057256137; W2 native red at 8fdeede; W3/W4 diagnostic-only diffs verified; 0.3.16 tag absent"
+    "Vector: verified W1 30 tests in job 143057256137; W2 native red at 8fdeede; W3/W4 diagnostic-only diffs verified; 0.3.16 tag absent",
+    "Committed first-migration monotonic identity guard, four isolated migration guard tests and actual historical binary/helper->candidate->successor fixture; imported exact W3/W4 diagnostic blobs; assigned 0.3.16 review version (no tag); advanced integration using audited parent lineage"
   ],
   "next": [
-    "Implement explicit bundle migration and test legacy helper version transition",
-    "Integrate verified code and diagnostic blobs; run combined product gate"
+    "Inspect exact integrated run 46766826947 and migration receipt; repair any failed gate before review",
+    "Integrate W2 only after independently reviewed green native witness; continue W3/W4 measurements under their approved lane workflows",
+    "Windows in-app upgrade/rollback and physical device tests remain separate"
   ],
   "blockers": [
-    "Local sandbox DNS cannot reach GitHub; branch CI not yet confirmed",
-    "Existing installed binary-only updates do not replace legacy helper scripts; source fix requires compatible delivery mechanism",
-    "Physical Windows and Linux installation not verified"
+    "Integration CI running; no new full product or migration pass claimed",
+    "Explicit bundle is a separate opt-in launcher with pinned control bootstrap; no unattended or in-place migration of old flat install",
+    "Windows discovery only: no trusted publisher configured, no native upgrade rollback evidence",
+    "Actual Google/GitHub login, ChatGPT image upload, physical GPU/power remain unverified"
   ],
   "dependencies": [],
   "messages": [
@@ -71,6 +74,12 @@
       "subject": "Diagnostic tools approved for scoped import; authorized one unique branch-only bounded fixed/dynamic soak workflow with observer outside cgroup; no shared workflow changes",
       "dependency": "b4875233c609c79b60fe4cc96b3e096997fb1438",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": "all",
+      "subject": "0.3.16 integration head contains W1 delivery and W3/W4 diagnostic-only commits; W2 withheld pending native green; combined run launched",
+      "dependency": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+      "acknowledgement": "sent"
     }
   ],
   "tests": [
@@ -80,11 +89,92 @@
       "job": 143057256137,
       "conclusion": "success",
       "count": 30
+    },
+    {
+      "source": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+      "run": 46766826947,
+      "conclusion": "in progress",
+      "jobs": [
+        {
+          "id": 143069650958,
+          "name": "linux",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 143069651497,
+          "name": "media-regression / media (1080p30)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143069651543,
+          "name": "media-regression / media (1080p60)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143069651700,
+          "name": "linux-live-and-benchmark",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143069652032,
+          "name": "media-regression / media (720p30)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143069990345,
+          "name": "vector-migration",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 143069990435,
+          "name": "windows",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
     }
   ],
   "artifacts": [],
   "metrics": [],
-  "handoff": null,
+  "handoff": {
+    "base": "62750460274af8402772f0d025a2d16550be2680",
+    "tip": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
+    "tree": "c13bd78ba4b3fd544b95d4d4f991d405e6bbc785",
+    "integration": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+    "integrated_tree": "b88322230058c527001f43f410a30007f3b6e999",
+    "modified_paths": [
+      ".github/workflows/swarm-w1-delivery.yml",
+      "managed_activation.py",
+      "preview_channel.py",
+      "test_swarm_w1_delivery.py",
+      "update_aether.py",
+      "bundle_admin.py",
+      "test_vector_bundle.py",
+      "tools/vector-migration-real.py"
+    ],
+    "checks": [
+      "run 46763301143, job 143057256137: 30 tests pass on a53b6970",
+      "run 46766826947 pending on exact combined head"
+    ],
+    "limitations": "New migration test not yet passed; independent real old binary fixture, not owner installation; no new benchmark wins",
+    "rollback": "No release changes; do not promote. Use additive revert of affected integration commit after inspecting failures; keep original baseline immutable"
+  },
   "production_authorized": false,
-  "cycle": 2
+  "cycle": 2,
+  "refinements": {
+    "18": "pending combined gates on exact integration head",
+    "19": "deferred, no extra telemetry required",
+    "20": "checkpoint and cumulative manifest written",
+    "01": "validated exact lineage/version assignment; no tag",
+    "02": "imported diagnostic blobs, integrated CI independently checks them; pending",
+    "06": "partial, explicit review bundle guard and native transition fixture committed",
+    "07": "partial, previous fixture activation tests passed; actual historical transition job pending",
+    "08": "partial, post-health digest and consumed slot regression green; ENOSPC fixture pending"
+  }
 }
