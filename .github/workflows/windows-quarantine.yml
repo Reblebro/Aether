@@ -1,0 +1,20 @@
+name: Windows update quarantine prototype
+on:
+  push:
+    branches: [competitive/windows-staging]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controlled-quarantine:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Run real Windows ACL, integrity, cancellation and lock fixtures
+        run: dotnet run --project tools/windows-staging-tests/Tests.csproj -c Release
