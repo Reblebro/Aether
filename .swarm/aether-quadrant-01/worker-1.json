@@ -3,8 +3,8 @@
   "session": "aether-quadrant-01",
   "worker": 1,
   "state": "working",
-  "updated_utc": "2026-12-01T23:17:48.499Z",
-  "revision": 5,
+  "updated_utc": "2026-12-01T23:33:24.043Z",
+  "revision": 6,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w1",
   "code_head": "2aab08cafc15b5b204942eddcd097192d6e67571",
@@ -25,27 +25,32 @@
     "test_vector_bundle.py",
     "tools/vector-windows-history.ps1",
     ".github/workflows/swarm-w1-windows-history.yml",
-    ".github/workflows/swarm-w1-vector-package.yml"
+    ".github/workflows/swarm-w1-vector-package.yml",
+    "helper_migration.py",
+    "tools/embed-update-helpers.py",
+    "update_helpers.h",
+    "test_helper_migration.py",
+    "tools/ascension-legacy-real.py",
+    "Makefile"
   ],
   "owned_symbols": [],
-  "goal": "Verify successive approved updates, abnormal recovery and exact combined delivery",
+  "goal": "Ascension stable delivery: migrate embedded Linux helpers through old binary-only updater, verify upgrade continuity; preserve signed Windows trust",
   "done": [
     "Verified immutable commit and tree; created W1 code/status/integration branches",
     "Verified all four initial status records; scoped five-file delivery commit; stable launch staging only; consumed-slot recovery; post-health digest check",
     "Vector: verified W1 30 tests in job 143057256137; W2 native red at 8fdeede; W3/W4 diagnostic-only diffs verified; 0.3.16 tag absent",
     "Committed first-migration monotonic identity guard, four isolated migration guard tests and actual historical binary/helper->candidate->successor fixture; imported exact W3/W4 diagnostic blobs; assigned 0.3.16 review version (no tag); advanced integration using audited parent lineage",
-    "Exact integration seven product/migration jobs green, publication skipped; inspected six media receipts with zero reported foreground drops and 50 switches each; independently verified archive and binary digests; native Linux 0.3.14->0.3.16->0.3.17 fixture migration and rollback passed; reproduced exact 12-file review bundle manifest and independently verified all payload digests; historical Windows upgrade/manual restore and cookie/tab preservation passed before final cleanup failure; logs prove unins001 assigned, corrected harness; first correction failed parse due to replacement expansion, repaired stored postimage"
+    "Exact integration seven product/migration jobs green, publication skipped; inspected six media receipts with zero reported foreground drops and 50 switches each; independently verified archive and binary digests; native Linux 0.3.14->0.3.16->0.3.17 fixture migration and rollback passed; reproduced exact 12-file review bundle manifest and independently verified all payload digests; historical Windows upgrade/manual restore and cookie/tab preservation passed before final cleanup failure; logs prove unins001 assigned, corrected harness; first correction failed parse due to replacement expansion, repaired stored postimage",
+    "Ascension: latest stable v0.2.13 confirmed, latest preview v0.3.14-preview.1; Vector Windows historical rerun 46768227513 success; coordination Page updated"
   ],
   "next": [
-    "Inspect corrected Windows witness run and exact receipt; avoid rerunning full seven green product gates for test-only harness changes",
-    "Review latest W2 native candidate and W3/W4 evidence, integrate only separately verified product changes",
-    "Owner approval of exact package required for installation or release"
+    "Implement embedded helper migration and native legacy-upgrade witness",
+    "Verify exact release tag availability, accept tested peer changes only"
   ],
   "blockers": [
-    "Windows final cleanup rerun pending or result not verified; automatic Windows upgrade/rollback and signer unavailable",
-    "W2 new native clipboard patch withheld pending passing exact source",
-    "W3/W4 clean matched performance improvement pending; no proof of physical acceleration/power",
-    "Explicit Linux review launcher separate from original flat install; no automatic migration or publication"
+    "Existing Windows installations only discover updates; cannot auto-install remotely via old client. Trusted publisher signer unavailable; do not weaken verification.",
+    "Existing Linux stable binary-only updater replaces executable but not helpers; implement verified embedded migration.",
+    "W2 native candidate blocked; W3 clean text run failed; W4 only diagnostic tools accepted."
   ],
   "dependencies": [],
   "messages": [
@@ -88,6 +93,12 @@
     {
       "recipient": "all",
       "subject": "Vector exact 0.3.16 integration seven gates green; native Linux two-transition migration passed; review bundle artifact 15551105510 with matching manifest; W2 still excluded pending green; no publish",
+      "dependency": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": "all",
+      "subject": "Ascension proposed stable 0.3.17, Vector integration f46b6bf remains pinned. Existing lanes retained; no peer reset. W1 claims helper migration, Makefile helper dependency and update_ui.h only. Continue scoped changes and hand off exact tested tips; publication authorized only after mandatory gates.",
       "dependency": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
       "acknowledgement": "sent"
     }
@@ -183,6 +194,12 @@
       "run": 46768227513,
       "conclusion": "pending",
       "scope": "corrected historical Windows fixture"
+    },
+    {
+      "source": "2aab08cafc15b5b204942eddcd097192d6e67571",
+      "run": 46768227513,
+      "conclusion": "success",
+      "scope": "Vector historical Windows explicit install, upgrade, manual restore, registered uninstall"
     }
   ],
   "artifacts": [
@@ -300,7 +317,7 @@
     ]
   },
   "production_authorized": false,
-  "cycle": 2,
+  "cycle": 3,
   "refinements": {
     "18": "seven exact integrated jobs passed; separate Windows historical final cleanup red/retest; automatic rollback not verified",
     "19": "deferred, no extra telemetry required",
