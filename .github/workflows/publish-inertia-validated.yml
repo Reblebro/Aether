@@ -1,0 +1,79 @@
+name: Publish validated Inertia preview
+on:
+  push:
+    branches: [release/inertia-0.3.12]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-inertia-0-3-12
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Reblebro/Aether
+      SOURCE: 7ed28bf625fa04945c9f0357ae5e4e7c7a75434f
+      RUN: '46693920761'
+      TAG: v0.3.12-preview.1
+    steps:
+      - name: Require exact completed source and all six functional gates
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$RUN" > run.json
+          gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" > jobs.json
+          python3 - <<'PY'
+          import json,os
+          r=json.load(open('run.json'))
+          assert r['head_sha']==os.environ['SOURCE'] and r['status']=='completed' and r['conclusion']=='success'
+          j={x['name']:x['conclusion'] for x in json.load(open('jobs.json'))['jobs']}
+          expected={'linux','linux-live-and-benchmark','windows','media-regression / media (720p30)','media-regression / media (1080p30)','media-regression / media (1080p60)'}
+          assert all(j.get(n)=='success' for n in expected),j
+          PY
+      - name: Download exact validated binaries, verify archive digests and Linux identity
+        run: |
+          set -euo pipefail
+          mkdir release
+          gh api "repos/$GH_REPO/actions/artifacts/15512624484/zip" > linux.zip
+          gh api "repos/$GH_REPO/actions/artifacts/15513983837/zip" > windows.zip
+          echo 'c03c5cd20aafa21b46ad152194a2ef32ca61d3e18077c7cfedea89d5531e8e93  linux.zip' | sha256sum -c
+          echo 'a5c941fcae89347a815bc694e315ecee80f0c73cb8aed98861c67a63bd8ee2c5  windows.zip' | sha256sum -c
+          python3 - <<'PY'
+          import pathlib,zipfile
+          for archive,name in [('linux.zip','aether-linux-x86_64'),('windows.zip','Aether-v0.3.12-Windows-x86_64.exe')]:
+              with zipfile.ZipFile(archive) as z:
+                  assert z.namelist()==[name], z.namelist()
+                  p=pathlib.Path('release')/name
+                  p.write_bytes(z.read(name))
+          PY
+          cd release
+          echo '4e450625bdb3311e8bf482261c5394bd42b0d101276c414ce609b03019872309  aether-linux-x86_64' | sha256sum -c
+          chmod 700 aether-linux-x86_64
+          test "$(./aether-linux-x86_64 --version)" = "Aether 0.3.12"
+          sha256sum Aether-v0.3.12-Windows-x86_64.exe aether-linux-x86_64 > SHA256SUMS.txt
+      - name: Publish verified opt-in preview, stable unchanged
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace assets."
+            exit 1
+          fi
+          cd release
+          gh release create "$TAG" --draft --prerelease --latest=false --target "$SOURCE" --title "Aether v0.3.12 | Inertia" --notes "Opt-in preview for Linux and Windows. Includes calibrated text rendering, explicit media tabs, redundant widget-update guards and reduced direct-launch home-page allocation. All six product validation jobs passed: https://github.com/Reblebro/Aether/actions/runs/46693920761 . Overall performance superiority and physical-device battery or GPU gains are not established. Windows installer is unsigned. Stable channel unchanged. Linux preview activation requires explicit owner action; keep your previous browser available."
+          gh release upload "$TAG" Aether-v0.3.12-Windows-x86_64.exe aether-linux-x86_64 SHA256SUMS.txt
+          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --slurp | jq --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("ambiguous release") end' > assets.json
+          python3 - <<'PY'
+          import hashlib,json,pathlib,os
+          r=json.load(open('assets.json'))
+          assert r['target_commitish']==os.environ['SOURCE'] and r['draft'] and r['prerelease']
+          a={x['name']:x for x in r['assets']}
+          for n in ['Aether-v0.3.12-Windows-x86_64.exe','aether-linux-x86_64','SHA256SUMS.txt']:
+              p=pathlib.Path(n)
+              assert a[n]['state']=='uploaded' and a[n]['size']==p.stat().st_size
+              assert a[n]['digest']=='sha256:'+hashlib.sha256(p.read_bytes()).hexdigest()
+          PY
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
+          gh release view "$TAG" --json tagName,isDraft,isPrerelease,url,assets
