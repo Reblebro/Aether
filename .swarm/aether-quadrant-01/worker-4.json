@@ -2,17 +2,19 @@
   "schema": 1,
   "session": "aether-quadrant-01",
   "worker": 4,
-  "state": "working",
-  "updated_utc": "2026-12-01T23:34:07.819Z",
-  "revision": 4,
+  "state": "review_ready",
+  "updated_utc": "2026-12-01T23:39:27.365Z",
+  "revision": 5,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w4",
-  "code_head": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+  "code_head": "30d18222bc47943ae247ac775644d65c2088df1b",
   "owned_files": [
     "tools/swarm-w4-memory.py",
     "tools/test_swarm_w4_memory.py",
-    "tools/swarm-w4-endurance.py",
-    "tools/test_swarm_w4_endurance.py"
+    "tools/swarm-w4-codec-probe.py",
+    "tools/test_swarm_w4_codec_probe.py",
+    "tools/swarm-w4-media-audit.py",
+    "tools/test_swarm_w4_media_audit.py"
   ],
   "owned_symbols": [],
   "goal": "Attribute sustained media/soak memory growth with process-aware measurements; preserve quality and playback.",
@@ -24,15 +26,20 @@
     "Recovered all three v0.3.15 media artifacts and older 0.3.11 flow witness; six product trials passed with zero reported foreground dropped frames.",
     "Attributed matched endpoint CPU ticks by PID+starttime; WebKit web processes contribute 95.28–96.14% of captured ticks; endpoint membership churn present, so not a full process-tree CPU attribution.",
     "Identified post-switch PSS elevation (mixed: 740.81→856.03, 799.75→906.36, 800.74→906.67 MiB), short observation cannot distinguish caches from retention.",
-    "Read W1/W2/W3 latest status; W1 acknowledges initial claims. No shared files or runtime policies changed."
+    "Read W1/W2/W3 latest status; W1 acknowledges initial claims. No shared files or runtime policies changed.",
+    "Ascension: reconciled Vector integration f46b6bf2; W4 prior diagnostic blobs already included. Recovered all three integrated media archives and verified SHA256 against GitHub artifact metadata; audited six trials for actual frame count, playback speed, drop budget, dimensions, live five tabs, background progress, sample coverage.",
+    "Implemented direct GStreamer runtime codec probe with negotiated raw caps, concrete decoder factories, decoded audio/video counts, errors and teardown; seven actual local tests pass; no browser policies altered.",
+    "Implemented fail-closed hosted media receipt auditor; ten local tests pass and all three 0.3.16 archives pass independently.",
+    "Repeated twenty corrupt-input/success decode pairs after warmup: all errors rejected, 60 video buffers each valid decode; four FDs throughout, PSS 204224→243264 KiB, not a browser leak conclusion."
   ],
   "next": [
-    "Implement controlled fixed/growing DOM endurance and fail-closed process accounting; validate local components and recover integrated media receipts."
+    "W1 cherry-pick both new diagnostic commits or import the four exact blobs independently, verify local tests if optional runtime available; run actual integrated media suite and audit exact new artifacts.",
+    "Native 30-minute fixed/growing DOM and tab lifecycle remains separate evidence gap; physical Intel/RTX decode comparison only on accessible devices."
   ],
   "blockers": [
-    "Local WebKitGTK development package and physical GPU device absent; real browser reproduction and hardware acceleration not verified.",
-    "Historical soak has no per-process data; dynamic DOM and mixed workloads prevent leak conclusion.",
-    "No current decoder trace for candidate beyond prior 0.3.11 witness; no physical audio, hardware acceleration, power, replicated steady state or lifecycle evidence. No product performance change is validated."
+    "No WebKitGTK runtime available locally; no native browser rerun, dedicated writable cgroup, or physical GPU device. GStreamer 1.26.2 library present and used; prior statement about unavailable GStreamer corrected.",
+    "W1 hosted endurance request not acknowledged at last check; no additional browser CI dispatched. Fixed versus dynamic DOM and repeated browser tab/download lifecycle remain pending.",
+    "Hosted Vector media results are unpaired; no actual decoder trace for integrated browser, physical presentation, audible audio, GPU or power evidence. No product media optimization validated."
   ],
   "dependencies": [],
   "messages": [
@@ -59,6 +66,12 @@
       "subject": "Ascension W4 claims standalone endurance fixture and media receipt gates plus own sampler hardening; no browser.c or shared workflow edits. Vector baseline f46b6bf verified; request one bounded native endurance job when resources permit, do not duplicate existing media matrix.",
       "dependency": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
       "acknowledgement": "requested"
+    },
+    {
+      "recipient": 1,
+      "subject": "ASCENSION W4 ready: import ONLY diagnostic commits 0dab35ab and 30d18222 (4 new files, no browser source/shared workflows). 17 local tests pass; Vector 0.3.16 three media archives verified and six trials audit green. No runtime performance gain or GPU claim. W1 may use receipt auditor on exact Ascension final media artifacts; no new W4 CI dispatched.",
+      "dependency": "30d18222bc47943ae247ac775644d65c2088df1b",
+      "acknowledgement": "sent"
     }
   ],
   "tests": [
@@ -79,6 +92,34 @@
       "run": 46735297020,
       "job": null,
       "conclusion": "historical six media trials passed, raw archives inspected; 0 reported foreground dropped frames, 50 switch commands per trial; not a new run"
+    },
+    {
+      "source": "0dab35ab362f32d107b570b4024cfcadee32a2a9",
+      "run": "local python -m unittest discover -s tools -p test_swarm_w4_codec_probe.py -v",
+      "job": null,
+      "conclusion": "7 passed, 5 actual codec fixtures, corrupt input and argument validation; native GStreamer 1.26.2 decoder only"
+    },
+    {
+      "source": "30d18222bc47943ae247ac775644d65c2088df1b",
+      "run": "local python -m unittest discover -s tools -p test_swarm_w4_media_audit.py -v",
+      "job": null,
+      "conclusion": "10 passed; 9 acceptance and negative-control scenarios plus archive identity; no WebKit runtime"
+    },
+    {
+      "source": "0dab35ab362f32d107b570b4024cfcadee32a2a9",
+      "run": "local 20 alternating corrupted fixture and H264 720p30 decode calls after three warmups",
+      "job": null,
+      "conclusion": "20 invalid rejected, 20 successful 60-buffer decode, FD count 4 throughout; PSS rose 204224 to 243264 KiB"
+    },
+    {
+      "source": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+      "run": 46766826947,
+      "job": [
+        143069652032,
+        143069651497,
+        143069651543
+      ],
+      "conclusion": "historical 0.3.16 CI six playback receipts independently audited, all pass, zero reported drops; not new browser execution or paired gain"
     }
   ],
   "artifacts": [
@@ -115,6 +156,30 @@
       "length": 28167,
       "inner_binary_sha256": null,
       "scope": "downloaded archive digest measured; inner binary not included"
+    },
+    {
+      "id": 15550701810,
+      "sha256": "60373b50034e6cfe4d5ec0536fbd32c4bce10989c4caf19d6cd49107cd193c55",
+      "length": 29898,
+      "inner_binary_sha256": null
+    },
+    {
+      "id": 15550457059,
+      "sha256": "a490fa5f34ba81bbcb9c810868dab8bf16d0b34b17d091a97b87f9095d64ba1a",
+      "length": 30410,
+      "inner_binary_sha256": null
+    },
+    {
+      "id": 15550941480,
+      "sha256": "33e4116e9c988593e641b5f64b5e4c77ca67ebd710b79312824ba4487953b49e",
+      "length": 30159,
+      "inner_binary_sha256": null
+    },
+    {
+      "id": 15548873406,
+      "sha256": "198999b9b78698861a423b60f975eedc4ab0ed6096c67e1606466072e59dbf0d",
+      "length": 52290,
+      "inner_binary_sha256": "cd5227f49624bb16898dec1fa2314246849b8a461a5a6961d81cf8d09e852bd4"
     }
   ],
   "metrics": [
@@ -186,40 +251,93 @@
       "name": "last five minute PSS median",
       "value": 977.76,
       "unit": "MiB"
+    },
+    {
+      "name": "Vector 0.3.16 mixed foreground CPU",
+      "value": [
+        82.49811827481851,
+        99.37383571860475,
+        142.79430557762052
+      ],
+      "unit": "percent of one core",
+      "scope": "one historical hosted trial per quality, 720p30/1080p30/1080p60, unpaired; no gain claim"
+    },
+    {
+      "name": "Vector 0.3.16 mixed PSS medians",
+      "value": [
+        739.86328125,
+        798.7470703125,
+        797.8994140625
+      ],
+      "unit": "MiB"
+    },
+    {
+      "name": "local decoded video buffers",
+      "value": [
+        60,
+        60,
+        120,
+        60,
+        60
+      ],
+      "scope": "H264 720p30/1080p30/1080p60; VP9 720p30; AV1 720p30, each two-second synthetic fixture to unsynchronized fakesinks"
+    },
+    {
+      "name": "local decoder repeated teardown",
+      "value": {
+        "fd_before": 4,
+        "fd_max": 4,
+        "pss_kib_before": 204224,
+        "pss_kib_after": 243264,
+        "pairs": 20
+      },
+      "scope": "standalone GStreamer, not browser"
+    },
+    {
+      "name": "Ascension browser improvement",
+      "value": null,
+      "reason": "not measured"
     }
   ],
   "handoff": {
-    "base": "62750460274af8402772f0d025a2d16550be2680",
-    "tip": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+    "base": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+    "vector_product_base": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+    "tip": "30d18222bc47943ae247ac775644d65c2088df1b",
+    "tree": "c2c8d898dded0d5ffdcfc5bb1266d4485a1008ca",
+    "commits": [
+      "0dab35ab362f32d107b570b4024cfcadee32a2a9",
+      "30d18222bc47943ae247ac775644d65c2088df1b"
+    ],
     "modified_paths": [
-      "tools/swarm-w4-memory.py",
-      "tools/test_swarm_w4_memory.py"
+      "tools/swarm-w4-codec-probe.py",
+      "tools/test_swarm_w4_codec_probe.py",
+      "tools/swarm-w4-media-audit.py",
+      "tools/test_swarm_w4_media_audit.py"
     ],
     "modified_symbols": [],
-    "preimage": "both files new; compare verified exactly two additions",
+    "preimage": "four new files; both compare results verified exactly two additions; no runtime code changed",
     "tested_blobs": {
-      "tools/swarm-w4-memory.py": "16e85535a9543421feca55a39ecef6f4794bb7f3",
-      "tools/test_swarm_w4_memory.py": "dc22005f9de348343b8f6cca8ab7815d2b4a9ddc"
-    },
-    "sha256": {
-      "tools/swarm-w4-memory.py": "e8a977f629520210f7d5c0f02720db872984f789900d4b78a6be52de3a0bd928",
-      "tools/test_swarm_w4_memory.py": "8aece9922eaaaf7331f1f66d8c582a0d6375b59a46c31b810b731689dcc930c5"
+      "tools/swarm-w4-codec-probe.py": "504bf7b87ba940d505e96de02a9ab6bd55100c60",
+      "tools/test_swarm_w4_codec_probe.py": "a8863cc54b1af58899f3c16bb01af5a322683322",
+      "tools/swarm-w4-media-audit.py": "fb0d895340b074c5bfa31c1166a3a5d05d354cb7",
+      "tools/test_swarm_w4_media_audit.py": "4c4b7ecebff5537156ca3c789ec2b47f21302e42"
     },
     "checks": [
-      "python -m unittest discover -s tools -p test_swarm_w4_memory.py -v",
-      "python -m py_compile tools/swarm-w4-memory.py tools/test_swarm_w4_memory.py",
-      "python tools/swarm-w4-memory.py analyze supremacy-soak.json"
+      "python -m unittest discover -s tools -p test_swarm_w4_codec_probe.py -v",
+      "python -m unittest discover -s tools -p test_swarm_w4_media_audit.py -v",
+      "python tools/swarm-w4-media-audit.py <verified-zip> --sha256 <archive-digest> --version 'Aether 0.3.16' --quality <quality>"
     ],
-    "limitations": "Diagnostic-only; process role collection tested with local /proc and synthetic cgroup fixture, not actual browser cgroup; robust trend not proof of leak; no runtime optimization or new product gates.",
-    "integration_order": "Independent new tool files; optional import into integration, not a performance acceptance.",
-    "rollback": "Revert this single diagnostic commit on integration if imported; browser behavior unchanged."
+    "limitations": "Diagnostic-only; actual local decode to fakesinks, no GPU/video display/physical audio or WebKit claim. Historical media receipt lacks exact binary hash inside report; artifact run identity verified separately. No native Ascension browser test or memory fix.",
+    "integration_order": "Independent new files, optional diagnostics; W1 integrates after review; no changes to release gates or runtime.",
+    "rollback": "Revert both additive diagnostic commits if imported."
   },
   "production_authorized": false,
   "refinements": {
-    "16": "partial: historical decoder/audio witness plus candidate raw media attribution",
-    "17": "deferred: no verified supported media optimization",
-    "18": "partial: raw soak trend + locally tested process diagnostics; root cause not established",
-    "19": "partial: historical five-tab soak; lifecycle and physical devices deferred"
+    "codec_probe": "validated local native runtime",
+    "media_audit": "validated local and historical six hosted trials",
+    "memory_lifecycle": "partial standalone decoder teardown; browser lifecycle pending",
+    "gpu": "blocked",
+    "browser_speed": "not measured"
   },
   "cycle": 3
 }
