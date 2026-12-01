@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Controlled Linux full-renderer comparison. No sandbox overrides or user profiles."""
-import argparse, http.server, json, os, pathlib, platform, secrets, shutil, signal
+import argparse, errno, http.server, json, os, pathlib, platform, secrets, shutil, signal
 import statistics, subprocess, tempfile, threading, time, urllib.parse
 
 HERE=pathlib.Path(__file__).resolve().parent
@@ -61,12 +61,15 @@ def snapshot(sid,marker,known):
             role=types[0] if types else name
         except OSError:role="unknown"
         roles[(pid,born)]=role
-        memory=None
+        memory=None;pss_error=None;rss=None
         try:
             memory=int(next(x.split()[1] for x in (proc/"smaps_rollup").read_text().splitlines() if x.startswith("Pss:")))/1024
             pss+=memory*1024
-        except (OSError,StopIteration,ValueError):missing+=1
-        detail.append({"pid":pid,"starttime":born,"role":role,"pss_mib":memory,"cpu_ticks":ticks})
+        except (OSError,StopIteration,ValueError) as exc:
+            missing+=1;pss_error=errno.errorcode.get(getattr(exc,"errno",None),type(exc).__name__)
+        try:rss=int(next(x.split()[1] for x in (proc/"status").read_text().splitlines() if x.startswith("VmRSS:")))/1024
+        except (OSError,StopIteration,ValueError):pass
+        detail.append({"pid":pid,"starttime":born,"role":role,"pss_mib":memory,"pss_error":pss_error,"rss_mib":rss,"cpu_ticks":ticks})
     return current,pss/1024 if current and not missing else None,missing,roles,detail
 
 def summary(values):
@@ -75,10 +78,39 @@ def summary(values):
 def percentile(values,p):
     ordered=sorted(values);idx=(len(ordered)-1)*p;lo=int(idx);hi=min(lo+1,len(ordered)-1)
     return ordered[lo]+(ordered[hi]-ordered[lo])*(idx-lo)
+def alive_identity(pid,born):
+    try:
+        st=pathlib.Path(f"/proc/{pid}/stat").read_text().rsplit(")",1)[1].split()
+        return int(st[19])==born and st[0] not in ("Z","X")
+    except (OSError,ValueError,IndexError):return False
+
+def stop_trial(process,marker,known):
+    # Preserve PID birth identity. Re-scan after parent exits so late helpers
+    # are stopped before removing a profile. Never kill by browser name.
+    deadline=time.monotonic()+8
+    seen=set(known)
+    while time.monotonic()<deadline:
+        now,_,_,_,_=snapshot(process.pid,marker,seen);seen.update(now)
+        live=[(pid,born) for pid,born in now if alive_identity(pid,born)]
+        if not live:
+            try:process.wait(.2)
+            except subprocess.TimeoutExpired:pass
+            time.sleep(.15)
+            again,_,_,_,_=snapshot(process.pid,marker,seen)
+            if not any(alive_identity(*k) for k in again):return True
+            continue
+        sig=signal.SIGTERM if deadline-time.monotonic()>4 else signal.SIGKILL
+        for pid,born in live:
+            try:
+                if alive_identity(pid,born):os.kill(pid,sig)
+            except (ProcessLookupError,PermissionError):pass
+        time.sleep(.2)
+    return False
+
 def trial(server,label,binary,count,repeat,software=False):
     token=secrets.token_hex(16);marker=("AETHER_BENCH_TOKEN="+token).encode()
     with server.lock:server.token=token;server.receipts={}
-    with tempfile.TemporaryDirectory(prefix="aether-competitive-") as temp:
+    with tempfile.TemporaryDirectory(prefix="aether-competitive-",ignore_cleanup_errors=True) as temp:
         root=pathlib.Path(temp);env=dict(os.environ,AETHER_BENCH_TOKEN=token,NO_AT_BRIDGE="1")
         for key in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+key+"_HOME"]=str(root/key.lower())
         profile=root/"profile";profile.mkdir()
@@ -86,8 +118,8 @@ def trial(server,label,binary,count,repeat,software=False):
         if label.startswith("Aether"):cmd=[binary,*(['--software-rendering'] if software else []),"--open",url]
         elif label=="Firefox":cmd=[binary,"--no-remote","--profile",str(profile),"--new-window",url]
         else:cmd=[binary,"--user-data-dir="+str(profile),"--no-first-run","--no-default-browser-check","--window-size=1100,720",url]
-        result={"browser":label,"messages":count,"trial":repeat,"profile":"fresh isolated normal profile","status":"failed","samples":[]}
-        known=set();prev=None;prev_time=None
+        result={"launch_flags":[x for x in cmd[1:] if x.startswith('--') and not x.startswith('--user-data-dir') and not x.startswith('--profile')],"browser":label,"messages":count,"trial":repeat,"profile":"fresh isolated normal profile","status":"failed","samples":[]}
+        known=set();prev=None;prev_time=None;prev_phase=None
         with (root/"stderr").open("wb") as log:
             start=time.monotonic();p=subprocess.Popen(cmd,env=env,start_new_session=True,stdout=log,stderr=log)
             try:
@@ -99,14 +131,15 @@ def trial(server,label,binary,count,repeat,software=False):
                     if p.poll() is not None:raise RuntimeError(f"browser exited {p.returncode}")
                     now,pss,missing,roles,detail=snapshot(p.pid,marker,known);known.update(now);sample_time=time.monotonic()
                     phase="scroll" if "scroll" in receipts else "idle" if "ready" in receipts else "startup"
-                    complete=prev is not None and bool(now) and set(prev)==set(now)
+                    complete=prev is not None and bool(now) and set(prev)==set(now) and phase==prev_phase
                     cpu=(100*sum(max(0,t-prev[k]) for k,t in now.items())/os.sysconf("SC_CLK_TCK")/(sample_time-prev_time)) if complete else None
                     role_cpu={}
                     if complete:
                         for k,t in now.items():
                             role=roles[k];role_cpu[role]=role_cpu.get(role,0)+100*max(0,t-prev[k])/os.sysconf("SC_CLK_TCK")/(sample_time-prev_time)
-                    result["samples"].append({"phase":phase,"seconds":sample_time-start,"pss_mib":pss,"cpu_percent_one_core":cpu,"processes":len(now),"missing_pss":missing,"cpu_complete":complete,"role_cpu":role_cpu if complete else None,"process_detail":detail})
-                    prev=now;prev_time=sample_time;time.sleep(.4)
+                    rss=sum(x["rss_mib"] for x in detail) if detail and all(x["rss_mib"] is not None for x in detail) else None
+                    result["samples"].append({"rss_sum_mib":rss,"phase":phase,"seconds":sample_time-start,"pss_mib":pss,"cpu_percent_one_core":cpu,"processes":len(now),"missing_pss":missing,"cpu_complete":complete,"role_cpu":role_cpu if complete else None,"process_detail":detail})
+                    prev=now;prev_time=sample_time;prev_phase=phase;time.sleep(.4)
                 with server.lock:receipts=dict(server.receipts)
                 if "done" not in receipts or "ready" not in receipts or "scroll" not in receipts:raise RuntimeError("fixture deadline or missing receipts")
                 ready=receipts["ready"][1];done=receipts["done"][1];frames=done["frames_ms"]
@@ -115,7 +148,7 @@ def trial(server,label,binary,count,repeat,software=False):
                     frame_ms={f"p{int(pct*100)}":percentile(frames,pct) for pct in (.5,.95,.99)},late_over_25ms=sum(x>25 for x in frames),late_over_50ms=sum(x>50 for x in frames),frame_count=len(frames))
                 for phase in ("idle","scroll"):
                     items=[s for s in result["samples"] if s["phase"]==phase]
-                    for metric in ("pss_mib","cpu_percent_one_core"):
+                    for metric in ("pss_mib","rss_sum_mib","cpu_percent_one_core"):
                         vals=[s[metric] for s in items if s[metric] is not None]
                         # Each accepted sample covers unchanged attributed processes; require 80% coverage and >=5 samples.
                         result[phase+"_"+metric]=statistics.mean(vals) if len(vals)>=5 and len(vals)/max(1,len(items))>=.8 else None
@@ -123,16 +156,21 @@ def trial(server,label,binary,count,repeat,software=False):
                     result[phase+"_peak_pss_mib"]=max(valid) if len(valid)>=3 and len(valid)==len(items) else None
             except (RuntimeError,KeyError,ValueError,TypeError) as exc:result["error"]=str(exc)
             finally:
-                # Clean only our process session and positively identified helpers.
-                now,_,_,_,_=snapshot(p.pid,marker,known)
-                for pid,born in now:
-                    try:
-                        st=pathlib.Path(f"/proc/{pid}/stat").read_text().rsplit(")",1)[1].split()
-                        if int(st[19])==born:os.kill(pid,signal.SIGTERM)
-                    except (OSError,ValueError,IndexError):pass
-                try:p.wait(5)
-                except subprocess.TimeoutExpired:p.kill();p.wait()
-                # No user log/profile content is collected; this is a controlled fixture.
+                result["process_cleanup_ok"]=stop_trial(p,marker,known)
+                if not result["process_cleanup_ok"]:
+                    result["status"]="failed";result["error"]="isolated helper cleanup deadline"
+                try:p.wait(1)
+                except subprocess.TimeoutExpired:
+                    p.kill();p.wait()
+        # Explicitly retry the isolated profile removal after helpers exit.
+        # Retain the raw trial even on failure; never call a cleanup error a slow browser.
+        for retry in range(5):
+            try:shutil.rmtree(profile);break
+            except FileNotFoundError:break
+            except OSError:time.sleep(.25*(retry+1))
+        result["profile_cleanup_ok"]=not profile.exists()
+        if not result["profile_cleanup_ok"]:
+            result["status"]="failed";result["error"]="isolated profile cleanup deadline"
         if result["status"]!="passed":result["diagnostic"]= (root/"stderr").read_text(errors="replace")[-3000:].replace(token,"<fixture-token>")
         return result
 
@@ -151,8 +189,8 @@ def main():
     if args.only and args.only not in browsers:ap.error("requested real browser is not installed: "+args.only)
     versions={name:command_output([binary,"--version"]) for name,binary in browsers.items()}
     report={"schema":1,"versions":versions,"unavailable":[x for x in ("Firefox","Chrome","Chromium","Edge","Opera GX","Brave") if x not in browsers],
-        "environment":{"os":platform.platform(),"cpu":command_output(["lscpu"]),"ram":pathlib.Path("/proc/meminfo").read_text().splitlines()[0],"display":command_output(["xrandr","--current"]),"gpu":command_output(["glxinfo","-B"]),"webkit":command_output(["dpkg-query","-W","libwebkit2gtk-4.1-0"]),"commit":os.environ.get("GITHUB_SHA") or command_output(["git","rev-parse","HEAD"]),"run_id":os.environ.get("GITHUB_RUN_ID")},
-        "configuration":{"seed":0,"aether_software_policy":args.aether_software,"repeats":args.repeats,"messages":args.sizes,"fixed_scroll_viewport":[800,420],"idle_seconds":8,"scroll_seconds":5,"deadline_seconds":65,"threshold_memory_startup_pct":15,"threshold_late_frame_pct":20,"late_frame_threshold_ms":25,"scroll_method":"deterministic requestAnimationFrame programmatic scrolling; not physical wheel or input latency","limitations":"Fresh normal profiles, cold profile (not cold OS caches); ordinary networking available; first interactive fixture receipt is not chrome-ready time. Xvfb measurements are not physical refresh/GPU/power. Full process attribution best effort: session, descendants and inherited marker, inaccessible detached helpers may be missed. PSS/CPU sampling overhead not separately calibrated; CPU invalid for changed process membership. No GPU energy or physical input metrics."},"trials":[]}
+        "environment":{"logical_cpus":os.cpu_count(),"locale":command_output(["locale"]),"font":command_output(["fc-match","sans-serif"]),"os":platform.platform(),"cpu":command_output(["lscpu"]),"ram":pathlib.Path("/proc/meminfo").read_text().splitlines()[0],"display":command_output(["xrandr","--current"]),"gpu":command_output(["glxinfo","-B"]),"webkit":command_output(["dpkg-query","-W","libwebkit2gtk-4.1-0"]),"commit":os.environ.get("GITHUB_SHA") or command_output(["git","rev-parse","HEAD"]),"run_id":os.environ.get("GITHUB_RUN_ID")},
+        "configuration":{"seed":0,"aether_software_policy":args.aether_software,"repeats":args.repeats,"messages":args.sizes,"fixed_scroll_viewport":[800,420],"idle_seconds":8,"scroll_seconds":5,"deadline_seconds":65,"threshold_memory_startup_pct":15,"threshold_late_frame_pct":20,"late_frame_threshold_ms":25,"scroll_method":"deterministic requestAnimationFrame programmatic scrolling; not physical wheel or input latency","limitations":"Fresh normal profiles, cold profile (not cold OS caches); ordinary networking available; first interactive fixture receipt is not chrome-ready time. Xvfb measurements are not physical refresh/GPU/power. Full process attribution best effort: session, descendants and inherited marker, inaccessible detached helpers may be missed. PSS/CPU sampling overhead not separately calibrated; CPU invalid for changed process membership. RSS sum is a separate diagnostic, double-counts shared pages and never replaces PSS; unreadable PSS stays null with errno. Cross-phase CPU deltas excluded. Cleanup failure preserves raw receipts and is not a browser speed result. No GPU energy or physical input metrics."},"trials":[]}
     server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Fixture);server.lock=threading.Lock();server.token=None;server.receipts={}
     threading.Thread(target=server.serve_forever,daemon=True).start()
     output=pathlib.Path(args.output)
@@ -174,7 +212,7 @@ def main():
                 runs=[t for t in report["trials"] if t["browser"]==name and t["messages"]==count]
                 passed=[t for t in runs if t["status"]=="passed"]
                 metrics={}
-                for metric in ("first_interactive_page_ms","idle_pss_mib","scroll_pss_mib","idle_cpu_percent_one_core","scroll_cpu_percent_one_core","late_over_25ms","late_over_50ms"):
+                for metric in ("first_interactive_page_ms","idle_pss_mib","scroll_pss_mib","idle_rss_sum_mib","scroll_rss_sum_mib","idle_cpu_percent_one_core","scroll_cpu_percent_one_core","late_over_25ms","late_over_50ms"):
                     vals=[t[metric] for t in passed if t.get(metric) is not None]
                     metrics[metric]={"valid_trials":len(vals),"stats":summary(vals)}
                 role_rows={}

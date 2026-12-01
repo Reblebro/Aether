@@ -1,7 +1,7 @@
 name: Weightless six-browser comparison
 on:
   push:
-    branches: [weightless/all-browsers]
+    branches: [zero-drag/competitors]
   workflow_dispatch:
 permissions:
   contents: read
