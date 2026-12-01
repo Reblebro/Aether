@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-quadrant-01",
   "worker": 2,
-  "state": "blocked",
-  "updated_utc": "2026-12-01T23:17:18.692Z",
-  "revision": 8,
+  "state": "working",
+  "updated_utc": "2026-12-01T23:32:28.129Z",
+  "revision": 9,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w2",
   "code_head": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
@@ -42,13 +42,11 @@
     "Compared prior passing run 46752660162 with red gate; both native Ctrl+V delivered trusted empty text, prior explicit fallback delivered pixel-exact PNG both normal/private. Added sanitized failure classification and lifecycle traces; fixed compiler warning from trace line.",
     "Native diagnostic proved missing captured JS state, not an expired five-second timer or failed PNG read. Exact reason for state disappearance still unresolved (focus cancellation versus isolated-world lifetime).",
     "Located upstream WebKitGTK bug 325114, fixed 321801@main/4b76c46dfef5 and 2.54 backport a177813af8c85c78f2cb32b5381953bc16ad8443. Official WebKitGTK 2.54.1 release notes explicitly list in-memory clipboard image support. Runner 2.52.6 native trusted empty events are consistent with upstream defect; newer engine not yet tested. Added delayed mixed-MIME GTK owner C fixture source (not yet compiled).",
-    "Resumed after message-stream interruption. Reverified upstream bug 325114 and official 2.54.1 release notes; staged extended mixed MIME, delayed focus, concurrent shortcut, same-URI reload and tab-destruction fixture with native callback cleanup witnesses. Four local extracted Python synchronization-helper checks passed."
+    "Resumed after message-stream interruption. Reverified upstream bug 325114 and official 2.54.1 release notes; staged extended mixed MIME, delayed focus, concurrent shortcut, same-URI reload and tab-destruction fixture with native callback cleanup witnesses. Four local extracted Python synchronization-helper checks passed.",
+    "Ascension: verified Latest v0.2.13, newest preview v0.3.14-preview.1, W1 integration f46b6bf2 seven product gates green with historical fallback. Prior world-retention run cancelled during apt dependency fetch, no compile or runtime test."
   ],
   "next": [
-    "Inspect run 46766919717 job 143069979484 conclusion/logs. If installation times out, classify infrastructure failure; rerun one bounded compatible runner job only after this one ends.",
-    "If retained world succeeds, consolidate extended fixture into compatibility-fixture.py, compile tools/swarm-w2-clipboard-owner.c with GTK3 and run mixed/delayed/native focus-race regression on exact candidate. If state still missing or cancellation occurs, diagnose from fixed reason code; keep historical passing fallback.",
-    "Verify native image support on an officially supported patched engine; no package mixing or sandbox bypass.",
-    "Only after native green and reviewed diff, send W1 product-only import; do not import staged duplicate fixture or lane CI into integrated runtime."
+    "Rerun one bounded native compatibility workflow with expanded fixture on existing supported 26.04 sandbox runner; capture dependency receipts and classified JS errors."
   ],
   "blockers": [
     "Native replacement not accepted: prior two-phase patch failed with AETHER_PASTE_STATE_MISSING; world-retention hypothesis awaits native evidence.",
@@ -118,6 +116,12 @@
     {
       "recipient": 1,
       "subject": "Resumed W2: extended delayed-race test source staged, four helper checks passed, native world-retention run still in runner dependency installation. Keep W2 runtime excluded until exact green evidence.",
+      "dependency": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Ascension: Latest v0.2.13 confirmed; W2 retains existing lane. Rerunning one native gate after infrastructure cancellation. User authorizes W1 alone to publish stable after mandatory gates, not W2.",
       "dependency": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
       "acknowledgement": "sent"
     }
@@ -213,6 +217,13 @@
           "conclusion": null
         }
       ]
+    },
+    {
+      "source": "76cdbd77ea17524bbe8b6baf1b3e76dac7c938db",
+      "run": 46766919717,
+      "job": 143069979484,
+      "conclusion": "cancelled",
+      "observation": "9 minute job timeout during apt; no browser build/test or artifact"
     }
   ],
   "artifacts": [
@@ -287,5 +298,5 @@
     "rollback": "Do not import W2 runtime; current integration retains known historical fallback. If later imported and regression occurs, revert only scoped W2 patch."
   },
   "production_authorized": false,
-  "cycle": 2
+  "cycle": 3
 }
