@@ -74,7 +74,7 @@ static gboolean update_is_installed(void){
 }
 static GSubprocess *update_spawn(const char *mode,GError **error){
  gchar pid[32];g_snprintf(pid,sizeof pid,"%ld",(long)getpid());
- const gchar *args[16]={"python3","-B","-E","-s","-c",update_script,update_root,mode,pid,NULL};int n=9;
+ const gchar *args[16]={"python3","-B","-I","-c",update_script,update_root,mode,pid,NULL};int n=8;
  if(!strcmp(mode,"restart")){if(software_rendering)args[n++]="--software-rendering";if(calibrated_text)args[n++]="--calibrated-text";args[n]=NULL;}
  return g_subprocess_newv(args,!strcmp(mode,"restart")?(G_SUBPROCESS_FLAGS_STDOUT_SILENCE|G_SUBPROCESS_FLAGS_STDERR_SILENCE):(G_SUBPROCESS_FLAGS_STDOUT_PIPE|G_SUBPROCESS_FLAGS_STDERR_SILENCE),error);
 }
@@ -96,11 +96,16 @@ static void update_geometry(GtkWidget *widget,GtkWidget *toplevel,const char *na
   fprintf(stderr,"AETHER_UPDATE_POINT %s %d %d\n",name,ox+x+gtk_widget_get_allocated_width(widget)/2,oy+y+gtk_widget_get_allocated_height(widget)/2);
  }
 }
+static gboolean update_confirm_point(gpointer data){
+ GtkWidget *dlg=data;
+ if(gtk_widget_get_mapped(dlg))update_geometry(gtk_dialog_get_widget_for_response(GTK_DIALOG(dlg),GTK_RESPONSE_OK),dlg,"confirm");
+ return G_SOURCE_REMOVE;
+}
 static int update_confirm(void){
  GtkWidget *dlg=gtk_message_dialog_new(GTK_WINDOW(window),GTK_DIALOG_MODAL,GTK_MESSAGE_WARNING,GTK_BUTTONS_OK_CANCEL,"%s","Restart Aether to install the verified update? Tab addresses are saved, but unsent forms and page state may be lost.");
  gtk_dialog_set_default_response(GTK_DIALOG(dlg),GTK_RESPONSE_CANCEL);
  gtk_widget_show_all(dlg);
- update_geometry(gtk_dialog_get_widget_for_response(GTK_DIALOG(dlg),GTK_RESPONSE_OK),dlg,"confirm");
+ if(renderer_report)g_timeout_add_full(G_PRIORITY_DEFAULT,350,update_confirm_point,g_object_ref(dlg),g_object_unref);
  int response=gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);return response==GTK_RESPONSE_OK;
 }
 static void update_result(GObject *object,GAsyncResult *res,gpointer data){

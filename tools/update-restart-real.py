@@ -57,6 +57,7 @@ def main():
                     # Trusted click of actual native header button.
                     x("mousemove",*restart,"click","1")
                     confirm=wait(lambda:point("confirm"),15)
+                    time.sleep(.15)
                     x("mousemove",*confirm,"click","1")
                     assert process.wait(25)==0
                     wait(lambda:(root/a.ACTIVE).exists(),90)
