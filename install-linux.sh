@@ -2,9 +2,9 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 [[ $EUID != 0 ]] || { echo 'Run as your regular desktop user, not root.'; exit 1; }
-if ! command -v python3 >/dev/null || ! command -v cc >/dev/null || ! command -v make >/dev/null || ! command -v pkg-config >/dev/null || ! pkg-config --exists gtk+-3.0 || ! dpkg-query -W -f='${Status}' libwebkit2gtk-4.1-0 2>/dev/null | grep -q 'install ok installed'; then
+if ! command -v curl >/dev/null || ! command -v python3 >/dev/null || ! command -v cc >/dev/null || ! command -v make >/dev/null || ! command -v pkg-config >/dev/null || ! pkg-config --exists gtk+-3.0 || ! dpkg-query -W -f='${Status}' libwebkit2gtk-4.1-0 2>/dev/null | grep -q 'install ok installed'; then
   sudo apt-get update
-  sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0
+  sudo apt-get install -y build-essential pkg-config python3 curl libgtk-3-dev libwebkit2gtk-4.1-0
 fi
 make clean
 make core-test all
