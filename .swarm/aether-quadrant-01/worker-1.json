@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "session": "aether-quadrant-01",
+  "worker": 1,
+  "state": "working",
+  "updated_utc": "2026-12-01T22:43:37.615Z",
+  "revision": 1,
+  "base_commit": "62750460274af8402772f0d025a2d16550be2680",
+  "code_branch": "swarm/aether-quadrant-01/w1",
+  "code_head": "62750460274af8402772f0d025a2d16550be2680",
+  "owned_files": [
+    "update_aether.py",
+    "managed_activation.py",
+    "test_update_aether.py",
+    "test_managed_activation.py",
+    "update_ui.h",
+    "install-linux.sh",
+    "windows/Updates.cs",
+    "windows/installer.iss",
+    ".github/workflows/"
+  ],
+  "owned_symbols": [],
+  "goal": "Verify successive approved updates, abnormal recovery and exact combined delivery",
+  "done": [
+    "Verified immutable commit and tree; created W1 code/status/integration branches"
+  ],
+  "next": [
+    "Review activation transaction and updater tests; implement scoped recovery fix"
+  ],
+  "blockers": [],
+  "dependencies": [],
+  "messages": [
+    {
+      "recipient": "all",
+      "subject": "Base verified; W1 owns update/package and shared workflows; use fixed status refs",
+      "dependency": "62750460274af8402772f0d025a2d16550be2680",
+      "acknowledgement": "unknown"
+    }
+  ],
+  "tests": [],
+  "artifacts": [],
+  "metrics": [],
+  "handoff": null,
+  "production_authorized": false
+}
