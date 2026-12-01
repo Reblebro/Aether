@@ -1,7 +1,7 @@
 name: Cross-platform candidate
 on:
   push:
-    branches: [cross-platform/windows-preview, zero-drag/0.3.9, photon/0.3.10, apex/0.3.11, inertia/0.3.12]
+    branches: [cross-platform/windows-preview, zero-drag/0.3.9, photon/0.3.10, apex/0.3.11, inertia/0.3.12, hotfix/0.3.13]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -74,7 +74,7 @@ jobs:
           xvfb-run -a python3 -u tools/live-fixture.py --software-rendering
       - name: Verify actual staged activation from previous version
         run: |
-          git worktree add --detach "$RUNNER_TEMP/aether-activation-before" a7fe06b4922f5c88ba42b9c73fc829f44af94a79
+          git worktree add --detach "$RUNNER_TEMP/aether-activation-before" 7ed28bf625fa04945c9f0357ae5e4e7c7a75434f
           make -C "$RUNNER_TEMP/aether-activation-before" all
           xvfb-run -a python3 -u tools/activation-real.py "$RUNNER_TEMP/aether-activation-before/aether" ./aether
       - uses: actions/upload-artifact@v4
