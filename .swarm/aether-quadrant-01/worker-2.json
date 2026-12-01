@@ -2,17 +2,18 @@
   "schema": 1,
   "session": "aether-quadrant-01",
   "worker": 2,
-  "state": "working",
-  "updated_utc": "2026-12-01T23:10:52.772Z",
-  "revision": 7,
+  "state": "blocked",
+  "updated_utc": "2026-12-01T23:17:18.692Z",
+  "revision": 8,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w2",
-  "code_head": "53d8d05caa11cfd2daabb3d983826c742765b5c2",
+  "code_head": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
   "owned_files": [
     "tools/compatibility-fixture.py",
     "tools/test_swarm_w2_paste.py",
     ".github/workflows/swarm-w2-clipboard.yml (unique lane-specific test only)",
-    "tools/swarm-w2-clipboard-owner.c"
+    "tools/swarm-w2-clipboard-owner.c",
+    "tools/swarm-w2-extended-fixture.py"
   ],
   "owned_symbols": [
     "browser.c: ImagePaste",
@@ -40,14 +41,21 @@
     "Vector reconciled four status records, actual heads and integration; read native failed run logs. Capture, clipboard request and PNG encoding reached, dispatch JS rejected; no native image event, native trusted empty text event observed.",
     "Compared prior passing run 46752660162 with red gate; both native Ctrl+V delivered trusted empty text, prior explicit fallback delivered pixel-exact PNG both normal/private. Added sanitized failure classification and lifecycle traces; fixed compiler warning from trace line.",
     "Native diagnostic proved missing captured JS state, not an expired five-second timer or failed PNG read. Exact reason for state disappearance still unresolved (focus cancellation versus isolated-world lifetime).",
-    "Located upstream WebKitGTK bug 325114, fixed 321801@main/4b76c46dfef5 and 2.54 backport a177813af8c85c78f2cb32b5381953bc16ad8443. Official WebKitGTK 2.54.1 release notes explicitly list in-memory clipboard image support. Runner 2.52.6 native trusted empty events are consistent with upstream defect; newer engine not yet tested. Added delayed mixed-MIME GTK owner C fixture source (not yet compiled)."
+    "Located upstream WebKitGTK bug 325114, fixed 321801@main/4b76c46dfef5 and 2.54 backport a177813af8c85c78f2cb32b5381953bc16ad8443. Official WebKitGTK 2.54.1 release notes explicitly list in-memory clipboard image support. Runner 2.52.6 native trusted empty events are consistent with upstream defect; newer engine not yet tested. Added delayed mixed-MIME GTK owner C fixture source (not yet compiled).",
+    "Resumed after message-stream interruption. Reverified upstream bug 325114 and official 2.54.1 release notes; staged extended mixed MIME, delayed focus, concurrent shortcut, same-URI reload and tab-destruction fixture with native callback cleanup witnesses. Four local extracted Python synchronization-helper checks passed."
   ],
   "next": [
-    "Inspect exact world-retention native run 46766919717; mixed payload and focus-race fixture source staged independently; native patched-engine comparison requires supported runtime availability."
+    "Inspect run 46766919717 job 143069979484 conclusion/logs. If installation times out, classify infrastructure failure; rerun one bounded compatible runner job only after this one ends.",
+    "If retained world succeeds, consolidate extended fixture into compatibility-fixture.py, compile tools/swarm-w2-clipboard-owner.c with GTK3 and run mixed/delayed/native focus-race regression on exact candidate. If state still missing or cancellation occurs, diagnose from fixed reason code; keep historical passing fallback.",
+    "Verify native image support on an officially supported patched engine; no package mixing or sandbox bypass.",
+    "Only after native green and reviewed diff, send W1 product-only import; do not import staged duplicate fixture or lane CI into integrated runtime."
   ],
   "blockers": [
-    "Native dispatch JS rejects after clipboard retrieval; cause not yet classified. Do not integrate red patch.",
-    "Local GTK/WebKit development libraries absent."
+    "Native replacement not accepted: prior two-phase patch failed with AETHER_PASTE_STATE_MISSING; world-retention hypothesis awaits native evidence.",
+    "Run 46766919717 has not reached build/test; package installation still in progress at last observed checkpoint.",
+    "Local environment lacks GTK3/WebKit development libraries; expanded fixture has not been compiled/executed natively.",
+    "Native ordinary image paste on WebKitGTK 2.52.6 not supported by observed fixture; upstream 2.54.1 fix not yet tested in Aether.",
+    "Actual ChatGPT upload, public OAuth provider compatibility and owner account login remain unverified."
   ],
   "dependencies": [
     {
@@ -106,6 +114,12 @@
       "subject": "Native Ctrl+V likely upstream engine regression; evaluate supported patched WebKitGTK 2.54.1+ in matched environment. No security bypass or package mixing. 2.54 changes compositor, so rebaseline performance.",
       "dependency": "https://bugs.webkit.org/show_bug.cgi?id=325114; https://webkitgtk.org/2026/10/02/webkitgtk2.54.1-released.html",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Resumed W2: extended delayed-race test source staged, four helper checks passed, native world-retention run still in runner dependency installation. Keep W2 runtime excluded until exact green evidence.",
+      "dependency": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
+      "acknowledgement": "sent"
     }
   ],
   "tests": [
@@ -142,6 +156,63 @@
       "conclusion": "failure",
       "kind": "native GTK/WebKit 2.52.6",
       "observation": "21 mock pass; capture complete; image/png 92 bytes age_us=1085287; dispatch reason AETHER_PASTE_STATE_MISSING error_code=699; released."
+    },
+    {
+      "source": "76cdbd77ea17524bbe8b6baf1b3e76dac7c938db",
+      "kind": "mock DOM",
+      "conclusion": "passed",
+      "cases": 21,
+      "run": null,
+      "job": null,
+      "limits": "Connector JS runtime; not native GTK."
+    },
+    {
+      "source": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
+      "kind": "local extracted Python synchronization helper checks",
+      "conclusion": "passed",
+      "cases": 4,
+      "run": null,
+      "job": null,
+      "limits": "Ordered subprocess pipe milestones, rejection of error marker, stale cleanup rejection, current cleanup marker. Not full-file compile or native browser."
+    },
+    {
+      "source": "76cdbd77ea17524bbe8b6baf1b3e76dac7c938db",
+      "kind": "native isolated-world retention test",
+      "run": 46766919717,
+      "job": 143069979484,
+      "conclusion": "pending",
+      "observation": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Run set -eux",
+          "status": "pending",
+          "conclusion": null
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "status": "pending",
+          "conclusion": null
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "pending",
+          "conclusion": null
+        }
+      ]
     }
   ],
   "artifacts": [
@@ -152,7 +223,69 @@
     }
   ],
   "metrics": [],
-  "handoff": null,
+  "handoff": {
+    "base": "62750460274af8402772f0d025a2d16550be2680",
+    "tip": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
+    "tree": "e9428f5a1dbbbb82b62c7bad77c1f5155eede5fc",
+    "files": [
+      {
+        "path": ".github/workflows/swarm-w2-clipboard.yml",
+        "blob": "8109887ee3852244981ce105c9ab6510cca74edf",
+        "status": "added",
+        "additions": 41,
+        "deletions": 0
+      },
+      {
+        "path": "browser.c",
+        "blob": "0b8f84c90e7abbcde7bdee43dd8f7a2354bfa87f",
+        "status": "modified",
+        "additions": 65,
+        "deletions": 14
+      },
+      {
+        "path": "tools/compatibility-fixture.py",
+        "blob": "9666f5b4d28a7d139aa39fff10e43358a70564bb",
+        "status": "modified",
+        "additions": 86,
+        "deletions": 14
+      },
+      {
+        "path": "tools/swarm-w2-clipboard-owner.c",
+        "blob": "ce4d4053e06fcaaf684547fce373b7532cec3fc2",
+        "status": "added",
+        "additions": 40,
+        "deletions": 0
+      },
+      {
+        "path": "tools/swarm-w2-extended-fixture.py",
+        "blob": "d834b9a4bca9134e63843600054ddffc7a8eb3a1",
+        "status": "added",
+        "additions": 317,
+        "deletions": 0
+      },
+      {
+        "path": "tools/test_swarm_w2_paste.py",
+        "blob": "fd0d86d188cffb8d8150c5fd0b7b4d2b832b1107",
+        "status": "added",
+        "additions": 10,
+        "deletions": 0
+      }
+    ],
+    "verified_browser_preimage": "ba3c99eec953403f72266e5fc77221d2cd9b7e75",
+    "candidate_runtime_commit": "76cdbd77ea17524bbe8b6baf1b3e76dac7c938db",
+    "native_run": 46766919717,
+    "native_job": 143069979484,
+    "safe_to_integrate": false,
+    "checks": [
+      "make all",
+      "python3 tools/test_swarm_w2_paste.py",
+      "cc -std=c11 -Wall -Wextra -Werror tools/swarm-w2-clipboard-owner.c -o /tmp/swarm-w2-owner $(pkg-config --cflags --libs gtk+-3.0)",
+      "AETHER_W2_OWNER=/tmp/swarm-w2-owner python3 -u tools/swarm-w2-extended-fixture.py (within ordinary-user Xvfb/openbox, sandbox enabled)"
+    ],
+    "limitations": "Expanded fixture staged separately to avoid canceling active run; native helper/build/extended fixture not yet executed. No W2 native fix accepted.",
+    "integration_order": "Retain historical fallback on integration. After green native result, review and import only scoped product/test diff, excluding lane-only CI and duplicate staged fixture.",
+    "rollback": "Do not import W2 runtime; current integration retains known historical fallback. If later imported and regression occurs, revert only scoped W2 patch."
+  },
   "production_authorized": false,
   "cycle": 2
 }
