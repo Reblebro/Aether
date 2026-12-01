@@ -1,0 +1,91 @@
+name: Inertia exact parent and rival attribution
+on:
+  push:
+    branches: [inertia/matched-attribution]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-3-dev
+      - run: |
+          make all
+          sha256sum aether > inertia.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inertia-attribution-binary
+          path: |
+            aether
+            inertia.sha256
+  paired:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        workload: [Parents, Edge, 'Opera GX', Profile]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: inertia-attribution-binary
+          path: candidate
+      - run: sudo apt-get update && sudo apt-get install -y python3 libgtk-3-0t64 libwebkit2gtk-4.1-0 xvfb xauth openbox mesa-utils x11-xserver-utils curl gnupg
+      - name: Install actual branded rival
+        if: matrix.workload == 'Edge' || matrix.workload == 'Opera GX'
+        env:
+          RIVAL: ${{ matrix.workload }}
+        run: bash tools/competitor-install.sh "$RIVAL"
+      - name: Optional profiler, no permission changes
+        if: matrix.workload == 'Profile'
+        run: |
+          sudo apt-get install -y linux-tools-common linux-tools-generic || true
+          command -v perf || true
+          cat /proc/sys/kernel/perf_event_paranoid
+      - name: Verify exact binaries and sandbox
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          (cd candidate && sha256sum -c inertia.sha256)
+          gh run download 46690545050 -n linux-candidate -D "$RUNNER_TEMP/apex"
+          gh run download 46607442558 -n linux-candidate -D "$RUNNER_TEMP/photon"
+          echo '32e13d0c72d503e2595254faf72d35b531ce9f6e9e30c1e10b176582e6be231b  aether-linux-x86_64' | (cd "$RUNNER_TEMP/apex" && sha256sum -c)
+          echo 'b79f79a8b9504b7acc267d36c6477cd59593420763cd88e49b024bf85f7abf54  aether-linux-x86_64' | (cd "$RUNNER_TEMP/photon" && sha256sum -c)
+          chmod 700 candidate/aether "$RUNNER_TEMP/apex/aether-linux-x86_64" "$RUNNER_TEMP/photon/aether-linux-x86_64"
+          python3 -m py_compile tools/photon-competitive.py
+      - name: Exact matched trials
+        env:
+          WORKLOAD: ${{ matrix.workload }}
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/inertia-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            args=(--aether ./candidate/aether --aether-software --baseline "$RUNNER_TEMP/apex/aether-linux-x86_64" --baseline-software)
+            case "$WORKLOAD" in
+              Parents) args+=(--photon "$RUNNER_TEMP/photon/aether-linux-x86_64" --aether-only --repeats 5 --sizes 30 1500);;
+              Profile) args+=(--aether-only --repeats 1 --sizes 30 --profile);;
+              *) args+=(--only "$WORKLOAD" --repeats 5 --sizes 30);;
+            esac
+            python3 -u tools/photon-competitive.py "${args[@]}"
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inertia-${{ matrix.workload }}
+          path: competitive-results.json
+          if-no-files-found: error
