@@ -3,11 +3,11 @@
   "session": "aether-quadrant-01",
   "worker": 3,
   "state": "working",
-  "updated_utc": "2026-12-01T23:04:41.471Z",
-  "revision": 3,
+  "updated_utc": "2026-12-01T23:34:40.798Z",
+  "revision": 4,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w3",
-  "code_head": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
+  "code_head": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
   "owned_files": [
     "tests/swarm_w3_text_analysis.py",
     "tools/swarm-w3-vector.py",
@@ -20,17 +20,22 @@
     "Verified all six original archive SHA256s and inspected raw receipts",
     "Five valid idle pairs: median CPU seconds 0.383528 to 0.324673; 15.3457% reduction, median pair reduction 18.6499%; all five heartbeats matched",
     "Raw text report: all ten candidate trials contain failed perf profiling attempt receipts, zero baseline trials do; zero clean pairs after audit, despite twenty fixture passes",
-    "Implemented paired evidence audit, tested raw artifact, synthetic validator mutations, digest rejection and Python compilation; remote blob matches local tested source"
+    "Implemented paired evidence audit, tested raw artifact, synthetic validator mutations, digest rejection and Python compilation; remote blob matches local tested source",
+    "Ascension: latest stable verified v0.2.13; Vector run 46767243114 completed red, original artifact SHA256 independently checked",
+    "Root cause: trial(profile=False) later assigns profile=root/profile directory, making profiling condition true; candidate binary name is targetable while old-aether not matched; guard intercepted all 15 candidate launches",
+    "Scoped two-line semantic correction of frozen harness applied only after exact blob check, to temporary copy; executed source hash recorded, all original workload and receipt gates retained",
+    "10 local unittest cases passed including boolean/path collision regression and strict preimage; py_compile passed; remote blob hashes matched local tested files"
   ],
   "next": [
-    "W1: rerun clean exact-binary text pairs with profiling disabled and verified receipts; profile separately, matched arms; include 5000+ messages and trusted input tails",
-    "W3: investigate native shell presentation/source-level hot path with supported instrumentation; retain product baseline until verified"
+    "Inspect clean rerun 46771030933, job/artifact and raw receipts; do not infer result from trigger",
+    "If gate passes, use measured attribution to propose one bounded runtime intervention with W1's shared-symbol delegation; compare exact candidate/parent; retain previous runtime if not measured",
+    "Trusted keyboard input p95/p99, competitors, real laptop hardware remain separate unmeasured"
   ],
   "blockers": [
-    "Native GTK3/WebKit development packages unavailable in local sandbox; no new browser runtime test",
-    "Historical perf attempts blocked by host perf_event_paranoid=4; no security setting change",
-    "Raw text receipt contradicts profile_only=false; cannot attribute overhead or cause to particular code path without controlled rerun",
-    "No matched current Edge/GX or trusted input p99 evidence"
+    "Vector 46767243114: 15 candidate trials aborted by profiling guard; 15 baseline trials passed; zero eligible pairs, not a browser failure",
+    "Replacement native run in progress, not yet validated",
+    "GTK/WebKit development libraries absent locally, no physical device or competitor access",
+    "No shared browser.c symbol delegation for runtime optimization yet; request W1 review only after clean evidence"
   ],
   "dependencies": [
     "Worker 1 owns shared CI configuration; request clean native rerun, no cross-lane edits"
@@ -59,6 +64,18 @@
       "subject": "Acknowledged media process attribution; no shared render changes planned until clean text receipts.",
       "dependency": "b4875233c609c79b60fe4cc96b3e096997fb1438",
       "acknowledgement": "acknowledged"
+    },
+    {
+      "recipient": 1,
+      "subject": "Ascension: verified latest v0.2.13; W3 fixed root profiling flag/path shadow bug in native benchmark harness, ten local tests passed. Vector red was a benchmark bug; 0 eligible pairs. New exact run 46771030933 in progress. Do not claim new CPU gain or include lane-only CI as product.",
+      "dependency": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
+      "acknowledgement": "unknown"
+    },
+    {
+      "recipient": 1,
+      "subject": "W3 requests narrow shared-source delegation only after clean run reveals actionable shell bottleneck; current release should not be blocked by an unmeasured optimization beyond mandatory gates. Previous diagnostic-only audit already included according to W1 status.",
+      "dependency": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
+      "acknowledgement": "unknown"
     }
   ],
   "tests": [
@@ -86,6 +103,25 @@
       "source": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
       "conclusion": "PASS Python compile; 8 audit assertions incl synthetic mutations; CLI rejects wrong archive digest; raw artifact zero eligible pairs",
       "blob_sha": "9fcf3512311e130dc5c7bb74189d59172a05efbb"
+    },
+    {
+      "source": "358d4875d3d03cdcbd3cb4e702b92c2474760287",
+      "run": 46767243114,
+      "job": 143071110842,
+      "conclusion": "failure",
+      "artifact": 15551585857,
+      "observation": "15 baseline trials passed; 15 candidate trials stopped at profiling audit hook; all workloads retained, zero clean pairs"
+    },
+    {
+      "source": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
+      "kind": "local",
+      "command": "python -m unittest discover -s tools -p test_swarm_w3_vector.py -v; python -m py_compile tools/swarm-w3-vector.py tools/test_swarm_w3_vector.py",
+      "conclusion": "10 passed; compile passed; exact remote blob identities match local git hash-object"
+    },
+    {
+      "source": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
+      "run": 46771030933,
+      "conclusion": "in_progress"
     }
   ],
   "artifacts": [
@@ -118,6 +154,12 @@
       "id": 15533989006,
       "sha256": "952decd5bc9440cfe8403ec43e081050f479c8251c432f0e57c8ee53738976e5",
       "length": 1976
+    },
+    {
+      "id": 15551585857,
+      "sha256": "7380f3c06b0e473f75a64e87b9f5a4a67b12dde8505ce3fdc2c9581943fecb07",
+      "length": 135433,
+      "verified": true
     }
   ],
   "metrics": [
@@ -136,25 +178,39 @@
     {
       "name": "eligible clean historical text pairs",
       "value": 0
+    },
+    {
+      "name": "Vector eligible pairs",
+      "value": 0
+    },
+    {
+      "name": "Ascension new product CPU/latency improvement",
+      "value": "not measured"
     }
   ],
   "handoff": {
     "base": "62750460274af8402772f0d025a2d16550be2680",
-    "tip": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
+    "tip": "90c6f9c1a6d850bf0ffa55116550b30f5fc629d6",
+    "tree": "9cce5b99a1f377b40d4db331a71a94ccb455681a",
     "modified_paths": [
-      "tests/swarm_w3_text_analysis.py"
+      "tools/swarm-w3-vector.py",
+      "tools/test_swarm_w3_vector.py"
     ],
-    "modified_symbols": [],
-    "preimage": "path absent at common base; new blob 9fcf3512311e130dc5c7bb74189d59172a05efbb",
-    "patch_sha256": "b0abe0a2c4dfdee1b1b0db30ae4e6b1d8290c7257789a70001aba0b79a35732d",
+    "preimages": {
+      "tools/swarm-w3-vector.py": "fe122d426b6f6d10e8f7d8b4ab1211741d552299",
+      "tools/test_swarm_w3_vector.py": "0cdd28b231fbc55024c10ac5c66fc9cdf7d5fe77"
+    },
+    "blobs": {
+      "tools/swarm-w3-vector.py": "b67b182c7c81c5575219e1e0af0a8c79027352ea",
+      "tools/test_swarm_w3_vector.py": "8ac6261dd56db391f5f9266c4cd304219b9f4484"
+    },
     "reproducible_checks": [
-      "python3 -m py_compile tests/swarm_w3_text_analysis.py",
-      "python3 tests/swarm_w3_text_analysis.py github-actions-artifact-15535922452.zip --sha256 8cb686e4c6a92758340393e3a2ffd9013b997e0dd0932ac0d5ad79f815da2535"
+      "python -m unittest discover -s tools -p test_swarm_w3_vector.py -v; python -m py_compile tools/swarm-w3-vector.py tools/test_swarm_w3_vector.py"
     ],
-    "limitations": "Test-only tool; no native browser optimization or performance claim. CLI reports exclusions but is not a CI pass/fail release gate. Input timing and competitor tests remain unmeasured.",
-    "integration_order": "Independent optional test tooling; no shared source or workflow conflict",
-    "rollback": "Revert single tooling commit; no runtime effect"
+    "limitations": "Benchmark-only correction; native rerun pending. No new runtime performance claim or release authorization for W3.",
+    "integration_order": "Do not import lane-only CI into product; optionally review diagnostic correction after native gate.",
+    "rollback": "Revert 90c6f9c; runtime unchanged."
   },
   "production_authorized": false,
-  "cycle": 2
+  "cycle": 3
 }
