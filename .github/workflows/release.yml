@@ -54,6 +54,8 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
   cross-platform:
+    permissions:
+      contents: write
     uses: ./.github/workflows/cross-platform.yml
   publish:
     needs: [build, cross-platform]

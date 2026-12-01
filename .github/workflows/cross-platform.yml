@@ -59,7 +59,9 @@ jobs:
         shell: pwsh
         run: |
           $version=(Get-Content VERSION -Raw).Trim()
-          if($version -notmatch '^\d+\.\d+\.\d+
+          if($version -notmatch '^\d+\.\d+\.\d+$'){throw 'Invalid VERSION'}
+          dotnet publish windows/Aether.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -o windows/publish
+          if($LASTEXITCODE -ne 0){throw 'Windows compilation failed'}
       - name: Obtain Microsoft signed runtime bootstrapper
         shell: pwsh
         run: |
@@ -114,54 +116,6 @@ jobs:
           name: windows-candidate
           path: dist/Aether-v*-Windows-x86_64.exe
           if-no-files-found: error
-){throw 'Invalid VERSION'}
-          dotnet publish windows/Aether.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -o windows/publish
-          if($LASTEXITCODE -ne 0){throw 'Windows compilation failed'}
-      - name: Obtain Microsoft signed runtime bootstrapper
-        shell: pwsh
-        run: |
-          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile windows/MicrosoftEdgeWebview2Setup.exe
-          $sig=Get-AuthenticodeSignature windows/MicrosoftEdgeWebview2Setup.exe
-          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation'){throw 'Runtime signature invalid'}
-      - name: Build single-file installer
-        shell: pwsh
-        run: |
-          $iscc="C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          if(!(Test-Path $iscc)){choco install innosetup -y --no-progress; if($LASTEXITCODE -ne 0){throw 'Inno Setup installation failed'}}
-          & $iscc windows/installer.iss
-          if($LASTEXITCODE -ne 0){throw 'Installer build failed'}
-      - name: Install and exercise real WebView2 workloads
-        shell: pwsh
-        run: |
-          $installer=Resolve-Path dist/Aether-v0.3.0-Windows-x86_64.exe
-          $p=Start-Process $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -PassThru -Wait
-          if($p.ExitCode -ne 0){throw "Installation failed: $($p.ExitCode)"}
-          $exe=Join-Path $env:LOCALAPPDATA 'Programs\Aether\Aether.exe'
-          $env:AETHER_TEST_PROFILE=Join-Path $env:RUNNER_TEMP 'AetherSmoke'
-          foreach($phase in @('write','read')){
-            $p=Start-Process $exe -ArgumentList "--self-test=$phase" -PassThru
-            if(!$p.WaitForExit(120000)){$p.Kill();throw "Smoke timeout: $phase"}
-            if(Test-Path "$env:AETHER_TEST_PROFILE/failure.txt"){Get-Content "$env:AETHER_TEST_PROFILE/failure.txt"}
-            if($p.ExitCode -ne 0 -or !(Test-Path "$env:AETHER_TEST_PROFILE/result-$phase.txt")){throw "Smoke failed: $phase"}
-          }
-          $uninstaller=Join-Path (Split-Path $exe) 'unins000.exe'
-          $p=Start-Process $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
-          if($p.ExitCode -ne 0 -or (Test-Path $exe)){throw 'Uninstallation failed'}
-          if(!(Test-Path "$env:AETHER_TEST_PROFILE/session.json")){throw 'Profile lost'}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: windows-diagnostics
-          path: |
-            install.log
-            ${{ runner.temp }}/AetherSmoke/result-*.txt
-            ${{ runner.temp }}/AetherSmoke/failure.txt
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-candidate
-          path: dist/Aether-v0.3.0-Windows-x86_64.exe
-          if-no-files-found: error
 
   publish-preview:
     if: github.event_name == 'push' && github.ref == 'refs/heads/cross-platform/windows-preview'
@@ -199,7 +153,7 @@ jobs:
           sha256sum "Aether-v$version-Windows-x86_64.exe" aether-linux-x86_64 > SHA256SUMS.txt
           gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether $version Windows compatibility preview" --notes "Experimental, opt-in cross-platform preview. Linux and Windows CI gates passed, including Windows installation, browsing fixtures, HTTPS, download, restart/cookies and uninstallation. Windows installer is unsigned; automatic Windows installation and rollback, physical-device verification and full parity remain incomplete. Stable Linux is unchanged."
           gh release upload "$tag" "Aether-v$version-Windows-x86_64.exe" aether-linux-x86_64 SHA256SUMS.txt
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > assets.json
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp | jq --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("ambiguous release") end' > assets.json
           python3 - <<'PY'
           import hashlib,json,pathlib
           assets={x['name']:x for x in json.load(open('assets.json'))['assets']}
