@@ -3,8 +3,8 @@
   "session": "aether-quadrant-01",
   "worker": 2,
   "state": "review_ready",
-  "updated_utc": "2026-12-01T23:38:14.016Z",
-  "revision": 11,
+  "updated_utc": "2026-12-01T23:39:17.535Z",
+  "revision": 12,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w2",
   "code_head": "a3ff6f8026495291d80b136369abdfcce6070b7d",
@@ -56,7 +56,8 @@
     "Ascension: verified Latest v0.2.13, newest preview v0.3.14-preview.1, W1 integration f46b6bf2 seven product gates green with historical fallback. Prior world-retention run cancelled during apt dependency fetch, no compile or runtime test.",
     "Found Windows popup handler creates unrelated tab and blocks about:blank, losing opener required by common OAuth flows. Integration source has same exact BrowserWindow.cs blob 7b1859a6e048c6743ca228640ea30a02df466497.",
     "Native Linux gate 46771260493 job143085057739 SUCCESS exact source 79f102fbf, WebKitGTK 2.52.6. Normal and private: pixel-exact 92-byte 13x11 synthetic PNG local upload, protected fields, second editor, mixed image/text clipboard, delayed focus cancel, overlapping request one event, same-URI reload cancel, confirmed tab destruction/new renderer, trusted ordinary text, HTML and URI observation, local cross-site popup/opener/state/cookies. Native Ctrl+V image still not supported by this engine; observed trusted empty text.",
-    "Windows product candidate 34d3cb319 implements supported related WebView2 popup deferral, same profile and no separate navigation, close handling and native pointer fixture. Windows lane workflow at a3ff6f80 run46771515587 pending; not safe to integrate yet."
+    "Windows product candidate 34d3cb319 implements supported related WebView2 popup deferral, same profile and no separate navigation, close handling and native pointer fixture. Windows lane workflow at a3ff6f80 run46771515587 pending; not safe to integrate yet.",
+    "Windows exact candidate dotnet publish and native shared-policy DLL compilation passed in job 143085960025; no claim of successful popup delivery until full test completes."
   ],
   "next": [
     "W1: integrate exact Linux clipboard function patch from validated source, retaining W1 version and other worker changes; import validated fixture/test-owner/mock test and run on combined head.",
@@ -270,6 +271,14 @@
       "run": 46771515587,
       "conclusion": "pending",
       "kind": "Windows WebView2 related popup gate"
+    },
+    {
+      "source": "a3ff6f8026495291d80b136369abdfcce6070b7d",
+      "run": 46771515587,
+      "job": 143085960025,
+      "kind": "Windows candidate compile",
+      "conclusion": "success",
+      "limits": "Build only; actual popup gate not yet established."
     }
   ],
   "artifacts": [
@@ -357,7 +366,65 @@
       ],
       "preimage": "7b1859a6e048c6743ca228640ea30a02df466497",
       "run": 46771515587,
-      "safe_to_integrate": false
+      "safe_to_integrate": false,
+      "job": 143085960025,
+      "observed_steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Reuse exact Vector artwork",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Compile shared native policy",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build exact candidate",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Ensure Microsoft-signed WebView2 runtime",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Real WebView2 related popup plus existing write and read fixtures",
+          "status": "pending",
+          "conclusion": null
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "status": "pending",
+          "conclusion": null
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v4",
+          "status": "pending",
+          "conclusion": null
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "pending",
+          "conclusion": null
+        }
+      ]
     },
     "rollback": "Revert only scoped Linux clipboard patch if combined regression fails; preserve prior historical fallback. Do not import Windows pending candidate.",
     "metrics": "Compatibility verified; performance not measured."
