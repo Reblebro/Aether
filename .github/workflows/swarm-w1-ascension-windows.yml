@@ -1,0 +1,25 @@
+name: Swarm W1 Ascension Windows signed staging
+on:
+  push:
+    branches: [swarm/aether-quadrant-01/w1]
+    paths:
+      - windows/Updates.cs
+      - tools/windows-update-tests/Program.cs
+      - .github/workflows/swarm-w1-ascension-windows.yml
+permissions:
+  contents: read
+concurrency:
+  group: swarm-w1-ascension-windows
+  cancel-in-progress: false
+jobs:
+  updater:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet run --project tools/windows-update-tests/Tests.csproj -c Release
