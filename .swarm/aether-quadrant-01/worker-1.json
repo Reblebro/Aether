@@ -3,11 +3,11 @@
   "session": "aether-quadrant-01",
   "worker": 1,
   "state": "working",
-  "updated_utc": "2026-12-01T23:09:20.482Z",
-  "revision": 4,
+  "updated_utc": "2026-12-01T23:17:48.499Z",
+  "revision": 5,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w1",
-  "code_head": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
+  "code_head": "2aab08cafc15b5b204942eddcd097192d6e67571",
   "owned_files": [
     "update_aether.py",
     "managed_activation.py",
@@ -22,7 +22,10 @@
     "test_swarm_w1_delivery.py",
     "bundle_admin.py",
     "tools/vector-migration-real.py",
-    "test_vector_bundle.py"
+    "test_vector_bundle.py",
+    "tools/vector-windows-history.ps1",
+    ".github/workflows/swarm-w1-windows-history.yml",
+    ".github/workflows/swarm-w1-vector-package.yml"
   ],
   "owned_symbols": [],
   "goal": "Verify successive approved updates, abnormal recovery and exact combined delivery",
@@ -30,18 +33,19 @@
     "Verified immutable commit and tree; created W1 code/status/integration branches",
     "Verified all four initial status records; scoped five-file delivery commit; stable launch staging only; consumed-slot recovery; post-health digest check",
     "Vector: verified W1 30 tests in job 143057256137; W2 native red at 8fdeede; W3/W4 diagnostic-only diffs verified; 0.3.16 tag absent",
-    "Committed first-migration monotonic identity guard, four isolated migration guard tests and actual historical binary/helper->candidate->successor fixture; imported exact W3/W4 diagnostic blobs; assigned 0.3.16 review version (no tag); advanced integration using audited parent lineage"
+    "Committed first-migration monotonic identity guard, four isolated migration guard tests and actual historical binary/helper->candidate->successor fixture; imported exact W3/W4 diagnostic blobs; assigned 0.3.16 review version (no tag); advanced integration using audited parent lineage",
+    "Exact integration seven product/migration jobs green, publication skipped; inspected six media receipts with zero reported foreground drops and 50 switches each; independently verified archive and binary digests; native Linux 0.3.14->0.3.16->0.3.17 fixture migration and rollback passed; reproduced exact 12-file review bundle manifest and independently verified all payload digests; historical Windows upgrade/manual restore and cookie/tab preservation passed before final cleanup failure; logs prove unins001 assigned, corrected harness; first correction failed parse due to replacement expansion, repaired stored postimage"
   ],
   "next": [
-    "Inspect exact integrated run 46766826947 and migration receipt; repair any failed gate before review",
-    "Integrate W2 only after independently reviewed green native witness; continue W3/W4 measurements under their approved lane workflows",
-    "Windows in-app upgrade/rollback and physical device tests remain separate"
+    "Inspect corrected Windows witness run and exact receipt; avoid rerunning full seven green product gates for test-only harness changes",
+    "Review latest W2 native candidate and W3/W4 evidence, integrate only separately verified product changes",
+    "Owner approval of exact package required for installation or release"
   ],
   "blockers": [
-    "Integration CI running; no new full product or migration pass claimed",
-    "Explicit bundle is a separate opt-in launcher with pinned control bootstrap; no unattended or in-place migration of old flat install",
-    "Windows discovery only: no trusted publisher configured, no native upgrade rollback evidence",
-    "Actual Google/GitHub login, ChatGPT image upload, physical GPU/power remain unverified"
+    "Windows final cleanup rerun pending or result not verified; automatic Windows upgrade/rollback and signer unavailable",
+    "W2 new native clipboard patch withheld pending passing exact source",
+    "W3/W4 clean matched performance improvement pending; no proof of physical acceleration/power",
+    "Explicit Linux review launcher separate from original flat install; no automatic migration or publication"
   ],
   "dependencies": [],
   "messages": [
@@ -80,6 +84,12 @@
       "subject": "0.3.16 integration head contains W1 delivery and W3/W4 diagnostic-only commits; W2 withheld pending native green; combined run launched",
       "dependency": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": "all",
+      "subject": "Vector exact 0.3.16 integration seven gates green; native Linux two-transition migration passed; review bundle artifact 15551105510 with matching manifest; W2 still excluded pending green; no publish",
+      "dependency": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+      "acknowledgement": "sent"
     }
   ],
   "tests": [
@@ -93,7 +103,7 @@
     {
       "source": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
       "run": 46766826947,
-      "conclusion": "in progress",
+      "conclusion": "success",
       "jobs": [
         {
           "id": 143069650958,
@@ -104,48 +114,138 @@
         {
           "id": 143069651497,
           "name": "media-regression / media (1080p30)",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143069651543,
           "name": "media-regression / media (1080p60)",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143069651700,
           "name": "linux-live-and-benchmark",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143069652032,
           "name": "media-regression / media (720p30)",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143069990345,
           "name": "vector-migration",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143069990435,
           "name": "windows",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 143072227124,
+          "name": "publish-preview",
+          "status": "completed",
+          "conclusion": "skipped"
         }
-      ]
+      ],
+      "python_tests": 63,
+      "render_combinations": 32
+    },
+    {
+      "source": "5d232201b7b2c6add2fb1268f06a27cc7cf41708",
+      "run": 46767503605,
+      "job": 143072023045,
+      "conclusion": "failure",
+      "observation": "actual upgrade and manual restore passed; final cleanup hardcoded wrong uninstaller suffix"
+    },
+    {
+      "source": "f809cdd90e83b331f9defebd1d8f54ea26b22776",
+      "run": 46767987794,
+      "job": 143073710736,
+      "conclusion": "failure",
+      "observation": "PowerShell source substitution parse error, repaired in 2aab08c"
+    },
+    {
+      "source": "878bd749f0d09716a715de38ae98a923aa89d36b",
+      "run": 46768143466,
+      "conclusion": "success",
+      "artifact": 15551105510,
+      "scope": "exact integration source and candidate binary, manifest identical to native migration witness"
+    },
+    {
+      "source": "2aab08cafc15b5b204942eddcd097192d6e67571",
+      "run": 46768227513,
+      "conclusion": "pending",
+      "scope": "corrected historical Windows fixture"
     }
   ],
-  "artifacts": [],
-  "metrics": [],
+  "artifacts": [
+    {
+      "id": 15548873406,
+      "name": "linux-candidate",
+      "sha256": "198999b9b78698861a423b60f975eedc4ab0ed6096c67e1606466072e59dbf0d",
+      "length": 52290,
+      "inner_binary_sha256": "cd5227f49624bb16898dec1fa2314246849b8a461a5a6961d81cf8d09e852bd4",
+      "inner_length": 130840
+    },
+    {
+      "id": 15549258555,
+      "name": "windows-candidate",
+      "sha256": "fa45cd4bc1e2f0325821ac59d4bf53618764849068db10abba5ad436d0307025",
+      "length": 56866982,
+      "inner_binary_sha256": "94cc7f623c9630ae0ca01af5c6e9159bd88281a7fc48b3c1853152848ad4c463",
+      "inner_length": 57402979,
+      "unsigned": true
+    },
+    {
+      "id": 15551105510,
+      "name": "aether-vector-review-bundle",
+      "sha256": "75b7d4f847547070a3c223a9785b10bffa096b276aa7a82c9ec94e0665f66b26",
+      "length": 74870,
+      "inner_archive_sha256": "46db5447531a992e0e0e3d95664056f7f467ff7ee4fc8a5a5a2d5644f8997748",
+      "inner_archive_length": 74784,
+      "manifest_sha256": "d293a81eeb744ae6f6edd839bcc2869922f9867fad9079558505380bf959f8d9",
+      "verified_payload_files": 12
+    },
+    {
+      "id": 15549008458,
+      "name": "vector-migration-receipt",
+      "sha256": "96729384329dcfd5a268a4d8dafafaed876c17c7e716869ad61b64cdde44bb17",
+      "length": 666
+    },
+    {
+      "id": 15550996304,
+      "name": "failed historical Windows witness",
+      "sha256": "835fdf87e9431b629c9efe39a25f9da88698b20648cdcfac916d0a8a32076bf0",
+      "length": 36334
+    }
+  ],
+  "metrics": [
+    {
+      "name": "Vector matched overall performance gain",
+      "value": "not measured"
+    },
+    {
+      "name": "media foreground drops",
+      "value": 0,
+      "scope": "six hosted trials, one per configuration/quality, not physical GPU proof"
+    },
+    {
+      "name": "historical five-pair idle reduction",
+      "percent": 15.34568532154108,
+      "scope": "0.3.14->0.3.15, not Vector"
+    }
+  ],
   "handoff": {
     "base": "62750460274af8402772f0d025a2d16550be2680",
-    "tip": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
-    "tree": "c13bd78ba4b3fd544b95d4d4f991d405e6bbc785",
+    "tip": "2aab08cafc15b5b204942eddcd097192d6e67571",
+    "tree": "257dc268ab236b9cf910765a9b75e2c76e9c85fb",
     "integration": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
     "integrated_tree": "b88322230058c527001f43f410a30007f3b6e999",
     "modified_paths": [
@@ -159,22 +259,56 @@
       "tools/vector-migration-real.py"
     ],
     "checks": [
-      "run 46763301143, job 143057256137: 30 tests pass on a53b6970",
-      "run 46766826947 pending on exact combined head"
+      {
+        "source": "a53b6970d83fd44b5ad50735bb5689cdec6551b1",
+        "run": 46763301143,
+        "conclusion": "success"
+      },
+      {
+        "source": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+        "run": 46766826947,
+        "conclusion": "success"
+      },
+      {
+        "source": "5d232201b7b2c6add2fb1268f06a27cc7cf41708",
+        "run": 46767503605,
+        "conclusion": "failure"
+      },
+      {
+        "source": "f809cdd90e83b331f9defebd1d8f54ea26b22776",
+        "run": 46767987794,
+        "conclusion": "failure"
+      },
+      {
+        "source": "878bd749f0d09716a715de38ae98a923aa89d36b",
+        "run": 46768143466,
+        "conclusion": "success"
+      },
+      {
+        "source": "2aab08cafc15b5b204942eddcd097192d6e67571",
+        "run": 46768227513,
+        "conclusion": "pending"
+      }
     ],
-    "limitations": "New migration test not yet passed; independent real old binary fixture, not owner installation; no new benchmark wins",
-    "rollback": "No release changes; do not promote. Use additive revert of affected integration commit after inspecting failures; keep original baseline immutable"
+    "limitations": "Exact product head green; W1 extra commits are test-only and not imported, Windows automatic upgrade/rollback not validated, W2 excluded, no physical installs or speed claim",
+    "rollback": "Retain exact integration head; keep existing releases untouched; explicit review slot allows previous verified slot restore",
+    "accepted_product_tip": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
+    "additional_test_only_paths": [
+      "tools/vector-windows-history.ps1",
+      ".github/workflows/swarm-w1-windows-history.yml",
+      ".github/workflows/swarm-w1-vector-package.yml"
+    ]
   },
   "production_authorized": false,
   "cycle": 2,
   "refinements": {
-    "18": "pending combined gates on exact integration head",
+    "18": "seven exact integrated jobs passed; separate Windows historical final cleanup red/retest; automatic rollback not verified",
     "19": "deferred, no extra telemetry required",
-    "20": "checkpoint and cumulative manifest written",
+    "20": "exact review bundle built, independently verified, cumulative manifest updated",
     "01": "validated exact lineage/version assignment; no tag",
-    "02": "imported diagnostic blobs, integrated CI independently checks them; pending",
-    "06": "partial, explicit review bundle guard and native transition fixture committed",
-    "07": "partial, previous fixture activation tests passed; actual historical transition job pending",
-    "08": "partial, post-health digest and consumed slot regression green; ENOSPC fixture pending"
+    "02": "validated imported diagnostic blobs in combined CI",
+    "06": "validated explicit separate bundle migration using actual historical binary/helpers, not automatic flat install migration",
+    "07": "validated two native approved Linux transitions and rollback, real cookie/localStorage and ordered addresses",
+    "08": "validated scoped guard, ENOSPC fixture, legacy permissions, post-health digest and restart cases; full physical power loss not tested"
   }
 }

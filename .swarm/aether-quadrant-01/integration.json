@@ -2,30 +2,30 @@
   "schema": 1,
   "session": "aether-quadrant-01",
   "cycle": 2,
-  "updated_utc": "2026-12-01T23:09:20.482Z",
+  "updated_utc": "2026-12-01T23:17:48.499Z",
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "integration_head": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
   "integration_tree": "b88322230058c527001f43f410a30007f3b6e999",
   "candidate_version": "0.3.16",
-  "candidate_status": "verification_pending",
+  "candidate_status": "seven_product_gates_passed_review_only",
   "workers": [
     {
       "worker": 1,
       "state": "working",
-      "revision": 4,
-      "status_head": "749474eea13aa43b259b2ea89aa8d9a10a72f2cc",
-      "reported_code_head": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
-      "actual_code_head": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
+      "revision": 5,
+      "status_head": "9310792dd8d3aaccf743ac613fb1aad3110d7d5c",
+      "reported_code_head": "2aab08cafc15b5b204942eddcd097192d6e67571",
+      "actual_code_head": "2aab08cafc15b5b204942eddcd097192d6e67571",
       "included": "b4d5ccbbd18e8da5f65e16584a510036002a6fe5",
       "scope": "delivery changes and migration witness"
     },
     {
       "worker": 2,
-      "state": "working",
-      "revision": 6,
-      "status_head": "10a880802173caa031435eb98bdb282eefe35173",
-      "reported_code_head": "6eb64d80d49537a1af195024aaec47b183038407",
-      "actual_code_head": "76cdbd77ea17524bbe8b6baf1b3e76dac7c938db",
+      "state": "blocked",
+      "revision": 8,
+      "status_head": "bad9c405eb871502ec101cfa1438089618d8274c",
+      "reported_code_head": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
+      "actual_code_head": "13693ebca08f2dc97a1c9cfa2160a110aa7ba79c",
       "included": null,
       "scope": "excluded until native green"
     },
@@ -35,7 +35,7 @@
       "revision": 3,
       "status_head": "3275646a7a07872873f45bd1c93dc7f3eb46d14e",
       "reported_code_head": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
-      "actual_code_head": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
+      "actual_code_head": "358d4875d3d03cdcbd3cb4e702b92c2474760287",
       "included": "fc22cc166e472d17f8c57c3a1eb086c840e9e003",
       "scope": "diagnostic only"
     },
@@ -78,7 +78,7 @@
     {
       "source": "f46b6bf2c914c2fba1a3dd9ed193c67c4d10d019",
       "run": 46766826947,
-      "conclusion": "in progress",
+      "conclusion": "success",
       "jobs": [
         {
           "id": 143069650958,
@@ -89,49 +89,123 @@
         {
           "id": 143069651497,
           "name": "media-regression / media (1080p30)",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143069651543,
           "name": "media-regression / media (1080p60)",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143069651700,
           "name": "linux-live-and-benchmark",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143069652032,
           "name": "media-regression / media (720p30)",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143069990345,
           "name": "vector-migration",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 143069990435,
           "name": "windows",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 143072227124,
+          "name": "publish-preview",
+          "status": "completed",
+          "conclusion": "skipped"
         }
-      ]
+      ],
+      "python_tests": 63,
+      "render_combinations": 32
+    },
+    {
+      "source": "5d232201b7b2c6add2fb1268f06a27cc7cf41708",
+      "run": 46767503605,
+      "job": 143072023045,
+      "conclusion": "failure",
+      "observation": "actual upgrade and manual restore passed; final cleanup hardcoded wrong uninstaller suffix"
+    },
+    {
+      "source": "f809cdd90e83b331f9defebd1d8f54ea26b22776",
+      "run": 46767987794,
+      "job": 143073710736,
+      "conclusion": "failure",
+      "observation": "PowerShell source substitution parse error, repaired in 2aab08c"
+    },
+    {
+      "source": "878bd749f0d09716a715de38ae98a923aa89d36b",
+      "run": 46768143466,
+      "conclusion": "success",
+      "artifact": 15551105510,
+      "scope": "exact integration source and candidate binary, manifest identical to native migration witness"
+    },
+    {
+      "source": "2aab08cafc15b5b204942eddcd097192d6e67571",
+      "run": 46768227513,
+      "conclusion": "pending",
+      "scope": "corrected historical Windows fixture"
     }
   ],
   "production_authorized": false,
   "remaining": [
-    "W2 native fix and review",
-    "Exact combined CI and artifact hashes",
-    "Actual historical bundle migration pass",
-    "Windows upgrade/rollback",
-    "Clean matched text and media improvements",
-    "Owner approval of exact candidate"
+    "Windows final cleanup rerun pending or result not verified; automatic Windows upgrade/rollback and signer unavailable",
+    "W2 new native clipboard patch withheld pending passing exact source",
+    "W3/W4 clean matched performance improvement pending; no proof of physical acceleration/power",
+    "Explicit Linux review launcher separate from original flat install; no automatic migration or publication"
+  ],
+  "artifacts": [
+    {
+      "id": 15548873406,
+      "name": "linux-candidate",
+      "sha256": "198999b9b78698861a423b60f975eedc4ab0ed6096c67e1606466072e59dbf0d",
+      "length": 52290,
+      "inner_binary_sha256": "cd5227f49624bb16898dec1fa2314246849b8a461a5a6961d81cf8d09e852bd4",
+      "inner_length": 130840
+    },
+    {
+      "id": 15549258555,
+      "name": "windows-candidate",
+      "sha256": "fa45cd4bc1e2f0325821ac59d4bf53618764849068db10abba5ad436d0307025",
+      "length": 56866982,
+      "inner_binary_sha256": "94cc7f623c9630ae0ca01af5c6e9159bd88281a7fc48b3c1853152848ad4c463",
+      "inner_length": 57402979,
+      "unsigned": true
+    },
+    {
+      "id": 15551105510,
+      "name": "aether-vector-review-bundle",
+      "sha256": "75b7d4f847547070a3c223a9785b10bffa096b276aa7a82c9ec94e0665f66b26",
+      "length": 74870,
+      "inner_archive_sha256": "46db5447531a992e0e0e3d95664056f7f467ff7ee4fc8a5a5a2d5644f8997748",
+      "inner_archive_length": 74784,
+      "manifest_sha256": "d293a81eeb744ae6f6edd839bcc2869922f9867fad9079558505380bf959f8d9",
+      "verified_payload_files": 12
+    },
+    {
+      "id": 15549008458,
+      "name": "vector-migration-receipt",
+      "sha256": "96729384329dcfd5a268a4d8dafafaed876c17c7e716869ad61b64cdde44bb17",
+      "length": 666
+    },
+    {
+      "id": 15550996304,
+      "name": "failed historical Windows witness",
+      "sha256": "835fdf87e9431b629c9efe39a25f9da88698b20648cdcfac916d0a8a32076bf0",
+      "length": 36334
+    }
   ]
 }
