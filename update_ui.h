@@ -88,16 +88,31 @@ static gboolean update_checkpoint(void){
  for(int i=0;i<n;i++){Tab *t=g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i)),"tab");urls[i]=t?t->url:"";}
  return save_checkpoint(checkpoint_path,urls,(size_t)n,(size_t)index);
 }
+static void update_geometry(GtkWidget *widget,GtkWidget *toplevel,const char *name){
+ if(!renderer_report)return;
+ gint x,y,ox,oy;
+ if(gtk_widget_translate_coordinates(widget,toplevel,0,0,&x,&y)&&gtk_widget_get_window(toplevel)){
+  gdk_window_get_origin(gtk_widget_get_window(toplevel),&ox,&oy);
+  fprintf(stderr,"AETHER_UPDATE_POINT %s %d %d\n",name,ox+x+gtk_widget_get_allocated_width(widget)/2,oy+y+gtk_widget_get_allocated_height(widget)/2);
+ }
+}
+static int update_confirm(void){
+ GtkWidget *dlg=gtk_message_dialog_new(GTK_WINDOW(window),GTK_DIALOG_MODAL,GTK_MESSAGE_WARNING,GTK_BUTTONS_OK_CANCEL,"%s","Restart Aether to install the verified update? Tab addresses are saved, but unsent forms and page state may be lost.");
+ gtk_dialog_set_default_response(GTK_DIALOG(dlg),GTK_RESPONSE_CANCEL);
+ gtk_widget_show_all(dlg);
+ update_geometry(gtk_dialog_get_widget_for_response(GTK_DIALOG(dlg),GTK_RESPONSE_OK),dlg,"confirm");
+ int response=gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);return response==GTK_RESPONSE_OK;
+}
 static void update_result(GObject *object,GAsyncResult *res,gpointer data){
  gboolean prepare=GPOINTER_TO_INT(data);gchar *out=NULL;GError *error=NULL;
  gboolean ok=g_subprocess_communicate_utf8_finish(G_SUBPROCESS(object),res,&out,NULL,&error)&&g_subprocess_get_successful(G_SUBPROCESS(object));
- update_busy=FALSE;
  if(ok&&out)g_strstrip(out);
  if(ok&&out&&g_str_has_prefix(out,"READY ")&&strlen(out)<100){
   update_label("Restart to update",out+6,TRUE);
+  update_geometry(update_button,window,"restart");
   if(prepare){
    if(active_downloads){say("Finish active downloads before updating.");goto end;}
-   if(!confirm("Restart Aether to install the verified update? Tab addresses are saved, but unsent forms and page state may be lost."))goto end;
+   if(!update_confirm())goto end;
    if(active_downloads||!update_checkpoint()){say("Update cancelled: download active or session could not be saved.");goto end;}
    GError *launch_error=NULL;GSubprocess *child=update_spawn("restart",&launch_error);
    if(!child){say("Could not launch update helper; browser retained.");g_clear_error(&launch_error);goto end;}
@@ -110,6 +125,7 @@ static void update_result(GObject *object,GAsyncResult *res,gpointer data){
  else if(ok&&out&&!strcmp(out,"CURRENT"))update_label("Update","Check for an update now.",FALSE);
  else update_label("Update","Update check unavailable; click to retry.",FALSE);
 end:
+ update_busy=FALSE;
  g_free(out);g_clear_error(&error);
  if(!update_restarting)gtk_widget_set_sensitive(update_button,TRUE);
 }
@@ -126,7 +142,8 @@ static gboolean update_tick(gpointer unused){(void)unused;
  /* One local receipt check per minute; network check at most every 30 min,
   * plus explicit clicks. No persistent daemon or checks in private mode. */
  gint64 now=g_get_monotonic_time();if(now-last_network_check>=1800*G_USEC_PER_SEC){if(!update_busy)update_request("check");}
- else update_request("probe");return G_SOURCE_CONTINUE;
+ else update_request("probe");
+ return G_SOURCE_CONTINUE;
 }
 static void update_install(GtkWidget *header){
  if(!update_is_installed())return;

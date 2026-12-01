@@ -81,6 +81,17 @@ jobs:
             sleep 1
             python3 -u tools/compatibility-fixture.py
           '
+      - name: Exercise real update button and restart with a test-only next version
+        run: |
+          sed "s/0\.3\.14/0.3.15/g" browser.c > /tmp/aether-next.c
+          cc -I. -O2 -std=c11 -Wall -Wextra -Werror /tmp/aether-next.c core.c -o /tmp/aether-next $(pkg-config --cflags --libs gtk+-3.0) -ldl
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/aether-update-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/update-restart-real.py ./aether /tmp/aether-next
+          '
       - name: Verify actual staged activation from previous version
         run: |
           git worktree add --detach "$RUNNER_TEMP/aether-activation-before" c9dcf5d388f7ad7e16fcaa617272691b66db906b
