@@ -39,6 +39,7 @@ jobs:
       - name: Independently audit delivered playback receipt
         if: github.ref == 'refs/heads/swarm/aether-quadrant-01/integration'
         run: |
+          set -euo pipefail
           python3 -c 'import json,runpy,sys; m=runpy.run_path("tools/swarm-w4-media-audit.py"); report=m["audit"](json.load(open("weightless-media.json")),"Aether "+open("VERSION").read().strip(),sys.argv[1]); print(json.dumps(report,indent=2)); assert report["status"]=="passed"' ${{ matrix.quality }} | tee media-audit.json
       - uses: actions/upload-artifact@v4
         if: always()
