@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-quadrant-01",
   "worker": 4,
-  "state": "claimed",
-  "updated_utc": "2026-12-01T22:44:05.562Z",
-  "revision": 1,
+  "state": "working",
+  "updated_utc": "2026-12-01T22:47:08.502Z",
+  "revision": 2,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w4",
-  "code_head": "62750460274af8402772f0d025a2d16550be2680",
+  "code_head": "b4875233c609c79b60fe4cc96b3e096997fb1438",
   "owned_files": [
     "tools/swarm-w4-memory.py",
     "tools/test_swarm_w4_memory.py"
@@ -15,26 +15,70 @@
   "owned_symbols": [],
   "goal": "Attribute sustained media/soak memory growth with process-aware measurements; preserve quality and playback.",
   "done": [
-    "Verified base commit; W1 and W2 records read; created dedicated W4 branches."
+    "Verified base and all three peer claims; no ownership overlaps.",
+    "Recovered exact soak zip and matched archive SHA256 to GitHub job log.",
+    "Added standalone cgroup-v2 sampler with per-process identity, PSS subdivisions, role totals, cgroup memory.stat and FD/membership accounting; robust warm-up/window analysis.",
+    "Five local tests passed and compiled; remote blobs match tested source."
   ],
   "next": [
-    "Inspect raw soak evidence and harness; implement validated memory analysis and lifecycle diagnostics."
+    "Recover video quality artifacts; determine limits and send W1 handoff."
   ],
   "blockers": [
-    "W3 record absent at startup; physical GPU host not available yet."
+    "Local WebKitGTK development package and physical GPU device absent; real browser reproduction and hardware acceleration not verified.",
+    "Historical soak has no per-process data; dynamic DOM and mixed workloads prevent leak conclusion."
   ],
   "dependencies": [],
   "messages": [
     {
       "recipient": 1,
-      "subject": "W4 claims dedicated media memory analysis and tests; no shared browser symbols or workflows claimed yet",
-      "dependency": "62750460274af8402772f0d025a2d16550be2680",
+      "subject": "W4 diagnostic-only commit available; no browser runtime changes. Exact source tested locally. Native soak reproduction required to attribute memory.",
+      "dependency": "b4875233c609c79b60fe4cc96b3e096997fb1438",
       "acknowledgement": "unknown"
     }
   ],
-  "tests": [],
-  "artifacts": [],
-  "metrics": [],
+  "tests": [
+    {
+      "source": "b4875233c609c79b60fe4cc96b3e096997fb1438",
+      "run": "local python -m unittest discover -s tools -v",
+      "job": null,
+      "conclusion": "5 passed; py_compile passed; test used live /proc and synthetic nested cgroup fixture, not a real browser."
+    },
+    {
+      "source": "62750460274af8402772f0d025a2d16550be2680",
+      "run": 46736422147,
+      "job": 142961421828,
+      "conclusion": "historical mixed soak passed; raw archive recovered and analyzed"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 15537884167,
+      "sha256": "3903979af1536fbae41d795e9c1f90e723a84593b148854cc039a466b49559f5",
+      "length": 11061,
+      "inner_binary_sha256": "0d319b4a3e87835a2be683b2853fa86d5f14cd4cf1115e1d75c9f831f449e55b"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "post-warmup robust PSS trend",
+      "value": 2.7158311668220083,
+      "unit": "MiB/min",
+      "n": 149
+    },
+    {
+      "name": "historical PSS median first/final five-minute windows",
+      "value": [
+        904.25,
+        977.76
+      ],
+      "unit": "MiB"
+    },
+    {
+      "name": "browser CPU savings",
+      "value": null,
+      "reason": "not measured"
+    }
+  ],
   "handoff": null,
   "production_authorized": false
 }
