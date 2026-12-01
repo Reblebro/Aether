@@ -1,0 +1,156 @@
+{
+  "version": "0.3.12",
+  "source": "7ed28bf625fa04945c9f0357ae5e4e7c7a75434f",
+  "parent": "a7fe06b4922f5c88ba42b9c73fc829f44af94a79",
+  "photon": "90a92900b638de33357a4f543ec582b823456183",
+  "candidate": {
+    "run": 46693920761,
+    "independentBuildArtifact": 15514076773,
+    "bytes": 107144,
+    "sha256": "4e450625bdb3311e8bf482261c5394bd42b0d101276c414ce609b03019872309",
+    "productHashMatch": "not yet checked",
+    "livePassed": true,
+    "media720p30": 15513676765,
+    "media1080p60": 15513531664,
+    "media1080p30": "pending",
+    "linuxNative": "pending",
+    "windows": "not yet reported",
+    "publication": false,
+    "physicalInstall": false
+  },
+  "apexRecovered": {
+    "run": 46690885261,
+    "allFunctionalJobsPassed": true,
+    "apexBinaryIdentical": true,
+    "sha256": "32e13d0c72d503e2595254faf72d35b531ce9f6e9e30c1e10b176582e6be231b",
+    "gx": {
+      "artifact": 15511637351,
+      "short": [
+        21.644954227788965,
+        14.599134101286108
+      ],
+      "long": [
+        25.52795246775792,
+        33.65407002690368
+      ],
+      "pssRival": null,
+      "validCPU": [
+        5,
+        5
+      ],
+      "shortNative": 8.87582416279007,
+      "shortWeb": 12.539202825351147
+    },
+    "brave": {
+      "artifact": 15512427828,
+      "short": [
+        17.521020951446275,
+        20.976677033993486
+      ],
+      "long": [
+        19.70052593740321,
+        35.52806317872591
+      ],
+      "shortValid": [
+        5,
+        4
+      ],
+      "longValid": [
+        5,
+        5
+      ],
+      "pssRival": null
+    },
+    "fallback": {
+      "run": 46691431807,
+      "h264": "rejected",
+      "vp9": {
+        "artifact": 15511957237,
+        "delivery": [
+          0.9998035171106631,
+          1.0003748575493145
+        ],
+        "functional": "both passed"
+      },
+      "av1": {
+        "artifact": 15511416361,
+        "delivery": [
+          1.0003449992881386,
+          0.999829800339214
+        ],
+        "functional": "both passed"
+      },
+      "scope": "one trace-only pair each; not speed evidence; no global fallback"
+    }
+  },
+  "flow": {
+    "commit": "be8e585b143b904b8889aedeccdb533e006962e2",
+    "run": 46694531405,
+    "scope": "stock exact Apex; successful linked raw buffer pushes, sampled 6 ordinals, no copy or GPU proof",
+    "vp9": {
+      "artifact": 15513002356,
+      "decoder": "vp9dec",
+      "dimensions": [
+        1280,
+        720
+      ],
+      "format": "I420",
+      "ptsSpanNs": 59967000000,
+      "capsMemory": "SystemMemory",
+      "observedBufferType": "other",
+      "delivery": 0.9998218499249225,
+      "virtualAudioActive": 1
+    },
+    "av1": {
+      "artifact": 15512379805,
+      "decoder": "av1dec",
+      "dimensions": [
+        1280,
+        720
+      ],
+      "format": "I420",
+      "ptsSpanNs": 59967000000,
+      "capsMemory": "SystemMemory",
+      "observedBufferType": "GLMemory",
+      "delivery": 1.0003067317051084,
+      "virtualAudioActive": 1
+    },
+    "h264": "pending",
+    "caveat": "AV1 caps-memory and actual GstMemory classification differ; do not infer zero-copy or GPU; namespace PID is not host PID. Both observed conversion stages at original dimensions."
+  },
+  "labs": {
+    "matched": {
+      "commit": "e87ba3d319b863540edffc83e9d2a9cbaeb985ab",
+      "run": 46694258946,
+      "profileArtifact": 15513952013,
+      "profile": "blocked by perf_event_paranoid=4; no setting changes",
+      "parents": "pending",
+      "edge": "pending",
+      "gx": "pending"
+    },
+    "display": {
+      "commit": "3431ad42c952a39877f8dd3bba4ea96b94d56a83",
+      "run": 46694738484,
+      "status": "pending"
+    },
+    "paint": {
+      "commit": "0b78759e863c98bc0166c515dafbbb230a038fee",
+      "run": 46695211348,
+      "status": "pending"
+    },
+    "stageCost": {
+      "commit": "8f58d7d999fe6fd5cefba9bad2c54ceba03dd65f",
+      "run": 46695644176,
+      "status": "pending"
+    }
+  },
+  "gates": {
+    "short35": "not established",
+    "media25": "not established",
+    "idle25": "not established",
+    "overall": "not measured",
+    "soak": "not run",
+    "safari": "not comparable",
+    "physical": "unverified"
+  }
+}
