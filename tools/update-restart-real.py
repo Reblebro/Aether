@@ -20,7 +20,7 @@ def main():
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         def do_GET(self):
-            self.server.events.append(self.path);body=b"<!doctype html><title>Restart fixture</title><p>Real selected tab</p>"
+            self.server.events.append(self.path);body=b"""<!doctype html><title>Restart fixture</title><p>Real selected tab</p><script>if(location.pathname==="/selected"){if(localStorage.getItem("saved")==="yes"&&document.cookie.includes("restart_fixture=yes"))fetch("/persisted");localStorage.setItem("saved","yes");document.cookie="restart_fixture=yes; Path=/; SameSite=Lax; Max-Age=3600";fetch("/written")}</script>"""
             self.send_response(200);self.send_header("Content-Type","text/html");self.send_header("Content-Length",str(len(body)));self.end_headers()
             self.wfile.write(body)
     server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler);server.events=[]
@@ -35,7 +35,7 @@ def main():
             p.select(root,"preview");spec={"schema":1,"launcher_schema":1,"tag":"v0.3.16-preview.1","url":f"https://github.com/{p.REPO}/releases/download/v0.3.16-preview.1/{p.ASSET}","size":pending.stat().st_size,"sha256":p.digest_file(pending),"commit":None}
             env=dict(os.environ,HOME=d,NO_AT_BRIDGE="1")
             for k in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+k+"_HOME"]=str(home/"xdg"/k.lower())
-            url=f"http://127.0.0.1:{server.server_port}/selected";other=f"http://127.0.0.1:{server.server_port}/other"
+            url=f"http://127.0.0.1:{server.server_port}/selected";other=f"http://127.0.0.1:{server.server_port}/other";third=f"http://127.0.0.1:{server.server_port}/third"
             log=home/"browser.log"
             def owner_processes():
                 rows=[]
@@ -46,13 +46,13 @@ def main():
                     except (OSError,ValueError):pass
                 return rows
             with log.open("wb") as out:
-                process=subprocess.Popen([str(binary),"--renderer-report","--open",url,"--open-tab",other],env=env,stdout=out,stderr=out,start_new_session=True)
+                process=subprocess.Popen([str(binary),"--renderer-report","--open",url,"--open-tab",other,"--open-tab",third],env=env,stdout=out,stderr=out,start_new_session=True)
                 def point(name):
                     prefix="AETHER_UPDATE_POINT "+name+" "
                     lines=[s for s in log.read_text(errors="replace").splitlines() if s.startswith(prefix)]
                     return lines[-1].split()[-2:] if lines else None
                 try:
-                    wait(lambda:server.events.count("/selected")>=1 and "/other" in server.events,30)
+                    wait(lambda:"/written" in server.events and "/other" in server.events and "/third" in server.events,30)
                     wait(lambda:"AETHER_UPDATE Update" in log.read_text(errors="replace"),15)
                     p.write_json(root/a.RECEIPT,spec)
                     restart=wait(lambda:point("restart"),20)
@@ -69,9 +69,10 @@ def main():
                     assert u.binary_version(binary)=="0.3.16" and u.binary_version(root/a.BACKUP)=="0.3.15"
                     assert not (root/a.JOURNAL).exists() and not pending.exists()
                     cp=home/"xdg/state/seth-browser-v0.2/open-tabs-v2.txt"
-                    assert cp.read_text().splitlines()==["AETHER-SESSION-2 0",url,other],cp.read_text()
+                    assert cp.read_text().splitlines()==["AETHER-SESSION-2 0",url,other,third],cp.read_text()
+                    wait(lambda:"/persisted" in server.events,20)
                     assert owner_processes(),"new browser did not stay open"
-                    print("PASS real native Update click, confirmation, process exit, actual validated activation, selected page reload, two tab addresses and backup",flush=True)
+                    print("PASS real native Update click, confirmation, process exit, actual validated activation, selected page reload, three ordered addresses, persisted cookie/localStorage and backup",flush=True)
                 except Exception:
                     print(log.read_text(errors="replace")[-12000:],flush=True)
                     for n in ("update-status.json",a.ACTIVE,a.JOURNAL):

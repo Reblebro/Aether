@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real X11 keyboard, native clipboard and related-view popup regression.
 No public accounts, profiles, clipboard contents or credentials are used."""
-import http.server, json, os, pathlib, signal, struct, subprocess, tempfile, threading, time, zlib
+import http.server, json, os, pathlib, signal, struct, subprocess, tempfile, threading, time, zlib, urllib.parse, secrets
 P=pathlib.Path
 PAGE=b"""<!doctype html><meta charset=utf-8><title>Compatibility fixture</title>
 <style>body{margin:0;font:18px sans-serif} #editor{position:absolute;left:25px;top:25px;width:850px;height:150px;border:2px solid #888}button{position:absolute;left:25px;top:200px;width:400px;height:70px}</style>
@@ -15,8 +15,8 @@ editor.addEventListener('paste',async e=>{
  if(f){e.preventDefault();const bytes=new Uint8Array(await f.arrayBuffer());const v=new DataView(bytes.buffer);report('image',{mime:f.type,bytes:bytes.length,signature:[...bytes.slice(0,8)],width:v.getUint32(16),height:v.getUint32(20),trusted:e.isTrusted});}
  else report('text',{value:e.clipboardData?.getData('text/plain'),trusted:e.isTrusted});
 });
-auth.onclick=()=>window.open('/popup','fixture-auth','width=500,height=400');
-window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data==='fixture-auth-ok')report('opener');});
+localStorage.setItem('fixture-origin','relying');auth.onclick=()=>window.open('about:blank','fixture-auth','width=500,height=400').location.replace('PROVIDER_URL');
+window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data==='fixture-auth-ok'&&localStorage.getItem('fixture-origin')==='relying')report('opener');});
 setTimeout(()=>window.open('/blocked','unsolicited'),2000);
 const rect=e=>{let r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height]};
 report('ready',{viewport:[innerWidth,innerHeight],editor:rect(editor),auth:rect(auth)});
@@ -29,11 +29,27 @@ setTimeout(()=>window.close(),1200);
 class Server(http.server.BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_GET(self):
-        if self.path=="/popup":body=POPUP
+        if self.path.startswith("/authorize"):
+            assert self.headers["Host"].startswith("localhost:")
+            self.server.events.append({"kind":"provider-entry","relying_cookie_leaked":"relying_fixture=" in self.headers.get("Cookie","")})
+            body=b"""<!doctype html><title>Provider fixture</title><script>
+localStorage.setItem('fixture-origin','provider');location.replace('/provider-return?state=STATE')
+</script>""".replace(b"STATE",self.server.token.encode())
+            self.send_response(200);self.send_header("Set-Cookie","provider_fixture=present; Path=/; SameSite=Lax");self.send_header("Content-Type","text/html");self.send_header("Content-Length",str(len(body)));self.end_headers();self.wfile.write(body);return
+        elif self.path.startswith("/provider-return"):
+            query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            self.server.events.append({"kind":"provider-return","state":query.get("state")==[self.server.token],"provider_cookie":"provider_fixture=present" in self.headers.get("Cookie","")})
+            self.send_response(302);self.send_header("Location",f"http://127.0.0.1:{self.server.server_port}/callback?state={self.server.token}");self.send_header("Content-Length","0");self.end_headers();return
+        elif self.path.startswith("/callback"):
+            query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            self.server.events.append({"kind":"callback","state":query.get("state")==[self.server.token],"relying_cookie":"relying_fixture=present" in self.headers.get("Cookie",""),"provider_cookie_leaked":"provider_fixture=" in self.headers.get("Cookie","")})
+            body=POPUP
         elif self.path=="/blocked":
             self.server.events.append({"kind":"unsolicited"});body=b"blocked"
-        else:body=PAGE
-        self.send_response(200);self.send_header("Content-Type","text/html");self.send_header("Content-Length",str(len(body)));self.end_headers()
+        else:body=PAGE.replace(b"PROVIDER_URL",f"http://localhost:{self.server.server_port}/authorize?state={self.server.token}".encode())
+        self.send_response(200)
+        if self.path=="/":self.send_header("Set-Cookie","relying_fixture=present; Path=/; SameSite=Lax")
+        self.send_header("Content-Type","text/html");self.send_header("Content-Length",str(len(body)));self.end_headers()
         try:self.wfile.write(body)
         except BrokenPipeError:pass
     def do_POST(self):
@@ -62,7 +78,7 @@ def main():
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         for private in (False,True):
-            server.events.clear()
+            server.events.clear();server.token=secrets.token_hex(12)
             with tempfile.TemporaryDirectory(prefix="aether-compat-") as d:
                 root=P(d);env=dict(os.environ,NO_AT_BRIDGE="1")
                 for k in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+k+"_HOME"]=str(root/k.lower())
@@ -88,6 +104,11 @@ def main():
                         assert not any(i["kind"]=="unsolicited" for i in server.events)
                         click_element("editor");wait(server,"editor-focus",5);time.sleep(.2)
                         owners.append(clipboard(png(),"image/png"))
+                        x("key","--clearmodifiers","ctrl+v")
+                        time.sleep(2)
+                        native=[v for v in server.events if v["kind"]=="image"]
+                        print("OBSERVE native Ctrl+V image delivery",{"private":private,"images":len(native),"trusted":native[0]["trusted"] if native else None},flush=True)
+                        server.events[:]=[v for v in server.events if v["kind"] not in ("image","text")]
                         x("key","--clearmodifiers","ctrl+alt+v")
                         im=wait(server,"image")
                         assert im["mime"]=="image/png" and im["bytes"]>60 and im["width"]==13 and im["height"]==11 and im["signature"]==[137,80,78,71,13,10,26,10],im
@@ -99,6 +120,9 @@ def main():
                         click_element("auth")
                         item=wait(server,"popup");assert item["opener"],item
                         wait(server,"opener")
+                        provider=wait(server,"provider-entry");returned=wait(server,"provider-return");callback=wait(server,"callback")
+                        assert not provider["relying_cookie_leaked"] and returned["state"] and returned["provider_cookie"] and callback["state"] and callback["relying_cookie"] and not callback["provider_cookie_leaked"],(provider,returned,callback)
+                        print("PASS cross-site loopback redirect, state, first-party SameSite=Lax cookie and opener notification",private,flush=True)
                         time.sleep(2)
                         assert not any(i["kind"]=="unsolicited" for i in server.events)
                         print("PASS user-triggered related popup with opener handoff; unsolicited popup blocked",private,flush=True)
