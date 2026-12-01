@@ -1,0 +1,139 @@
+/* Aether update control. Embedded bootstrap deliberately uses already-installed
+ * 0.3.12+ companions: a binary-only upgrade needs no new scripts on disk.
+ * Network checks and all digest/activation work are outside the GTK process. */
+#ifndef AETHER_UPDATE_UI_H
+#define AETHER_UPDATE_UI_H
+#include <gio/gio.h>
+static GtkWidget *update_button;
+static gchar *update_root;
+static gboolean update_busy=FALSE,update_ready=FALSE,update_restarting=FALSE;
+static gint64 last_network_check=0;
+static guint update_timer;
+static const char update_script[]=
+"import os,sys,pathlib,stat,time,select,subprocess,shutil\n"
+"P=pathlib.Path;root=P(sys.argv[1]);mode=sys.argv[2];parent=int(sys.argv[3]);flags=sys.argv[4:]\n"
+"def safe(p,directory=False):\n"
+" s=p.lstat();return s.st_uid==os.getuid() and not s.st_mode&0o077 and (stat.S_ISDIR(s.st_mode) if directory else stat.S_ISREG(s.st_mode))\n"
+"if os.getuid()==0 or root!=P.home()/'.local/share/aether' or not safe(root,True):sys.exit(2)\n"
+"if not all(safe(root/n) for n in ('aether','update_aether.py','preview_channel.py','managed_activation.py')):sys.exit(2)\n"
+"sys.path.insert(0,str(root))\n"
+"import managed_activation as a,preview_channel as p,update_aether as u\n"
+"def pending():\n"
+" if (root/a.JOURNAL).exists() or (root/a.JOURNAL).is_symlink():raise ValueError('recovery required')\n"
+" try:s=p.read_json(root/a.RECEIPT)\n"
+" except FileNotFoundError:return None\n"
+" key=a.validate_spec(s)\n"
+" if key[3]==0 and p.selected(root)!='preview':return None\n"
+" if key<=p.installed_key(root,root/'aether',u.binary_version(root/'aether')):return None\n"
+" a.check_candidate(root/a.PENDING,s);return s\n"
+"def no_other_browser():\n"
+" for proc in P('/proc').iterdir():\n"
+"  if not proc.name.isdigit() or int(proc.name)==parent:continue\n"
+"  try:\n"
+"   if proc.stat().st_uid!=os.getuid():continue\n"
+"   exe=os.readlink(proc/'exe').removesuffix(' (deleted)')\n"
+"   if exe==str(root/'aether') or P(exe).name in ('aether','aether-linux-x86_64'):return False\n"
+"  except (FileNotFoundError,PermissionError,ProcessLookupError):pass\n"
+" return True\n"
+"def notify(message):\n"
+" try:u.write_status(root,message)\n"
+" except OSError:pass\n"
+" tool=shutil.which('notify-send')\n"
+" if tool:\n"
+"  try:subprocess.run([tool,'Aether update',message],timeout=3,check=False)\n"
+"  except (OSError,subprocess.SubprocessError):pass\n"
+"if mode=='restart':\n"
+" try:\n"
+"  try:fd=os.pidfd_open(parent)\n"
+"  except ProcessLookupError:fd=None\n"
+"  if fd is not None:\n"
+"   try:\n"
+"    if not select.select([fd],[],[],30)[0]:raise RuntimeError('previous browser has not exited')\n"
+"   finally:os.close(fd)\n"
+"  result=a.apply(root)\n"
+"  if not result.startswith('Activated '):raise RuntimeError('activation not completed')\n"
+"  notify(result);flags.append('--resume-after-update')\n"
+" except Exception:\n"
+"  notify('Update failed or busy; previous version retained. Check update status.')\n"
+" if (root/a.JOURNAL).exists() or (root/a.JOURNAL).is_symlink():sys.exit(3)\n"
+" os.execv(str(root/'aether'),[str(root/'aether'),*flags])\n"
+"try:\n"
+" if mode=='check':u.run(root,force=True)\n"
+" s=pending()\n"
+" if mode=='prepare' and not no_other_browser():print('BUSY')\n"
+" elif s:print('READY '+s['tag'])\n"
+" else:print('CURRENT')\n"
+"except Exception:print('UNAVAILABLE')\n";
+static gboolean update_is_installed(void){
+ gchar path[PATH_MAX];ssize_t n=readlink("/proc/self/exe",path,sizeof(path)-1);if(n<=0||n>=(ssize_t)sizeof(path)-1)return FALSE;path[n]=0;
+ update_root=g_build_filename(g_get_home_dir(),".local","share","aether",NULL);
+ gchar *binary=g_build_filename(update_root,"aether",NULL);
+ gboolean ok=!strcmp(path,binary)&&private_directory(update_root);g_free(binary);
+ if(!ok)g_clear_pointer(&update_root,g_free);
+ return ok;
+}
+static GSubprocess *update_spawn(const char *mode,GError **error){
+ gchar pid[32];g_snprintf(pid,sizeof pid,"%ld",(long)getpid());
+ const gchar *args[16]={"python3","-B","-E","-s","-c",update_script,update_root,mode,pid,NULL};int n=9;
+ if(!strcmp(mode,"restart")){if(software_rendering)args[n++]="--software-rendering";if(calibrated_text)args[n++]="--calibrated-text";args[n]=NULL;}
+ return g_subprocess_newv(args,!strcmp(mode,"restart")?(G_SUBPROCESS_FLAGS_STDOUT_SILENCE|G_SUBPROCESS_FLAGS_STDERR_SILENCE):(G_SUBPROCESS_FLAGS_STDOUT_PIPE|G_SUBPROCESS_FLAGS_STDERR_SILENCE),error);
+}
+static void update_label(const char *label,const char *tip,gboolean ready){
+ update_ready=ready;gtk_button_set_label(GTK_BUTTON(update_button),label);gtk_widget_set_tooltip_text(update_button,tip);
+ if(renderer_report)fprintf(stderr,"AETHER_UPDATE %s\n",label);
+}
+static gboolean update_checkpoint(void){
+ int n=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),index=gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook));
+ const char *urls[TAB_MAX];if(n<=0||n>TAB_MAX||index<0)return FALSE;
+ for(int i=0;i<n;i++){Tab *t=g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i)),"tab");urls[i]=t?t->url:"";}
+ return save_checkpoint(checkpoint_path,urls,(size_t)n,(size_t)index);
+}
+static void update_result(GObject *object,GAsyncResult *res,gpointer data){
+ gboolean prepare=GPOINTER_TO_INT(data);gchar *out=NULL;GError *error=NULL;
+ gboolean ok=g_subprocess_communicate_utf8_finish(G_SUBPROCESS(object),res,&out,NULL,&error)&&g_subprocess_get_successful(G_SUBPROCESS(object));
+ update_busy=FALSE;
+ if(ok&&out)g_strstrip(out);
+ if(ok&&out&&g_str_has_prefix(out,"READY ")&&strlen(out)<100){
+  update_label("Restart to update",out+6,TRUE);
+  if(prepare){
+   if(active_downloads){say("Finish active downloads before updating.");goto end;}
+   if(!confirm("Restart Aether to install the verified update? Tab addresses are saved, but unsent forms and page state may be lost."))goto end;
+   if(active_downloads||!update_checkpoint()){say("Update cancelled: download active or session could not be saved.");goto end;}
+   GError *launch_error=NULL;GSubprocess *child=update_spawn("restart",&launch_error);
+   if(!child){say("Could not launch update helper; browser retained.");g_clear_error(&launch_error);goto end;}
+   g_object_unref(child);update_restarting=TRUE;
+   if(session_timer){g_source_remove(session_timer);session_timer=0;}
+   if(update_timer){g_source_remove(update_timer);update_timer=0;}
+   session_ready=FALSE;gtk_widget_destroy(window);
+  }
+ }else if(ok&&out&&!strcmp(out,"BUSY")){update_label("Restart to update","Close other Aether windows before restarting.",TRUE);say("Close other Aether windows first; no update applied.");}
+ else if(ok&&out&&!strcmp(out,"CURRENT"))update_label("Update","Check for an update now.",FALSE);
+ else update_label("Update","Update check unavailable; click to retry.",FALSE);
+end:
+ g_free(out);g_clear_error(&error);
+ if(!update_restarting)gtk_widget_set_sensitive(update_button,TRUE);
+}
+static void update_request(const char *mode){
+ if(update_busy||update_restarting)return;
+ GError *error=NULL;GSubprocess *child=update_spawn(mode,&error);
+ if(!child){g_clear_error(&error);say("Update helper unavailable.");return;}
+ update_busy=TRUE;gtk_widget_set_sensitive(update_button,FALSE);
+ if(!strcmp(mode,"check")){last_network_check=g_get_monotonic_time();update_label("Checking…","Checking the selected release channel.",FALSE);}
+ g_subprocess_communicate_utf8_async(child,NULL,NULL,update_result,GINT_TO_POINTER(!strcmp(mode,"prepare")));g_object_unref(child);
+}
+static void update_click(GtkWidget *w,gpointer data){(void)w;(void)data;if(active_downloads&&update_ready){say("Finish active downloads before updating.");return;}update_request(update_ready?"prepare":"check");}
+static gboolean update_tick(gpointer unused){(void)unused;
+ /* One local receipt check per minute; network check at most every 30 min,
+  * plus explicit clicks. No persistent daemon or checks in private mode. */
+ gint64 now=g_get_monotonic_time();if(now-last_network_check>=1800*G_USEC_PER_SEC){if(!update_busy)update_request("check");}
+ else update_request("probe");return G_SOURCE_CONTINUE;
+}
+static void update_install(GtkWidget *header){
+ if(!update_is_installed())return;
+ update_button=gtk_button_new_with_label("Update");gtk_widget_set_tooltip_text(update_button,"Check for an update now.");
+ gtk_header_bar_pack_end(GTK_HEADER_BAR(header),update_button);g_signal_connect(update_button,"clicked",G_CALLBACK(update_click),NULL);
+ last_network_check=g_get_monotonic_time();
+ update_timer=g_timeout_add_seconds(60,update_tick,NULL);
+ update_request("probe");
+}
+#endif
