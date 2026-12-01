@@ -36,9 +36,14 @@ jobs:
           test "$(sed -n 's/^## \([0-9][0-9.]*\) .*/\1/p' CHANGELOG.md | head -n 1)" = "$version"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
       - name: Test native interface
+        # The virtual display has no desktop accessibility bus. Disable the
+        # AT-SPI bridge ONLY for these headless tests, retaining fatal warnings.
+        env:
+          NO_AT_BRIDGE: '1'
+          G_DEBUG: fatal-warnings
         run: |
-          G_DEBUG=fatal-warnings xvfb-run -a ./aether --self-test-ui
-          G_DEBUG=fatal-warnings xvfb-run -a ./aether --private --self-test-ui
+          xvfb-run -a ./aether --self-test-ui
+          xvfb-run -a ./aether --private --self-test-ui
       - name: Stage tested Linux binary
         run: cp aether aether-linux-x86_64
       - uses: actions/upload-artifact@v4
