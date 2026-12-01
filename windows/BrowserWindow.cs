@@ -26,7 +26,7 @@ internal sealed class BrowserWindow : Window
     private Task<CoreWebView2Environment>? environmentTask;
     private bool starting=true,closing,checkingUpdate;
     private static readonly Dictionary<string,BitmapImage> artworks=new();
-    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Loading;internal bool LoadedSuccessfully;internal int Downloads;internal double Zoom=1;}
+    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Popup;internal bool Loading;internal bool LoadedSuccessfully;internal int Downloads;internal double Zoom=1;}
     private readonly List<Page> pages=[];
     private Page? Active=>pages.FirstOrDefault(x=>x.Tab==tabs.SelectedItem);
     private static Brush Color(string s)=>(Brush)new BrushConverter().ConvertFromString(s)!;
@@ -123,40 +123,73 @@ internal sealed class BrowserWindow : Window
         environmentTask??=CoreWebView2Environment.CreateAsync(null,Path.Combine(root,"WebView2"));
         try{return environment=await environmentTask;}catch{environmentTask=null;throw;}
     }
+    private async Task<bool> InitializeView(Page p)
+    {
+        if(p.View!=null)return p.View.CoreWebView2!=null;
+        var view=new WebView2();p.View=view;p.Host.Children.Clear();p.Host.Children.Add(view);
+        var env=await Engine();
+        if(p.Closed||closing)return false;
+        var options=env.CreateCoreWebView2ControllerOptions();options.IsInPrivateModeEnabled=priv;
+        await view.EnsureCoreWebView2Async(env,options);
+        if(p.Closed||closing)return false;
+        var core=view.CoreWebView2;
+        core.Settings.AreHostObjectsAllowed=false;core.Settings.IsWebMessageEnabled=false;core.Settings.AreDevToolsEnabled=false;core.Settings.IsPasswordAutosaveEnabled=false;core.Settings.IsGeneralAutofillEnabled=false;
+        core.NavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri)){e.Cancel=true;status.Text="Blocked unsupported or insecure navigation";return;}p.Loading=true;p.LoadedSuccessfully=false;};
+        core.FrameNavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri))e.Cancel=true;};
+        core.NewWindowRequested+=async (_,e)=>await OpenRelatedPopup(p,e);
+        core.WindowCloseRequested+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(p.Popup&&!p.Closed&&!closing&&!p.Busy&&p.Downloads==0)RemoveRelatedPopup(p);}));
+        core.PermissionRequested+=(_,e)=>{e.State=CoreWebView2PermissionState.Deny;};
+        core.ServerCertificateErrorDetected+=(_,e)=>e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
+        core.SourceChanged+=(_,_)=>{if(Policy.Persistable(core.Source)||core.Source is "about:blank" or "about:srcdoc"){p.Url=Policy.Persistable(core.Source)?core.Source:"";if(Active==p)address.Text=p.Url;QueueSave();}};
+        core.DocumentTitleChanged+=(_,_)=>Caption(p,core.DocumentTitle);
+        core.NavigationCompleted+=(_,e)=>{p.Loading=false;p.LoadedSuccessfully=e.IsSuccess;if(Active==p)status.Text=e.IsSuccess?"Page ready":"Navigation failed: "+e.WebErrorStatus;if(e.IsSuccess&&!priv){session.Visit(p.Url);QueueSave();}};
+        core.ProcessFailed+=(_,e)=>{p.Loading=false;status.Text="Renderer stopped: "+e.ProcessFailedKind;};
+        // Native download UI remains enabled. Private downloads are blocked.
+        core.DownloadStarting+=(_,e)=>{
+            if(priv||p.Downloads>=8){e.Cancel=true;return;}
+            var op=e.DownloadOperation;p.Downloads++;
+            bool finished=false;
+            void End(){if(!finished&&op.State!=CoreWebView2DownloadState.InProgress){finished=true;p.Downloads=Math.Max(0,p.Downloads-1);}}
+            op.StateChanged+=(_,_)=>End();End();
+            if(test){e.ResultFilePath=Path.Combine(root,"fixture-download.txt");e.Handled=true;}
+        };
+
+        return true;
+    }
+    // The new control must be unnavigated and share the opener's environment/profile.
+    private async Task OpenRelatedPopup(Page opener,CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        e.Handled=true;
+        if(closing||opener.Closed||Active!=opener||!e.IsUserInitiated||pages.Count>=500||
+           !(Policy.Persistable(e.Uri)||e.Uri=="about:blank"))return;
+        var deferral=e.GetDeferral();
+        Page? popup=null;bool assigned=false;
+        try{
+            popup=AddPage("",true);popup.Popup=true;popup.Busy=true;
+            if(!await InitializeView(popup)||closing||opener.Closed||popup.Closed)return;
+            e.NewWindow=popup.View!.CoreWebView2;assigned=true;
+        }catch(Exception){
+            if(!closing)status.Text="Unable to open related popup";
+        }finally{
+            if(popup!=null){popup.Busy=false;if(!assigned&&!popup.Closed&&!closing)RemoveRelatedPopup(popup);}
+            deferral.Complete();
+        }
+    }
+    private void RemoveRelatedPopup(Page p)
+    {
+        if(!p.Popup||p.Closed||p.Downloads>0)return;
+        p.Closed=true;p.View?.Dispose();p.View=null;
+        pages.Remove(p);tabs.Items.Remove(p.Tab);
+        if(pages.Count==0&&!closing)AddPage("",true);
+        QueueSave();
+    }
     private async Task Navigate(Page p,string uri)
     {
         if(closing||p.Closed||!Policy.Persistable(uri)||p.Busy)return;
         p.Url=uri;p.Busy=true;
         try{
-            if(p.View==null){
-                var view=new WebView2();p.View=view;p.Host.Children.Clear();p.Host.Children.Add(view);
-                var env=await Engine();
-                if(p.Closed||closing)return;
-                var options=env.CreateCoreWebView2ControllerOptions();options.IsInPrivateModeEnabled=priv;
-                await view.EnsureCoreWebView2Async(env,options);
-                if(p.Closed||closing)return;
-                var core=view.CoreWebView2;
-                core.Settings.AreHostObjectsAllowed=false;core.Settings.IsWebMessageEnabled=false;core.Settings.AreDevToolsEnabled=false;core.Settings.IsPasswordAutosaveEnabled=false;core.Settings.IsGeneralAutofillEnabled=false;
-                core.NavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri)){e.Cancel=true;status.Text="Blocked unsupported or insecure navigation";return;}p.Loading=true;p.LoadedSuccessfully=false;};
-                core.FrameNavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri))e.Cancel=true;};
-                core.NewWindowRequested+=(_,e)=>{e.Handled=true;if(e.IsUserInitiated&&pages.Count<500&&Policy.Persistable(e.Uri)){var next=AddPage("",true);_ = Navigate(next,e.Uri);}};
-                core.PermissionRequested+=(_,e)=>{e.State=CoreWebView2PermissionState.Deny;};
-                core.ServerCertificateErrorDetected+=(_,e)=>e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
-                core.SourceChanged+=(_,_)=>{if(Policy.Persistable(core.Source)){p.Url=core.Source;if(Active==p)address.Text=p.Url;QueueSave();}};
-                core.DocumentTitleChanged+=(_,_)=>Caption(p,core.DocumentTitle);
-                core.NavigationCompleted+=(_,e)=>{p.Loading=false;p.LoadedSuccessfully=e.IsSuccess;if(Active==p)status.Text=e.IsSuccess?"Page ready":"Navigation failed: "+e.WebErrorStatus;if(e.IsSuccess&&!priv){session.Visit(p.Url);QueueSave();}};
-                core.ProcessFailed+=(_,e)=>{p.Loading=false;status.Text="Renderer stopped: "+e.ProcessFailedKind;};
-                // Native download UI remains enabled. Private downloads are blocked.
-                core.DownloadStarting+=(_,e)=>{
-                    if(priv||p.Downloads>=8){e.Cancel=true;return;}
-                    var op=e.DownloadOperation;p.Downloads++;
-                    bool finished=false;
-                    void End(){if(!finished&&op.State!=CoreWebView2DownloadState.InProgress){finished=true;p.Downloads=Math.Max(0,p.Downloads-1);}}
-                    op.StateChanged+=(_,_)=>End();End();
-                    if(test){e.ResultFilePath=Path.Combine(root,"fixture-download.txt");e.Handled=true;}
-                };
-            }
-            p.View.ZoomFactor=p.Zoom;p.Loading=true;p.LoadedSuccessfully=false;p.View.CoreWebView2.Navigate(uri);if(Active==p)address.Text=uri;QueueSave();
+            if(!await InitializeView(p)||p.Closed||closing)return;
+            p.View!.ZoomFactor=p.Zoom;p.Loading=true;p.LoadedSuccessfully=false;p.View.CoreWebView2.Navigate(uri);if(Active==p)address.Text=uri;QueueSave();
         }catch(Exception e){p.View?.Dispose();p.View=null;p.Loading=false;if(!p.Closed&&!closing)Home(p);status.Text="Engine unavailable: "+e.Message;if(test)throw;}
         finally{p.Busy=false;}
     }
@@ -176,6 +209,33 @@ internal sealed class BrowserWindow : Window
     }
     private async void CheckUpdates()=>await CheckUpdatesAsync();
     private async Task CheckUpdatesAsync(){if(checkingUpdate)return;checkingUpdate=true;try{var message=await Updates.Check(Version);if(!closing)status.Text=message;}catch{if(!closing)status.Text="Update check unavailable";}finally{checkingUpdate=false;}}
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x,int y);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags,uint dx,uint dy,uint data,UIntPtr extra);
+    // Isolated local test: native user input, no override of popup policy.
+    private async Task RunPopupFixture(Page p,Action<bool,string> require)
+    {
+        var core=p.View!.CoreWebView2;
+        int count=pages.Count;
+        await core.ExecuteScriptAsync("setTimeout(()=>window.open('/unsolicited','unsolicited'),100)");
+        await Task.Delay(900);
+        require(pages.Count==count,"unsolicited popup blocked");
+        Activate();p.View.Focus();
+        await Task.Delay(200);
+        var point=p.View.PointToScreen(new Point(90,55));
+        require(SetCursorPos((int)point.X,(int)point.Y),"native pointer placed");
+        mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);
+        string? result=null;
+        for(int i=0;i<100;i++){
+            await Task.Delay(150);
+            result=System.Text.Json.JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("window.aetherPopupReceipt||''"));
+            if(result=="opener-cookie-ok")break;
+        }
+        require(result=="opener-cookie-ok","real related popup opener and cookie");
+        for(int i=0;i<60&&pages.Count!=count;i++)await Task.Delay(100);
+        require(pages.Count==count,"related popup self-close");
+    }
     private async Task RunTest()
     {
         try{
@@ -212,7 +272,9 @@ internal sealed class BrowserWindow : Window
                                 string? line;
                                 do{line=await reader.ReadLineAsync(requestTimeout.Token);}while(!string.IsNullOrEmpty(line));
                                 bool download=request.Contains("/download");
-                                string body=download?"aether download fixture":"<html><title>Aether fixture</title><body><a id='dl' href='/download'>download</a><p id='proof'>ready</p></body></html>";
+                                string body=download?"aether download fixture":request.Contains(" /popup ")?
+                                    "<html><title>Related popup</title><script>if(window.opener){window.opener.postMessage(document.cookie.includes('aether_ci=persisted')?'opener-cookie-ok':'cookie-missing',location.origin);}setTimeout(()=>window.close(),700)</script></html>":
+                                    "<html><title>Aether fixture</title><body><a id='dl' href='/download'>download</a><p id='proof'>ready</p><button id='popup' style='position:fixed;left:25px;top:25px;width:160px;height:60px' onclick=\"let w=window.open('about:blank','aether-fixture','width=480,height=400');if(w)w.location.replace('/popup')\">Open popup</button><script>window.addEventListener('message',e=>{if(e.origin===location.origin)window.aetherPopupReceipt=e.data})</script></body></html>";
                                 var bytes=Encoding.UTF8.GetBytes(body);
                                 string headers="HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: "+(download?"application/octet-stream":"text/html")+"\r\nContent-Length: "+bytes.Length+"\r\n"+(download?"Content-Disposition: attachment; filename=fixture-download.txt\r\n":"")+"\r\n";
                                 await stream.WriteAsync(Encoding.ASCII.GetBytes(headers),requestTimeout.Token);
@@ -226,6 +288,7 @@ internal sealed class BrowserWindow : Window
                 for(int i=0;i<100;i++){await Task.Delay(150);if(await p.View!.CoreWebView2.ExecuteScriptAsync("document.getElementById('proof')?.textContent")=="\"ready\"")break;}
                 Require(await p.View!.CoreWebView2.ExecuteScriptAsync("document.getElementById('proof')?.textContent")=="\"ready\"","real local HTML rendered");
                 var cookie=p.View.CoreWebView2.CookieManager.CreateCookie("aether_ci","persisted","127.0.0.1","/");cookie.Expires=DateTime.UtcNow.AddDays(2);p.View.CoreWebView2.CookieManager.AddOrUpdateCookie(cookie);
+                if(Environment.GetEnvironmentVariable("AETHER_W2_POPUP_TEST")=="1")await RunPopupFixture(p,Require);
                 await p.View.CoreWebView2.ExecuteScriptAsync("document.getElementById('dl').click()");
                 var downloaded=Path.Combine(root,"fixture-download.txt");
                 for(int i=0;i<100&&!File.Exists(downloaded);i++)await Task.Delay(100);
