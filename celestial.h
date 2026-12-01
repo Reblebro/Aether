@@ -1,5 +1,6 @@
 #ifndef AETHER_CELESTIAL_H
 #define AETHER_CELESTIAL_H
+#include <stddef.h>
 #include <cairo.h>
 /* Native celestial art, entirely local. The shared background is rendered
  * once on demand, then scaled uniformly and cropped to the viewport. */

@@ -139,7 +139,7 @@ internal sealed class BrowserWindow : Window
                 core.DocumentTitleChanged+=(_,_)=>Caption(p,core.DocumentTitle);
                 core.NavigationCompleted+=(_,e)=>{if(Active==p)status.Text=e.IsSuccess?"Page ready":"Navigation failed: "+e.WebErrorStatus;if(e.IsSuccess&&!priv){session.Visit(p.Url);QueueSave();}};
                 core.ProcessFailed+=(_,e)=>{status.Text="Renderer stopped: "+e.ProcessFailedKind;};
-                // Native download UI remains enabled. Reject non-user downloads.
+                // Native download UI remains enabled. Private downloads are blocked.
                 core.DownloadStarting+=(_,e)=>{if(priv){e.Cancel=true;return;}if(test){e.ResultFilePath=Path.Combine(root,"fixture-download.txt");e.Handled=true;}};
             }
             p.View.CoreWebView2.Navigate(uri);if(Active==p)address.Text=uri;QueueSave();
