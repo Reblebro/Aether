@@ -37,6 +37,16 @@ def legacy_guard(home,stack):
         a.require_idle(legacy/"aether")
     state=P(os.environ.get("XDG_STATE_HOME",str(home/".local/state")))/"seth-browser-v0.2"
     if state.exists() or state.is_symlink():a.safe_root(state);a.lock(state/"profile.lock",stack)
+def require_newer_than_legacy(home,tag):
+    # Only for the initial explicit migration, while legacy/profile locks
+    # are held. Never infer a preview identity from a numeric version alone.
+    legacy=home/".local/share/aether"
+    if not legacy.exists():return
+    binary=legacy/"aether"
+    a.safe_root(legacy);p.owned(binary)
+    current=p.installed_key(legacy,binary,u.binary_version(binary))
+    if p.tag_key(tag)<=current:
+        raise ValueError("bundle must be newer than the installed legacy release")
 def install_control(root,slot):
     control=root/"control"
     if control.exists() or control.is_symlink():
@@ -74,7 +84,9 @@ def apply(home,package,digest,commit,opt_in,health_fn=health):
     if any(x in name for x in ('"',"\n","\r","\\","%","$",chr(96))):raise ValueError("unsupported desktop path")
     with contextlib.ExitStack() as stack:
         a.lock(root/"admin.lock",stack);legacy_guard(home,stack);a.require_idle(root/"aether")
-        p.select(root,"preview");old=b.pointer(root)
+        old=b.pointer(root)
+        if old is None:require_newer_than_legacy(home,data["tag"])
+        p.select(root,"preview")
         if old and old["digest"]==digest:
             slot=b.active(root);health_fn(slot);msg="Verified existing active bundle"
         else:
