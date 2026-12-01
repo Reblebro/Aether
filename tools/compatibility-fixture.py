@@ -8,6 +8,8 @@ PAGE=b"""<!doctype html><meta charset=utf-8><title>Compatibility fixture</title>
 <div id=editor contenteditable=true>Paste here</div><button id=auth>Open login popup</button>
 <script>
 const report=(kind,body={})=>fetch('/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,...body})});
+editor.addEventListener('focus',()=>report('editor-focus'));
+editor.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey)report('image-shortcut-key',{key:e.key});});
 editor.addEventListener('paste',async e=>{
  const f=e.clipboardData?.files?.[0];
  if(f){e.preventDefault();const bytes=new Uint8Array(await f.arrayBuffer());const v=new DataView(bytes.buffer);report('image',{mime:f.type,bytes:bytes.length,signature:[...bytes.slice(0,8)],width:v.getUint32(16),height:v.getUint32(20),trusted:e.isTrusted});}
@@ -65,13 +67,13 @@ def main():
                 for k in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+k+"_HOME"]=str(root/k.lower())
                 log=root/"browser.log";owners=[]
                 with log.open("wb") as out:
-                    proc=subprocess.Popen([str(P("./aether").resolve()),*(["--private"] if private else []),"--open",f"http://127.0.0.1:{server.server_port}/"],env=env,stdout=out,stderr=out,start_new_session=True)
+                    proc=subprocess.Popen([str(P("./aether").resolve()),*(["--private"] if private else []),"--renderer-report","--open",f"http://127.0.0.1:{server.server_port}/"],env=env,stdout=out,stderr=out,start_new_session=True)
                     try:
                         wait(server,"ready",30)
                         win=x("search","--onlyvisible","--pid",str(proc.pid)).splitlines()[-1]
                         x("windowactivate","--sync",win);time.sleep(2.5)
                         assert not any(i["kind"]=="unsolicited" for i in server.events)
-                        x("mousemove","--window",win,"200","235","click","1");time.sleep(.2)
+                        x("mousemove","--window",win,"200","235","click","1");wait(server,"editor-focus",5);time.sleep(.2)
                         owners.append(clipboard(png(),"image/png"))
                         x("key","--clearmodifiers","ctrl+alt+v")
                         im=wait(server,"image")

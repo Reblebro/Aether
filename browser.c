@@ -286,9 +286,11 @@ static void home(Tab *t){
  }
  gtk_box_pack_start(GTK_BOX(t->page),b,TRUE,TRUE,0);gtk_widget_show_all(b);
 }
+static gboolean image_key(GtkWidget *view,GdkEventKey *event,gpointer data);
 static void attach_view(Tab *t,GtkWidget *v){
  if(t->placeholder){gtk_widget_destroy(t->placeholder);t->placeholder=NULL;}
  t->view=v;t->dormant=0;gtk_box_pack_start(GTK_BOX(t->page),v,TRUE,TRUE,0);
+ g_signal_connect(v,"key-press-event",G_CALLBACK(image_key),t);
  g_signal_connect(v,"notify::uri",G_CALLBACK(uri_changed),t);g_signal_connect(v,"notify::title",G_CALLBACK(info_changed),t);g_signal_connect(v,"notify::can-go-back",G_CALLBACK(info_changed),t);g_signal_connect(v,"notify::can-go-forward",G_CALLBACK(info_changed),t);g_signal_connect(v,"load-failed",G_CALLBACK(load_failed),t);g_signal_connect(v,"create",G_CALLBACK(create_popup),t);g_signal_connect(v,"decide-policy",G_CALLBACK(decide_policy),t);g_signal_connect(v,"permission-request",G_CALLBACK(permission_request),t);g_signal_connect(v,"load-failed-with-tls-errors",G_CALLBACK(tls_failed),t);g_signal_connect(v,"load-changed",G_CALLBACK(load_changed),t);if(g_object_class_find_property(G_OBJECT_GET_CLASS(v),"is-playing-audio"))g_signal_connect(v,"notify::is-playing-audio",G_CALLBACK(audio_changed),t);
 }
 static int wake(Tab *t){
@@ -440,33 +442,36 @@ static GtkWidget *button(GtkWidget *bar,const char *label,GCallback cb,gpointer 
  * No global JavaScript clipboard permission, polling, or temporary files. */
 typedef struct {GWeakRef view;char *uri;guint serial;gint64 began;} ImagePaste;
 static int image_paste_pending=0;
+static int page_focus(GtkWidget *view){GtkWidget *focused=gtk_window_get_focus(GTK_WINDOW(window));return focused&&(focused==view||gtk_widget_is_ancestor(focused,view));}
+static void paste_trace(const char *stage){if(renderer_report)fprintf(stderr,"AETHER_IMAGE_PASTE %s\n",stage);}
 static void image_paste_free(ImagePaste *p){g_weak_ref_clear(&p->view);g_free(p->uri);g_free(p);image_paste_pending=0;}
 static void image_paste_finished(GObject *v,GAsyncResult *res,gpointer unused){
  (void)unused;GError *error=NULL;void *value=wk.evaluate_finish(v,res,&error);
  if(value)g_object_unref(value);
- if(error){say("Image paste could not be delivered. Use the site's attachment picker.");g_error_free(error);}
- else say("Image paste event sent. Check the attachment preview before sending.");
+ if(error||!value){paste_trace("javascript-rejected");say("Image paste could not be delivered. Use the site's attachment picker.");g_clear_error(&error);}
+ else {paste_trace("event-dispatched");say("Image paste event sent. Check the attachment preview before sending.");}
 }
 static void image_received(GtkClipboard *clipboard,GdkPixbuf *pix,gpointer data){
  (void)clipboard;ImagePaste *p=data;GObject *v=g_weak_ref_get(&p->view);Tab *t=active();
- if(!v||!t||t->view!=(GtkWidget*)v||t->navigation_serial!=p->serial||t->failed||wk.loading(v)||!gtk_widget_has_focus(GTK_WIDGET(v))||!gtk_window_is_active(GTK_WINDOW(window))||g_get_monotonic_time()-p->began>5000000||g_strcmp0(wk.uri(v),p->uri)){if(v)g_object_unref(v);image_paste_free(p);return;}
+ if(!v||!t||t->view!=(GtkWidget*)v||t->navigation_serial!=p->serial||t->failed||wk.loading(v)||!page_focus(GTK_WIDGET(v))||!gtk_window_is_active(GTK_WINDOW(window))||g_get_monotonic_time()-p->began>5000000||g_strcmp0(wk.uri(v),p->uri)){paste_trace("destination-or-focus-changed");if(v)g_object_unref(v);image_paste_free(p);return;}
  gchar *png=NULL;gsize length=0;GError *error=NULL;
  if(!pix||((guint64)gdk_pixbuf_get_width(pix)*gdk_pixbuf_get_height(pix)>16000000)||!gdk_pixbuf_save_to_buffer(pix,&png,&length,"png",&error,NULL)||!length||length>8*1024*1024){
-  say("No supported clipboard image (maximum 16 megapixels / 8 MiB PNG).");g_free(png);g_clear_error(&error);g_object_unref(v);image_paste_free(p);return;
+  paste_trace("no-usable-image");say("No supported clipboard image (maximum 16 megapixels / 8 MiB PNG).");g_free(png);g_clear_error(&error);g_object_unref(v);image_paste_free(p);return;
  }
  gchar *payload=g_base64_encode((const guchar*)png,length),*url=g_base64_encode((const guchar*)p->uri,strlen(p->uri));g_free(png);
  /* Only the explicitly focused top-level page, on the same URI. A synthetic
   * paste event may be ignored by sites; never claim that upload succeeded. */
  gchar *script=g_strdup_printf("(()=>{const dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));if(location.href!==new TextDecoder().decode(dec('%s'))||!document.hasFocus())throw Error('destination changed');const el=document.activeElement;if(!el||el.tagName==='IFRAME'||!(el.isContentEditable||el.tagName==='TEXTAREA'||el.tagName==='INPUT'))throw Error('focus an editor');const file=new File([dec('%s')],'clipboard.png',{type:'image/png'});const dt=new DataTransfer();dt.items.add(file);el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true,composed:true}));return true})()",url,payload);
  g_free(url);g_free(payload);
- wk.evaluate(v,script,-1,"AetherImagePaste",NULL,NULL,image_paste_finished,NULL);g_free(script);g_object_unref(v);image_paste_free(p);
+ paste_trace("image-ready");wk.evaluate(v,script,-1,"AetherImagePaste",NULL,NULL,image_paste_finished,NULL);g_free(script);g_object_unref(v);image_paste_free(p);
 }
 static void paste_image(void){
  Tab *t=active();const char *u=t&&t->view?wk.uri(t->view):NULL;
- if(image_paste_pending||!u||!secure_web_url(u)||t->failed||wk.loading(t->view)||!gtk_widget_has_focus(t->view)||!gtk_window_is_active(GTK_WINDOW(window))){say("Focus a loaded secure page editor to paste an image.");return;}
+ if(image_paste_pending||!u||!secure_web_url(u)||t->failed||wk.loading(t->view)||!page_focus(t->view)||!gtk_window_is_active(GTK_WINDOW(window))){paste_trace("request-refused");say("Focus a loaded secure page editor to paste an image.");return;}
  ImagePaste *p=g_new0(ImagePaste,1);g_weak_ref_init(&p->view,G_OBJECT(t->view));p->uri=g_strdup(u);p->serial=t->navigation_serial;p->began=g_get_monotonic_time();image_paste_pending=1;
- gtk_clipboard_request_image(gtk_widget_get_clipboard(t->view,GDK_SELECTION_CLIPBOARD),image_received,p);
+ paste_trace("clipboard-request");gtk_clipboard_request_image(gtk_widget_get_clipboard(t->view,GDK_SELECTION_CLIPBOARD),image_received,p);
 }
+static gboolean image_key(GtkWidget *view,GdkEventKey *event,gpointer data){(void)data;if(active()&&active()->view==view&&(event->state&(GDK_CONTROL_MASK|GDK_MOD1_MASK|GDK_SHIFT_MASK))==(GDK_CONTROL_MASK|GDK_MOD1_MASK)&&(event->keyval==GDK_KEY_v||event->keyval==GDK_KEY_V)){paste_image();return TRUE;}return FALSE;}
 static gboolean shortcuts(GtkWidget *w,GdkEventKey *e,gpointer d){(void)w;(void)d;
 #ifndef TEST_GTK_ABI
  if((e->state&(GDK_CONTROL_MASK|GDK_MOD1_MASK|GDK_SHIFT_MASK))==(GDK_CONTROL_MASK|GDK_MOD1_MASK)&&e->keyval==GDK_KEY_v){paste_image();return TRUE;}
