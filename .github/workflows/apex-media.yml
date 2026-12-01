@@ -1,0 +1,73 @@
+name: Apex actual WebKit media path investigation
+on:
+  push:
+    branches: [apex/media-attribution]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  matched:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - codec: h264
+            quality: 1080p60
+            repeats: 5
+            trace: ""
+          - codec: h264
+            quality: 720p30
+            repeats: 1
+            trace: "--trace"
+          - codec: vp9
+            quality: 720p30
+            repeats: 1
+            trace: "--trace"
+          - codec: av1
+            quality: 720p30
+            repeats: 1
+            trace: "--trace"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y python3 python3-pil libgtk-3-0t64 libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-pulseaudio gstreamer1.0-tools mesa-utils vainfo pulseaudio pulseaudio-utils
+      - name: Exact Photon binary and isolated synthetic audio device
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          dpkg-query -W libwebkit2gtk-4.1-0
+          gh run download 46607442558 -n linux-candidate -D "$RUNNER_TEMP/photon"
+          echo 'b79f79a8b9504b7acc267d36c6477cd59593420763cd88e49b024bf85f7abf54  aether-linux-x86_64' | (cd "$RUNNER_TEMP/photon" && sha256sum -c)
+          chmod 700 "$RUNNER_TEMP/photon/aether-linux-x86_64"
+          python3 -m py_compile tools/apex-media.py tools/apex_accounting.py
+          systemd-run --user --scope --quiet /bin/true
+          pulseaudio --start
+          pactl load-module module-null-sink sink_name=apex_fixture rate=48000 channels=2
+          pactl set-default-sink apex_fixture
+      - name: Default versus engine fallback, same actual browser
+        env:
+          CODEC: ${{ matrix.codec }}
+          QUALITY: ${{ matrix.quality }}
+          REPEATS: ${{ matrix.repeats }}
+          TRACE: ${{ matrix.trace }}
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/apex-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            /usr/bin/python3 -u tools/apex-media.py --aether "$RUNNER_TEMP/photon/aether-linux-x86_64" --baseline "$RUNNER_TEMP/photon/aether-linux-x86_64" --codec "$CODEC" --qualities "$QUALITY" --repeats "$REPEATS" $TRACE --output apex-media.json
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apex-media-${{ matrix.codec }}-${{ matrix.quality }}
+          path: apex-media.json
+          if-no-files-found: error
