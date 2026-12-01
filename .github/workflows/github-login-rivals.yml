@@ -1,0 +1,32 @@
+name: Anonymous GitHub login supported-browser comparison
+on:
+  push:
+    branches: [hotfix/github-login-rivals]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [Firefox, Chrome]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Observe public login controls, no credentials
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          test "$(id -u)" -ne 0
+          python3 -u tools/github-supported-login-probe.py "$BROWSER" > observation.json
+          cat observation.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: login-${{ matrix.browser }}
+          path: observation.json
+          if-no-files-found: error
