@@ -1,0 +1,55 @@
+name: Supremacy clipboard payload witness
+on:
+  push:
+    branches: [supremacy/session-02]
+    paths: ['tools/compatibility-fixture.py', '.github/workflows/supremacy-clipboard-witness.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  clipboard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 update && sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 install -y --no-install-recommends python3 libgtk-3-0t64 libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox
+      - name: Verify exact browser and record runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          gh api repos/Reblebro/Aether/actions/artifacts/15533978360/zip > exact.zip
+          echo '69d775aacc2cf035015240f4191358b5462d70f52deb03dcd14b45b8468b36f6  exact.zip' | sha256sum -c
+          python3 - <<'PY'
+          import pathlib,zipfile
+          with zipfile.ZipFile('exact.zip') as z:
+              assert z.namelist()==['aether-linux-x86_64']
+              pathlib.Path('aether').write_bytes(z.read('aether-linux-x86_64'))
+          PY
+          echo '0d319b4a3e87835a2be683b2853fa86d5f14cd4cf1115e1d75c9f831f449e55b  aether' | sha256sum -c
+          chmod 700 aether
+          dpkg-query -W libwebkit2gtk-4.1-0 | tee engine-version.txt
+          python3 -m py_compile tools/compatibility-fixture.py
+      - name: Native and explicit fallback payload witness
+        run: |
+          export AETHER_COMPAT_REPORT=compatibility-report.json
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/supremacy-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/compatibility-fixture.py
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clipboard-payload-witness
+          path: |
+            compatibility-report.json
+            engine-version.txt
+          if-no-files-found: error

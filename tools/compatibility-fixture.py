@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real X11 keyboard, native clipboard and related-view popup regression.
 No public accounts, profiles, clipboard contents or credentials are used."""
-import http.server, json, os, pathlib, signal, struct, subprocess, tempfile, threading, time, zlib, urllib.parse, secrets
+import hashlib, http.server, json, os, pathlib, signal, struct, subprocess, tempfile, threading, time, zlib, urllib.parse, secrets
 P=pathlib.Path
 PAGE=b"""<!doctype html><meta charset=utf-8><title>Compatibility fixture</title>
 <style>body{margin:0;font:18px sans-serif} #editor{position:absolute;left:25px;top:25px;width:850px;height:150px;border:2px solid #888}button{position:absolute;left:25px;top:200px;width:400px;height:70px}</style>
@@ -11,9 +11,19 @@ const report=(kind,body={})=>fetch('/report',{method:'POST',headers:{'Content-Ty
 editor.addEventListener('focus',()=>report('editor-focus'));
 editor.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey)report('image-shortcut-key',{key:e.key});});
 editor.addEventListener('paste',async e=>{
- const f=e.clipboardData?.files?.[0];
- if(f){e.preventDefault();const bytes=new Uint8Array(await f.arrayBuffer());const v=new DataView(bytes.buffer);report('image',{mime:f.type,bytes:bytes.length,signature:[...bytes.slice(0,8)],width:v.getUint32(16),height:v.getUint32(20),trusted:e.isTrusted});}
- else report('text',{value:e.clipboardData?.getData('text/plain'),trusted:e.isTrusted});
+ const dt=e.clipboardData, f=dt?.files?.[0], meta={types:[...(dt?.types||[])],items:[...(dt?.items||[])].map(i=>({kind:i.kind,type:i.type})),trusted:e.isTrusted};
+ if(f){
+  e.preventDefault();
+  try {
+   const bytes=new Uint8Array(await f.arrayBuffer()),v=new DataView(bytes.buffer);
+   const out={...meta,mime:f.type,bytes:bytes.length,signature:[...bytes.slice(0,8)],width:bytes.length>=24?v.getUint32(16):null,height:bytes.length>=24?v.getUint32(20):null,pixels_ok:false};
+   if(out.width===13&&out.height===11){
+    const url=URL.createObjectURL(f);
+    try {const img=new Image();img.src=url;await img.decode();const c=document.createElement('canvas');c.width=13;c.height=11;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const p=ctx.getImageData(0,0,13,11).data;out.pixels_ok=p.every((v,i)=>v===[23,119,192,255][i%4]);} finally{URL.revokeObjectURL(url);}
+   }
+   report('image',out);
+  } catch(err){report('image-error',{...meta,error:String(err)});}
+ } else report('text',{...meta,value:dt?.getData('text/plain'),html:dt?.getData('text/html'),uri:dt?.getData('text/uri-list')});
 });
 localStorage.setItem('fixture-origin','relying');auth.onclick=()=>window.open('about:blank','fixture-auth','width=500,height=400').location.replace('PROVIDER_URL');
 window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data==='fixture-auth-ok'&&localStorage.getItem('fixture-origin')==='relying')report('opener');});
@@ -72,13 +82,24 @@ def clipboard(data,mime):
     proc.stdin.write(data);proc.stdin.close();time.sleep(.25)
     assert subprocess.check_output(["xclip","-selection","clipboard","-t",mime,"-o"],timeout=5)==data
     return proc
+def image_ok(item, trusted):
+    return (item.get("kind")=="image" and item.get("mime")=="image/png"
+            and item.get("bytes",0)>60 and item.get("width")==13 and item.get("height")==11
+            and item.get("signature")==[137,80,78,71,13,10,26,10]
+            and item.get("pixels_ok") is True and item.get("trusted") is trusted)
 def main():
+    result={"schema":2,"binary_sha256":hashlib.sha256(P("./aether").read_bytes()).hexdigest(),
+            "fixture_sha256":hashlib.sha256(P(__file__).read_bytes()).hexdigest(),
+            "run":os.getenv("GITHUB_RUN_ID"),"source":os.getenv("GITHUB_SHA"),"trials":[]}
+    strict=os.getenv("AETHER_REQUIRE_NATIVE_IMAGE")=="1"
+    strict_failures=[]
     if os.getuid()==0 or "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" in os.environ:raise RuntimeError("ordinary user sandbox required")
     server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Server);server.events=[]
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         for private in (False,True):
             server.events.clear();server.token=secrets.token_hex(12)
+            trial={"private":private,"status":"incomplete"};result["trials"].append(trial)
             with tempfile.TemporaryDirectory(prefix="aether-compat-") as d:
                 root=P(d);env=dict(os.environ,NO_AT_BRIDGE="1")
                 for k in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+k+"_HOME"]=str(root/k.lower())
@@ -104,19 +125,33 @@ def main():
                         assert not any(i["kind"]=="unsolicited" for i in server.events)
                         click_element("editor");wait(server,"editor-focus",5);time.sleep(.2)
                         owners.append(clipboard(png(),"image/png"))
+                        trial["image_targets"]=subprocess.check_output(["xclip","-selection","clipboard","-t","TARGETS","-o"],timeout=5,text=True).splitlines()
                         x("key","--clearmodifiers","ctrl+v")
                         time.sleep(2)
-                        native=[v for v in server.events if v["kind"]=="image"]
-                        print("OBSERVE native Ctrl+V image delivery",{"private":private,"images":len(native),"trusted":native[0]["trusted"] if native else None},flush=True)
-                        server.events[:]=[v for v in server.events if v["kind"] not in ("image","text")]
+                        native=[v for v in server.events if v["kind"] in ("image","image-error","text")]
+                        trial["native_events"]=native
+                        trial["native_image_pass"]=len(native)==1 and image_ok(native[0],True)
+                        print("OBSERVE native Ctrl+V",private,native,flush=True)
+                        if strict and not trial["native_image_pass"]:strict_failures.append(private)
+                        server.events[:]=[v for v in server.events if v["kind"] not in ("image","image-error","text")]
                         x("key","--clearmodifiers","ctrl+alt+v")
                         im=wait(server,"image")
-                        assert im["mime"]=="image/png" and im["bytes"]>60 and im["width"]==13 and im["height"]==11 and im["signature"]==[137,80,78,71,13,10,26,10],im
-                        print("PASS image-only fallback",im,flush=True)
+                        time.sleep(.4)
+                        trial["fallback_events"]=[v for v in server.events if v["kind"] in ("image","image-error","text")]
+                        assert len(trial["fallback_events"])==1 and image_ok(im,False),trial["fallback_events"]
+                        print("PASS image-only fallback pixels and single event",im,flush=True)
                         owners.append(clipboard(b"Aether clipboard regression","UTF8_STRING"))
                         x("key","--clearmodifiers","ctrl+v")
                         item=wait(server,"text");assert item["value"]=="Aether clipboard regression" and item["trusted"],item
+                        trial["text"]=item
                         print("PASS ordinary trusted text paste",flush=True)
+                        for mime,payload in (("text/html",b"<b>Aether HTML fixture</b>"),("text/uri-list",b"http://127.0.0.1/aether-fixture\r\n")):
+                            server.events[:]=[v for v in server.events if v["kind"] not in ("image","image-error","text")]
+                            owners.append(clipboard(payload,mime))
+                            x("key","--clearmodifiers","ctrl+v")
+                            time.sleep(1)
+                            trial[mime]=[v for v in server.events if v["kind"] in ("image","image-error","text")]
+                            print("OBSERVE MIME",mime,trial[mime],flush=True)
                         click_element("auth")
                         item=wait(server,"popup");assert item["opener"],item
                         wait(server,"opener")
@@ -126,14 +161,22 @@ def main():
                         time.sleep(2)
                         assert not any(i["kind"]=="unsolicited" for i in server.events)
                         print("PASS user-triggered related popup with opener handoff; unsolicited popup blocked",private,flush=True)
-                    except Exception:
+                        trial["redirect"]=[provider,returned,callback]
+                        trial["status"]="passed" if not(strict and not trial["native_image_pass"]) else "native-failed"
+                    except Exception as exc:
+                        trial["status"]="failed";trial["error"]=str(exc)
                         print(log.read_text(errors="replace")[-5000:],flush=True);raise
                     finally:
+                        trial["renderer"]=[line for line in log.read_text(errors="replace").splitlines() if line.startswith("AETHER_RENDER ")]
                         for owner in owners:
                             if owner.poll() is None:owner.terminate()
                         try:os.killpg(proc.pid,signal.SIGTERM)
                         except ProcessLookupError:pass
                         try:proc.wait(5)
                         except subprocess.TimeoutExpired:proc.kill();proc.wait()
-    finally:server.shutdown();server.server_close()
+    finally:
+        server.shutdown();server.server_close()
+        if os.getenv("AETHER_COMPAT_REPORT"):
+            P(os.environ["AETHER_COMPAT_REPORT"]).write_text(json.dumps(result,indent=2)+"\n")
+    if strict_failures:raise RuntimeError("Native image gate failed, private flags: "+str(strict_failures))
 if __name__=="__main__":main()
