@@ -1,0 +1,70 @@
+name: Swarm W1 Ascension legacy updater migration
+on:
+  push:
+    branches: [swarm/aether-quadrant-01/w1]
+    paths:
+      - helper_migration.py
+      - update_helpers.h
+      - update_ui.h
+      - tools/embed-update-helpers.py
+      - test_helper_migration.py
+      - tools/ascension-legacy-real.py
+      - .github/workflows/swarm-w1-ascension-linux.yml
+permissions:
+  contents: read
+concurrency:
+  group: swarm-w1-ascension-linux
+  cancel-in-progress: false
+jobs:
+  legacy-update:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool
+      - name: Source, unit and native build gates
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          python3 tools/embed-update-helpers.py --check
+          python3 -m unittest -v test_helper_migration test_swarm_w1_delivery test_update_aether test_preview_channel test_managed_activation
+          make core-test render-test all
+          test "$(./aether --version)" = "Aether $(cat VERSION)"
+      - name: Exact old binary and successor fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/legacy-source" 3924a29148351cb4844daf810005de390a0431fe
+          gh release download v0.2.13 --pattern aether-linux-x86_64 --dir "$RUNNER_TEMP/legacy-asset"
+          chmod 700 "$RUNNER_TEMP/legacy-asset/aether-linux-x86_64"
+          git worktree add --detach "$RUNNER_TEMP/successor" "$GITHUB_SHA"
+          python3 - "$RUNNER_TEMP/successor" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1]);v=(p/"VERSION").read_text().strip();a,b,c=map(int,v.split("."));n=f"{a}.{b}.{c+1}"
+          (p/"VERSION").write_text(n+"\n")
+          (p/"browser.c").write_text((p/"browser.c").read_text().replace(v,n))
+          PY
+          python3 "$RUNNER_TEMP/successor/tools/embed-update-helpers.py"
+          make -C "$RUNNER_TEMP/successor" all
+      - name: Historical updater and real successor activation
+        run: |
+          set -euo pipefail
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/ascension-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -B -u tools/ascension-legacy-real.py "$RUNNER_TEMP/legacy-asset/aether-linux-x86_64" "$RUNNER_TEMP/legacy-source" ./aether "$RUNNER_TEMP/successor/aether"
+          ' | tee ascension-legacy.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ascension-legacy-witness
+          path: ascension-legacy.log
+          if-no-files-found: warn
