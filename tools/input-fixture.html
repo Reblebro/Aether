@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8"><title>Aether controlled conversation fixture</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17171b;color:#f1f1f1;font:15px sans-serif}
+#viewport{width:800px;height:420px;overflow:auto;scrollbar-width:none;background:#24242b;border:1px solid #888;overflow-anchor:none}
+ #viewport::-webkit-scrollbar{display:none}
+article{padding:12px 18px;border-bottom:1px solid #484854}article:nth-child(2n){background:#30303b}
+pre{padding:8px;background:#15151a;white-space:pre-wrap}table{border-collapse:collapse}td{border:1px solid #777;padding:3px 8px}img{width:48px;height:48px;vertical-align:middle}
+</style>
+<div id="viewport" tabindex="0" aria-label="Conversation"><main id="messages"></main></div>
+<script>
+"use strict";
+const q=new URLSearchParams(location.search), count=Number(q.get("count")), token=q.get("token");
+const view=document.querySelector("#viewport"), messages=document.querySelector("#messages");
+const intervals=[],tasks=[];let observer=null;
+try{observer=new PerformanceObserver(list=>{for(const e of list.getEntries())tasks.push(e.duration)});observer.observe({entryTypes:["longtask"]})}catch(e){}
+function append(i){
+  const node=document.createElement("article");node.dataset.message=String(i);
+  node.innerHTML="<header><strong>Message "+i+"</strong></header><p>Deterministic discussion "+i+" with <em>nested formatting</em>, <strong>resource analysis</strong>, and a linked reference.</p><p>Repeated content for layout, text shaping and repaint. The conversation stays intact as further messages arrive.</p><pre><code>function example"+i+"(value) {\n  return value * 17 + "+i+";\n}</code></pre><table><tbody><tr><td>Latency</td><td>"+(i%97)+" ms</td></tr><tr><td>Resource</td><td>"+(i%101)+" MiB</td></tr></tbody></table><img alt='fixture illustration' src='/tile.svg' loading='eager'>";
+  messages.appendChild(node);
+}
+function report(phase,data={}){return fetch("/report?token="+encodeURIComponent(token),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phase,...data})}).then(r=>{if(!r.ok)throw Error("receipt rejected")})}
+const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+async function run(){
+ if(![30,1500,5000].includes(count))throw Error("bad size");
+ for(let i=0;i<count;i++)append(i);
+ await Promise.all(Array.from(document.images,img=>img.decode()));
+ if(document.fonts)await document.fonts.ready;
+ await raf();await raf();
+ view.focus();
+ await report("ready",{count,client:[view.clientWidth,view.clientHeight],scroll_height:view.scrollHeight,images:document.images.length,dom_nodes:document.querySelectorAll("*").length,visibility:document.visibilityState});
+ let pending=null,seq=0;
+ function input(e){
+   if(!e.isTrusted)return;
+   if(e.type==="keydown"&&!["PageDown","PageUp"].includes(e.key))return;
+   pending={seq:++seq,kind:e.type==="wheel"?"wheel":e.key,started:performance.now(),before:view.scrollTop};
+ }
+ view.addEventListener("wheel",input,{passive:true});view.addEventListener("keydown",input);
+ view.addEventListener("scroll",()=>{
+   if(!pending||pending.before===view.scrollTop)return;
+   const receipt=pending;pending=null;
+   const after=view.scrollTop;
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const delta=performance.now()-receipt.started;
+      report("input",{seq:receipt.seq,kind:receipt.kind,delta_ms:delta,before:receipt.before,after,visible:document.visibilityState,focused:document.activeElement===view}).catch(()=>{});
+   }));
+ },{passive:true});
+ // Only the controlled fixture receives dynamic conversation content.
+ setTimeout(()=>{for(let i=0;i<12;i++)append(count+i);report("append",{messages:messages.children.length}).catch(()=>{})},1000);
+}
+run().catch(e=>report("error",{message:String(e)}));
+</script>

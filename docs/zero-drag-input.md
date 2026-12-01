@@ -1,0 +1,2 @@
+# Input lab
+30/1500/5000 full message fixtures, 12 appended messages, real visible WebKit, OS-injected trusted wheel and PageUp/PageDown. 25 input receipts per trial (15 wheel, 5 each page key), candidate/predecessor and default/software separately. DOM event to changed scroll plus two RAFs, not physical input-to-present or repeat-trial certification. No user profile, no site injection, no sandbox override. One trial per configuration. Pending CI.
