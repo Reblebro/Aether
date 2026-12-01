@@ -1,0 +1,39 @@
+name: Anonymous GitHub login compatibility
+on:
+  push:
+    branches: [hotfix/github-login-probe]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth
+      - name: Read public page only, no authentication
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          for mode in stock aether-policy; do
+            xvfb-run -a /usr/bin/python3 -u tools/github-login-probe.py "$mode" > "$mode.json" || true
+            cat "$mode.json"
+          done
+          python3 - <<'PY'
+          import json
+          for mode in ('stock','aether-policy'):
+              d=json.load(open(mode+'.json'))
+              assert d['status']=='observed' and d['origin']=='https://github.com' and d['path']=='/login',d
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anonymous-login-observations
+          path: |
+            stock.json
+            aether-policy.json
+          if-no-files-found: error
