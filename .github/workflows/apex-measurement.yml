@@ -1,0 +1,80 @@
+name: Apex exact-parent text and idle attribution
+on:
+  push:
+    branches: [apex/measurement]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-3-dev
+      - run: |
+          make all
+          sha256sum aether > apex.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apex-exact-binary
+          path: |
+            aether
+            apex.sha256
+  paired:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [Predecessor, Edge, 'Opera GX', Brave, Firefox, Chrome]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: apex-exact-binary
+          path: candidate
+      - run: sudo apt-get update && sudo apt-get install -y python3 libgtk-3-0t64 libwebkit2gtk-4.1-0 xvfb xauth openbox mesa-utils x11-xserver-utils curl gnupg
+      - name: Install real rival
+        if: matrix.browser != 'Predecessor'
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: bash tools/competitor-install.sh "$BROWSER"
+      - name: Verify exact candidate and predecessor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          (cd candidate && sha256sum -c apex.sha256)
+          gh run download 46607442558 -n linux-candidate -D "$RUNNER_TEMP/photon"
+          echo 'b79f79a8b9504b7acc267d36c6477cd59593420763cd88e49b024bf85f7abf54  aether-linux-x86_64' | (cd "$RUNNER_TEMP/photon" && sha256sum -c)
+          chmod 700 candidate/aether "$RUNNER_TEMP/photon/aether-linux-x86_64"
+          python3 -m py_compile tools/photon-competitive.py
+      - name: Five paired trials at each size
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/apex-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            args=(--aether ./candidate/aether --aether-software --repeats 5 --sizes 30 1500)
+            if [[ "$BROWSER" == Predecessor ]]; then
+              args+=(--baseline "$RUNNER_TEMP/photon/aether-linux-x86_64" --baseline-software --aether-only)
+            else args+=(--only "$BROWSER"); fi
+            python3 -u tools/photon-competitive.py "${args[@]}"
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apex-paired-${{ matrix.browser }}
+          path: competitive-results.json
+          if-no-files-found: error
