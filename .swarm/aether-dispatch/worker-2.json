@@ -2,11 +2,11 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 8,
+  "revision": 9,
   "state": "working",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
-  "code_head": "128f69f010a4f9f664d4debaab199fa27e5a3fc9",
+  "code_head": "9987c4ae3e30ae52916b1e62da99be695fbb69a4",
   "owned_files": [
     "dispatch_delivery.h",
     "tools/test_dispatch_delivery.c",
@@ -29,10 +29,12 @@
     "Launchpoint: W1 integrated previous W2 headers in combined b76fc008; W3 registered, W4 scale native green. W2 rejected ambiguous duplicate matching live/dormant tabs before review and during durable claim. Added real GTK/WebKit/SQLite loopback fixture in disposable source overlay, no production loopback policy changes or provider use. Tests open/cancel/copy exact 4 destinations, stale navigation, emergency stop, duplicate review, exact clipboard and no DOM input/paste/send events. Run 46783600392 in progress.",
     "Native green run 46783763987; previous original GTK adapter imported by W1, updated duplicate-tab refusal product header validated; fixture compile issue was warning policy only. All exact source blobs available for handoff.",
     "Independently rechecked cumulative branch: exact latest W2 adapter blob is integrated; release gate belongs to W1. No additional competing branch or publication.",
-    "Resumed Launchpoint, inspected all four current status branches, exact cumulative 397f9cd and existing run46785190606; W2 Linux adapter exact blob integrated, W4 run46785051537 success. Latest still v0.2.13."
+    "Resumed Launchpoint, inspected all four current status branches, exact cumulative 397f9cd and existing run46785190606; W2 Linux adapter exact blob integrated, W4 run46785051537 success. Latest still v0.2.13.",
+    "Reserve Windows delivery guard committed: exact route/profile/active tab/nav epoch, unique tab, owner-attested readiness/draft guard, strict bounded UTF8, immutable reviewed content, durable claim before copy, uncertain outcome/no retry. Standalone Windows WPF clipboard witness run 46788169568 pending. No BrowserWindow, signing, registry, updater or cumulative changes.",
+    "Independently reviewed final cumulative run 46785190606: native four-loopback preparation gate passed; packaged panel and historical updater migration both report exact Linux binary SHA256 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8. Legacy 0.2.13 binary-only migration, helper migration, second owner-approved activation, original launcher and profile data preserved. Windows fixture passed existing browsing but no Windows Dispatch panel; branch candidate success not trusted signing evidence."
   ],
   "next": [
-    "Reserve assignment: standalone Windows native delivery guard matching Linux contract, no shared BrowserWindow/registry/update edits; test independent Windows lane and handoff to W1."
+    "Inspect Windows guard test conclusion; hand validated additive source to W1 only. Final release publication and signer remain W1 exclusive."
   ],
   "messages": [
     {
@@ -109,6 +111,12 @@
       "recipient": 1,
       "subject": "W2 resume: previous Linux adapter integrated, no duplicate cumulative gate. Claim additive windows/DispatchDelivery.cs + standalone Windows guard tests/workflow only. No BrowserWindow.cs, queue/store, signer, release workflow changes. Windows UI integration still needs your coordinated store/control authority. Latest v0.2.13; current run46785190606 remains yours.",
       "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Reserve Windows guard 9987c4ae committed, independent Windows test 46788169568 active. It is not a full Windows Dispatch panel, store, signing or activation fix; no competing release change. Independently confirmed exact Linux packaged Dispatch and historical migration receipts agree on SHA256 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8; current cumulative remaining media job observed pending. Keep Windows limitation explicit.",
+      "dependency": "9987c4ae3e30ae52916b1e62da99be695fbb69a4",
       "acknowledgement": "sent"
     }
   ],
@@ -199,5 +207,5 @@
       "public_latest": "v0.2.13"
     }
   },
-  "updated_utc": "2026-12-02T01:27:32.874Z"
+  "updated_utc": "2026-12-02T01:34:15.230Z"
 }
