@@ -1,0 +1,89 @@
+name: Velocity Linux release preflight
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Completed exact-source cross-platform run on main
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ACCEPTED_RUN: ${{ inputs.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Bind completed test run and artifacts to this exact main commit
+        run: |
+          set -euo pipefail
+          [[ "$ACCEPTED_RUN" =~ ^[1-9][0-9]{0,14}$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REPOSITORY" = Reblebro/Aether
+          mkdir -p evidence release acceptance migration
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ACCEPTED_RUN" > evidence/run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ACCEPTED_RUN/jobs?per_page=100" > evidence/jobs.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ACCEPTED_RUN/artifacts?per_page=100" > evidence/artifacts.json
+          node tools/velocity-linux-run-review.mjs evidence/run.json evidence/jobs.json "$GITHUB_SHA" "$ACCEPTED_RUN" > evidence/jobs-review.json
+          node tools/velocity-linux-artifact-plan.mjs evidence/run.json evidence/artifacts.json "$GITHUB_SHA" "$ACCEPTED_RUN" > evidence/artifact-plan.json
+      - name: Download and verify exact archive bytes
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess, zipfile
+          root=pathlib.Path("evidence")
+          paths={
+              "linux-candidate": ("release", {"aether-linux-x86_64","linux-candidate.sha256"}),
+              "dispatch-packaged-receipt": ("acceptance", {"dispatch-panel-witness.json","dispatch-panel-witness.png"}),
+              "vector-migration-receipt": ("migration", {"ascension-legacy.log","vector-migration.log"}),
+          }
+          for row in json.loads((root/"artifact-plan.json").read_text()):
+              folder, allowed=paths[row["name"]]
+              archive=root/(str(row["id"])+".zip")
+              with archive.open("wb") as out:
+                  subprocess.run(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{row['id']}/zip"],stdout=out,check=True,timeout=120)
+              assert archive.stat().st_size==row["size"], "archive length mismatch"
+              with archive.open("rb") as stream:
+                  assert hashlib.file_digest(stream,"sha256").hexdigest()==row["sha256"], "archive hash mismatch"
+              with zipfile.ZipFile(archive) as z:
+                  names=z.namelist()
+                  assert len(names)==len(set(names)) and set(names)<=allowed, "unexpected archive inventory"
+                  assert sum(i.file_size for i in z.infolist())<=64*1024*1024, "archive expansion bound"
+                  for name in names:
+                      assert not z.getinfo(name).is_dir()
+                      (pathlib.Path(folder)/name).write_bytes(z.read(name))
+          PY
+          python3 - <<'PY'
+          import hashlib,pathlib
+          root=pathlib.Path("release")
+          binary=root/"aether-linux-x86_64"
+          assert 0<binary.stat().st_size<=32*1024*1024
+          with binary.open("rb") as stream:
+              digest=hashlib.file_digest(stream,"sha256").hexdigest()
+          assert (root/"linux-candidate.sha256").read_text().split()==[digest,"aether-linux-x86_64"]
+          (root/"SHA256SUMS.txt").write_text(f"{digest}  aether-linux-x86_64\n")
+          PY
+      - name: Revalidate packaged Dispatch and historical stable migration receipts
+        run: |
+          set -euo pipefail
+          python3 tools/launchpoint_receipt_gate.py --binary release/aether-linux-x86_64 --panel acceptance/dispatch-panel-witness.json --migration migration/ascension-legacy.log --version "$(cat VERSION)" > evidence/linux-acceptance.json
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          python3 tools/velocity_release_order.py --self-test
+          python3 tools/velocity_release_order.py "v$(cat VERSION)" "$latest"
+          echo 'Existing Launchpoint Linux gates verified; this is not release authorization.'
+          echo 'Velocity exact owner-version migration, compact UI and performance gates remain W1 release requirements.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: velocity-linux-preflight
+          path: |
+            evidence/jobs-review.json
+            evidence/artifact-plan.json
+            evidence/linux-acceptance.json
+            release/SHA256SUMS.txt
+          if-no-files-found: error
