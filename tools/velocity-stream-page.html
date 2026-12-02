@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8"><title>Velocity synthetic streaming conversation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#161820;color:#eee;font:16px/1.5 system-ui,sans-serif}
+main{width:min(760px,92vw);margin:auto;padding:36px 0 160px}
+article{margin:8px 0;padding:16px;border:1px solid #343746;border-radius:9px;background:#20232e}
+h3{margin:0 0 8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#12141b;padding:12px}
+code{font:14px/1.5 monospace}.keyword{color:#9db5ff}.string{color:#a8d8ad}
+table{border-collapse:collapse}td{padding:5px 12px;border:1px solid #404553}
+#composer{position:fixed;bottom:0;left:0;right:0;padding:12px;background:#252837;display:flex;gap:12px}
+#composer input{flex:1;font:18px system-ui;padding:12px;color:#eee;background:#14161d;border:1px solid #666}
+#probe{position:fixed;left:8px;top:8px;z-index:99999;display:flex;width:64px;height:16px;pointer-events:none}
+#probe span{width:16px;height:16px;display:block}
+#anchor{background:rgb(17,221,153)}
+#start{position:fixed;top:30px;left:8px;z-index:99999}
+.effects #composer{background:rgba(40,43,59,.7);backdrop-filter:blur(12px)}
+.effects article{box-shadow:0 2px 10px #0005}
+</style>
+<div id="probe"><span id="anchor"></span><span id="token"></span><span id="frame"></span><span id="key"></span></div>
+<button id="start">Start synthetic stream</button>
+<main id="history"></main>
+<div id="composer"><input id="input" aria-label="Controlled native input" autocomplete="off"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), params=new URLSearchParams(location.search);
+const count=Number(params.get('count')), total=Number(params.get('tokens'));
+const variant=params.get('variant'), effects=params.get('effects')==='1';
+if(![30,1500,5000].includes(count)||!Number.isInteger(total)||total<1||total>1000||!['grow','rebuild','fixed'].includes(variant))throw Error('invalid fixture');
+if(effects)document.body.classList.add('effects');
+const html=(i)=>'<h3>Message '+i+'</h3><p>Wrapped conversation prose with <strong>Markdown emphasis</strong>, <em>italic text</em>, Unicode café 雪, and inline <code>value</code>.</p><pre><code><span class="keyword">function</span> item'+i+'(n) {\n  <span class="keyword">return</span> n + '+i+';\n}</code></pre><ul><li>First list item</li><li>Second list item</li></ul><table><tr><td>Result</td><td>'+i+'</td></tr></table>';
+const history=$('history'), fragment=document.createDocumentFragment();
+for(let i=0;i<count;i++){const article=document.createElement('article');article.innerHTML=html(i);fragment.append(article);}
+history.append(fragment);
+const active=document.createElement('article');
+active.innerHTML='<h3>Streaming response</h3><p><strong>Incremental explanation</strong></p><pre><code id="output"></code></pre>';
+history.append(active);
+let output=$('output'), textNode=document.createTextNode('');output.append(textNode);
+let delivered=0, trusted=0, untrusted=0, frames=0, running=false, finished=false;
+let expected='', start=0, last=0, intervals=[], rafIntervals=[], longTasks=[], rafPrev=0;
+let observer=null;
+try{
+ if(PerformanceObserver.supportedEntryTypes.includes('longtask')){
+ observer=new PerformanceObserver(list=>{for(const e of list.getEntries())if(running)longTasks.push(e.duration)});
+ observer.observe({entryTypes:['longtask']});
+ }
+}catch(e){}
+function marker(id,n){n=n%4096;$(id).style.backgroundColor='rgb('+(32+(n&15)*12)+','+(32+((n>>4)&15)*12)+','+(32+((n>>8)&15)*12)+')'}
+marker('token',0);marker('frame',0);marker('key',0);
+function receipt(kind,extra={}){fetch('/receipt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,...extra})}).catch(()=>{})}
+function geometry(id){const r=$(id).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}}
+function token(i){return 'token'+String(i).padStart(4,'0')+(i%8===7?'\n':' ')}
+function raf(now){
+ if(running){if(rafPrev)rafIntervals.push(now-rafPrev);rafPrev=now;marker('frame',++frames)}
+ if(!finished)requestAnimationFrame(raf);
+}
+requestAnimationFrame(raf);
+$('input').addEventListener('input',e=>{if(e.isTrusted)marker('key',++trusted);else untrusted++});
+function ready(){
+ window.scrollTo(0,document.documentElement.scrollHeight);
+ receipt('ready',{count,total,variant,effects,dpr:devicePixelRatio,viewport:[innerWidth,innerHeight],nodes:document.querySelectorAll('*').length,probe:geometry('probe'),button:geometry('start'),input:geometry('input'),longTaskSupported:!!observer});
+}
+requestAnimationFrame(()=>requestAnimationFrame(ready));
+$('start').addEventListener('click',e=>{
+ if(!e.isTrusted||running||finished)return;
+ $('start').hidden=true;$('input').focus();running=true;start=performance.now();last=start;receipt('start');
+ const timer=setInterval(()=>{
+  const now=performance.now();intervals.push(now-last);last=now;
+  const next=token(delivered);expected+=next;
+  if(variant==='rebuild'){output.replaceChildren(document.createTextNode(expected));}
+  else if(variant==='fixed'){
+    // Same output, fixed-width text replacement, no growing visible layout.
+    // The complete stream is retained in expected and rendered on completion.
+    textNode.data=next;
+  }else textNode.appendData(next);
+  delivered++;marker('token',delivered);
+  if(variant!=='fixed')window.scrollTo(0,document.documentElement.scrollHeight);
+  if(delivered===total){
+   clearInterval(timer);
+   if(variant==='fixed')textNode.data=expected;
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    running=false;finished=true;
+    receipt('done',{delivered,output:output.textContent,input:$('input').value,trusted,untrusted,elapsed_ms:performance.now()-start,intervals,rafIntervals,longTasks,longTaskSupported:!!observer,nodes:document.querySelectorAll('*').length,scroll:scrollY});
+   }));
+  }
+ },50);
+});
+</script>
