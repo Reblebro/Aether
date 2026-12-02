@@ -1,0 +1,22 @@
+name: Velocity compact chrome
+on:
+  push:
+    branches: [swarm/aether-compact-chrome/w1]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth
+      - name: Actual GTK geometry, privacy and 500-tab smoke
+        run: |
+          set -euo pipefail
+          make core-test render-test dispatch-test all
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a -s '-screen 0 1440x900x24' ./aether --self-test-ui
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a -s '-screen 0 1440x900x24' ./aether --private --self-test-ui
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings GDK_SCALE=2 xvfb-run -a -s '-screen 0 2880x1800x24' ./aether --self-test-ui
