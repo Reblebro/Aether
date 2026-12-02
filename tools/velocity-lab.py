@@ -138,10 +138,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             n=int(self.headers["Content-Length"])
             if self.token()!=s.token or urllib.parse.urlsplit(self.path).path!="/report" or not 0<n<=1000000:raise ValueError()
             data=json.loads(self.rfile.read(n));phase=data["phase"]
-            if phase not in ("ready","begin","done","error"):raise ValueError()
+            if phase not in ("ready","resize","begin","done","error"):raise ValueError()
             with s.lock:
-                if phase in s.receipts:raise ValueError()
-                s.receipts[phase]=(time.monotonic(),data)
+                if phase in ("ready","resize"):
+                    if not s.geometry or data["geometry_clock"]>=s.geometry["geometry_clock"]:
+                        s.geometry=data
+                if phase!="resize":
+                    if phase in s.receipts:raise ValueError()
+                    s.receipts[phase]=(time.monotonic(),data)
             self.send_response(204);self.end_headers()
         except (ValueError,KeyError,TypeError):self.send_error(400)
 
@@ -234,51 +238,86 @@ def wait_for(server,phase,process,timeout=35):
 
 
 def browser_window(loc,label):
-    # Only windows whose _NET_WM_PID belongs to this trial's dedicated scope.
-    pattern="Aether Velocity streaming fixture" if label=="firefox" else "^Aether [0-9]"
-    all_windows=command(["xdotool","search","--onlyvisible","--name",pattern]).splitlines()
-    found=[]
-    for w in all_windows:
-        try:
-            if int(command(["xdotool","getwindowpid",w])) in members(loc):found.append(w)
-        except (ValueError,subprocess.SubprocessError):pass
-    if len(found)!=1:raise RuntimeError("unique fixture window not found in browser scope")
-    return found[0]
+    # WM client list is authoritative for top-level windows; GTK titlebars
+    # can override WM_NAME, so titles alone are not a reliable identity.
+    deadline=time.monotonic()+10
+    while time.monotonic()<deadline:
+        raw=command(["xprop","-root","_NET_CLIENT_LIST"])
+        ids=re.findall(r"0x[0-9a-fA-F]+",raw)
+        found=[]
+        current=members(loc)
+        for value in ids:
+            w=str(int(value,16))
+            try:
+                pid=int(command(["xdotool","getwindowpid",w]))
+                if pid in current and "IsViewable" in command(["xwininfo","-id",w]):found.append((w,pid))
+            except (ValueError,subprocess.SubprocessError):pass
+        if len(found)==1:return found[0]
+        time.sleep(.15)
+    raise RuntimeError("unique mapped WM client in dedicated cgroup not found")
 
 
-def trial(server,label,binary,size,repeat,memory_witness=False):
+def match_viewport(server,window):
+    # Firefox may settle its chrome after the first navigation. Use fresh
+    # page resize receipts, never infer actual content from requested size.
+    adjustments=[]
+    for _ in range(6):
+        time.sleep(.4)
+        with server.lock:latest=dict(server.geometry)
+        current=latest["viewport"]
+        if current==list(VIEW):
+            time.sleep(.3)
+            with server.lock:stable=dict(server.geometry)
+            if stable["viewport"]==list(VIEW):return adjustments
+            current=stable["viewport"]
+        g=command(["xdotool","getwindowgeometry","--shell",window])
+        fields=dict(x.split("=",1) for x in g.splitlines() if "=" in x)
+        w=int(fields["WIDTH"])+VIEW[0]-current[0]
+        h=int(fields["HEIGHT"])+VIEW[1]-current[1]
+        adjustments.append({"actual":current,"requested_outer":[w,h]})
+        command(["xdotool","windowsize",window,str(w),str(h)])
+    raise RuntimeError("could not match viewport: "+str(adjustments))
+
+
+def trial(server,label,binary,size,repeat,memory_witness=False,policy="software"):
     result={"arm":label,"size":size,"repeat":repeat,"status":"failed","memory":[],"samples":[],"inputs":[]}
     token=secrets.token_hex(16)
-    server.token=token;server.receipts={};server.sent=[];server.begin=threading.Event()
+    server.token=token;server.receipts={};server.sent=[];server.geometry={};server.begin=threading.Event()
     unit="aether-velocity-"+token+".scope"
     screen=None;process=None;loc=None;stop=threading.Event();observer=None
     with tempfile.TemporaryDirectory(prefix="aether-velocity-") as temp:
-        root=pathlib.Path(temp);env=dict(os.environ,NO_AT_BRIDGE="1",GDK_SCALE="1",GDK_DPI_SCALE="1",LIBGL_ALWAYS_SOFTWARE="1")
+        root=pathlib.Path(temp);env=dict(os.environ,HOME=str(root),NO_AT_BRIDGE="1",GDK_BACKEND="x11",GDK_SCALE="1",GDK_DPI_SCALE="1")
+        if policy=="software":env["LIBGL_ALWAYS_SOFTWARE"]="1"
+        else:env.pop("LIBGL_ALWAYS_SOFTWARE",None)
         for key in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+key+"_HOME"]=str(root/key.lower())
         profile=root/"profile";profile.mkdir()
         url=f"http://127.0.0.1:{server.server_port}/conversation?count={size}&token={token}"
         if label=="firefox":
-            (profile/"user.js").write_text('user_pref("layout.css.devPixelsPerPx","1.0");\nuser_pref("gfx.webrender.software",true);\nuser_pref("layers.acceleration.disabled",true);\nuser_pref("browser.shell.checkDefaultBrowser",false);\nuser_pref("browser.startup.homepage_override.mstone","ignore");\n')
+            prefs='user_pref("layout.css.devPixelsPerPx","1.0");\nuser_pref("browser.shell.checkDefaultBrowser",false);\nuser_pref("browser.startup.homepage_override.mstone","ignore");\n'
+            if policy=="software":prefs+='user_pref("gfx.webrender.software",true);\nuser_pref("layers.acceleration.disabled",true);\n'
+            (profile/"user.js").write_text(prefs)
             cmd=[binary,"--no-remote","--profile",str(profile),"--new-window",url]
-        else:cmd=[binary,"--software-rendering","--open",url]
-        result["render_policy"]="software requested (Xvfb); actual hardware presentation not measured"
+        else:cmd=[binary,"--renderer-report",*(["--software-rendering"] if policy=="software" else []),"--open",url]
+        result["render_policy"]=policy+" requested (Xvfb); actual hardware presentation not measured"
         begin_cpu=None;begin_time=None
         with (root/"browser.log").open("wb") as log:
             try:
                 t0=time.monotonic()
                 process=subprocess.Popen(["systemd-run","--user","--scope","--quiet","--unit="+unit,"--property=CPUAccounting=yes",*cmd],env=env,stdout=log,stderr=log,start_new_session=True)
                 ready_t,ready=wait_for(server,"ready",process);result["startup_ms"]=(ready_t-t0)*1000;result["ready"]=ready
-                loc=scope_path(unit);window=browser_window(loc,label)
-                # Set the same actual content dimensions, not the same outer window.
-                g=command(["xdotool","getwindowgeometry","--shell",window])
-                fields=dict(x.split("=",1) for x in g.splitlines() if "=" in x)
-                w=int(fields["WIDTH"])+VIEW[0]-ready["viewport"][0]
-                h=int(fields["HEIGHT"])+VIEW[1]-ready["viewport"][1]
-                command(["xdotool","windowsize",window,str(w),str(h)])
+                loc=scope_path(unit);window,pid=browser_window(loc,label)
+                executable=pathlib.Path(f"/proc/{pid}/exe")
+                result["window_process"]={"pid":pid,"exe":str(executable.resolve()),"sha256":hashlib.sha256(executable.read_bytes()).hexdigest()}
                 command(["xdotool","windowmove",window,"100","80"])
                 command(["xdotool","windowactivate","--sync",window])
-                time.sleep(.6)
-                screen=Screen();x,y,content_top=screen.locate()
+                result["viewport_adjustments"]=match_viewport(server,window)
+                time.sleep(.3)
+                screen=Screen();deadline=time.monotonic()+5
+                while True:
+                    try:x,y,content_top=screen.locate();break
+                    except RuntimeError:
+                        if time.monotonic()>=deadline:raise
+                        time.sleep(.15)
                 geometry=command(["xwininfo","-id",window])
                 match=re.search(r"Absolute upper-left Y:\s+(-?\d+)",geometry)
                 extents=command(["xprop","-id",window,"_NET_FRAME_EXTENTS"])
@@ -346,7 +385,9 @@ def trial(server,label,binary,size,repeat,memory_witness=False):
                     except subprocess.TimeoutExpired:process.kill();process.wait();result["cleanup_failed"]=True
                 if loc and loc.exists() and members(loc):result["cleanup_failed"]=True
                 if result.get("cleanup_failed"):result["status"]="failed"
-        if result["status"]!="passed":result["diagnostic"]=(root/"browser.log").read_text(errors="replace")[-1500:].replace(token,"<fixture-token>")
+        log_text=(root/"browser.log").read_text(errors="replace")
+        result["engine_receipts"]=[line for line in log_text.splitlines() if line.startswith("AETHER_RENDER ")]
+        if result["status"]!="passed":result["diagnostic"]=log_text[-1500:].replace(token,"<fixture-token>")
     return result
 
 
@@ -421,6 +462,7 @@ def main():
     p.add_argument("--sizes",nargs="+",type=int,default=[30,1500,5000])
     p.add_argument("--repeats",type=int,default=5)
     p.add_argument("--seed",type=int,default=1729)
+    p.add_argument("--policy",choices=("default","software"),default="software")
     p.add_argument("--memory-witness",action="store_true",help="separate instrumented run, excluded from paired speed claims")
     p.add_argument("--output",type=pathlib.Path,required=True)
     a=p.parse_args()
@@ -430,7 +472,7 @@ def main():
     if len(arms)!=len(a.arm) or len(arms)<2 or any(not pathlib.Path(v).is_file() for v in arms.values()):p.error("unique existing binaries required")
     arms={k:str(pathlib.Path(v).resolve()) for k,v in arms.items()}
     report={"schema":1,"scope":"deterministic local fixture, Xvfb root-pixel changes not physical presented FPS","seed":a.seed,
-            "sizes":a.sizes,"repeats":a.repeats,"memory_witness":a.memory_witness,"viewport":VIEW,"token_count":TOKENS,"send_hz":HZ,
+            "sizes":a.sizes,"repeats":a.repeats,"memory_witness":a.memory_witness,"render_policy":a.policy,"viewport":VIEW,"token_count":TOKENS,"send_hz":HZ,
             "fixture_sha256":hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),
             "binaries":{k:{"path":v,"sha256":hashlib.sha256(pathlib.Path(v).read_bytes()).hexdigest()} for k,v in arms.items()},
             "trials":[],"environment":{}}
@@ -441,7 +483,7 @@ def main():
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         for size,repeat,label in order_for(list(arms),a.sizes,a.repeats,a.seed):
-            result=trial(server,label,arms[label],size,repeat,a.memory_witness)
+            result=trial(server,label,arms[label],size,repeat,a.memory_witness,a.policy)
             report["trials"].append(result)
             report["pairs"]=None if a.memory_witness else paired(report["trials"],list(arms),a.sizes,a.repeats)
             a.output.parent.mkdir(parents=True,exist_ok=True)

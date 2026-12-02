@@ -44,7 +44,7 @@ jobs:
             wm=$!
             trap "kill $wm 2>/dev/null || true" EXIT
             sleep 1
-            /usr/bin/python3 -u tools/velocity-lab.py --arm old=historical/aether-linux-x86_64 --arm parent=parent/aether --arm firefox="$(command -v firefox)" --sizes 30 --repeats 1 --output velocity-evidence/calibration.json
+            /usr/bin/python3 -u tools/velocity-lab.py --arm old=historical/aether-linux-x86_64 --arm parent=parent/aether --arm firefox="$(command -v firefox)" --sizes 30 --repeats 1 --policy software --output velocity-evidence/calibration.json
           '
       - uses: actions/upload-artifact@v4
         if: always()
