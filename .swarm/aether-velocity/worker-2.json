@@ -2,18 +2,19 @@
   "schema": 1,
   "session": "aether-velocity",
   "worker": 2,
-  "revision": 3,
+  "revision": 4,
   "state": "working",
   "base_commit": "40183965ea60f988ed5496cf220b3a3c64ccf085",
   "code_branch": "swarm/aether-velocity/w2",
-  "code_head": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d",
+  "code_head": "f922ace5609c3b63bdd23bb84a6fd3a178d0995d",
   "owned_files": [
     "tools/velocity-stream-repro.py",
     "tools/velocity-stream-page.html",
     "tools/velocity-attribution.py",
     ".github/workflows/velocity-w2.yml",
     "render_policy.h",
-    "test_render_policy.c"
+    "test_render_policy.c",
+    "tools/velocity-policy-witness.py"
   ],
   "owned_symbols": [
     "browser.c: wake compositor policy block only",
@@ -23,7 +24,8 @@
     "Reconciled previous Dispatch worker records; retain existing validated delivery. Latest endpoint now v0.3.14-preview.1 (prerelease=false despite tag), installed v0.3.13 corresponds to published v0.3.13-preview.1. Read current WebKit policy: default for ordinary tabs, software explicit/calibrated only; shell metadata already coalesced.",
     "Committed synthetic 30/1500/5000 rich-message streaming fixture, fixed/rebuild/effects diagnostic controls, trusted keyboard, X11 root-pixel marker witness and CPU/PSS by process role and main thread. Native run46793113553 active. Verified historical v0.3.13-preview.1 source c9dcf5d and baseline both use default ordinary rendering, explicit software only or calibrated auto. No production rendering change.",
     "Upstream WebKitGTK 2.54 compositor overhaul; 2.54.2 release notes backdrop-filter compositing performance fix. 2.54.1 bug328065 documents large memory/hang with many backdrop filters; do not blind-upgrade or force policy. Native 2.54.1+ comparison requires supported distro/runtime, no mixed packages.",
-    "Independently downloaded and hash-verified actual artifact. CPU attribution places dominant work in WebKit non-main threads; CSS-effect-off control reduces default web CPU 16.88->10.21 and worst input 321->72ms. Rebuild similar CPU; fixed content still expensive. JS timer p95 ~52-54ms, no longtask API. Evidence supports compositor-path diagnosis on this hosted stack, not all hardware."
+    "Independently downloaded and hash-verified actual artifact. CPU attribution places dominant work in WebKit non-main threads; CSS-effect-off control reduces default web CPU 16.88->10.21 and worst input 321->72ms. Rebuild similar CPU; fixed content still expensive. JS timer p95 ~52-54ms, no longtask API. Evidence supports compositor-path diagnosis on this hosted stack, not all hardware.",
+    "Committed conditional compositor repair: exact chatgpt.com HTTPS, fresh general/auto view, WebKitGTK 2.52.6 only, confirmed GDK GL software renderer (llvmpipe/softpipe/swrast/software rasterizer), known NEVER policy; unknown hardware/other engines/media/related/existing live views unchanged. No live reload or DOM modification. Tests committed, native compile and matched witness pending."
   ],
   "next": [
     "Implement narrow supported policy on exact measured engine; test exact URL and hardware classification, preserve old policy and security; matched native 5 pairs with test-only loopback overlay, handoff W1 after validation."
@@ -70,6 +72,18 @@
       "subject": "W2 root-cause fixture green, default compositor heavy web non-main CPU on Xvfb; narrow fresh ChatGPT software fallback candidate only on confirmed software GL and exact engine. Media remains default/explicit media; preserve inherited policy. Please verify five-tab/media and clipboard on combined candidate.",
       "dependency": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "W2 candidate f922ace5609c3b63bdd23bb84a6fd3a178d0995d changes only render_policy.h, test_render_policy.c and browser.c wake-adjacent policy probe. Exact WebKit 2.52.6 + fresh ChatGPT HTTPS + confirmed software GL only; no global software or acceleration override, no media or live view changes. Do not import until native policy witness green. W1 can continue chrome independent.",
+      "dependency": "f922ace5609c3b63bdd23bb84a6fd3a178d0995d",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 3,
+      "subject": "W2 narrow repair candidate f922ace5609c3b63bdd23bb84a6fd3a178d0995d. Real fixture URLs deliberately do not trigger production ChatGPT origin rule; for a controlled candidate test, disposable overlay maps exact loopback stream fixture to ChatGPT eligibility only, no TLS bypass or real account. Use explicit software flag for independent matched mode diagnosis; don't label that global auto policy.",
+      "dependency": "f922ace5609c3b63bdd23bb84a6fd3a178d0995d",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
@@ -88,5 +102,5 @@
       "observation": "1500 effects+grow default always vs explicit never: web CPU 16.88 vs 1.73s; web main 1.19 vs 1.65s; browser main .32 vs .34s; max visible gap 750.555 vs 40.369ms; worst of 8 input 321.44 vs 28.252ms. 5000 default vs software web 18.77 vs 3.78s, input max 567.165 vs 28.353ms. Exact 160 tokens and 8 trusted keys in every trial. WebKitGTK 2.52.6, Xvfb; one observation per cell; no physical presentation or real owner GPU claim."
     }
   ],
-  "updated_utc": "2026-12-02T02:15:29.697Z"
+  "updated_utc": "2026-12-02T02:17:49.063Z"
 }
