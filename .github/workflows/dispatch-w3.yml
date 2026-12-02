@@ -1,0 +1,30 @@
+name: Dispatch W3 router native
+on:
+  push:
+    branches: [swarm/aether-dispatch/w3]
+    paths: [dispatch_router.h, tools/test_dispatch_router.c, .github/workflows/dispatch-w3.yml]
+permissions:
+  contents: read
+concurrency:
+  group: dispatch-w3-router
+  cancel-in-progress: false
+jobs:
+  router:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a4d544ad94d9518414568a2b27e7daf7e052a397
+          path: store-under-test
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y libglib2.0-dev libsqlite3-dev
+      - run: |
+          set -eu
+          cc -std=c11 -Wall -Wextra -Werror -O2 -I. -Istore-under-test tools/test_dispatch_router.c store-under-test/dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-router
+          /tmp/dispatch-router
+          cc -std=c11 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. -Istore-under-test tools/test_dispatch_router.c store-under-test/dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-router-sanitized
+          /tmp/dispatch-router-sanitized
