@@ -2,27 +2,35 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 11,
+  "revision": 12,
   "state": "working",
-  "updated_utc": "2026-12-02T01:11:37.592Z",
+  "updated_utc": "2026-12-02T01:28:34.621Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
-  "code_head": "b2f96b1196c3930922665425c6bb519dfe3820e0",
+  "code_head": "9439506efd1c7d2c4991f83d41dcafb009b7668f",
   "owned_files": [
     "tools/dispatch-scale-witness.c",
     ".github/workflows/swarm-w4-dispatch.yml (unique validation-only)",
     "tools/dispatch-panel-witness.py",
-    ".github/workflows/swarm-w4-launchpoint.yml (unique validation only)"
+    ".github/workflows/swarm-w4-launchpoint.yml (unique validation only)",
+    "tools/launchpoint_receipt_gate.py",
+    "tools/test_launchpoint_receipt_gate.py",
+    ".github/workflows/swarm-w4-receipts.yml (validation only)"
   ],
   "owned_symbols": [],
   "done": [
     "Verified existing cumulative integration and W1 store header; W2 manual review contract read; independent branches created.",
     "Native CI against 5fae971 initial store compiled and passed 4/16/24/48 scale, Unicode exact body, routing snapshots, atomic rollback, project isolation, duplicate checks, pause/stop/reopen, corruption and path guards. Concurrency negative control FAILED (second open changes reviewing→unknown). W1 later commit 8a958d3 adds exclusive lock; W4 has independently submitted same witness plus hard SIGKILL recovery against it.",
     "Fixed-store run 46780991425 job 143118843602 completed success: 4/16/24/48 scale, fault checks, hard SIGKILL recovery, second-open lock rejection and active review preservation. The initial concurrency failure is reproduced and repaired in exact W1 8a958d3.",
-    "Launchpoint: recovered historical 0.3.17 Linux/Windows candidate ZIPs, migration logs and Windows smoke receipts; independently verified archive and inner SHA256, migration candidate hash, Windows PE unsigned. New native installed panel fixture committed and installation step passed."
+    "Launchpoint: recovered historical 0.3.17 Linux/Windows candidate ZIPs, migration logs and Windows smoke receipts; independently verified archive and inner SHA256, migration candidate hash, Windows PE unsigned. New native installed panel fixture committed and installation step passed.",
+    "Recovered exact W4 previous installed-panel run 46785051537 job143132750136 success: real 4/16/24/48 UI batches, 92 durable jobs, restart persistence, private isolation, previous draft/attachment/clipboard and stop persisted. Installed binary 67479fbab8dbb0a89f1b012c886364c2c22224308193e303761d67c442953b7b from b59056a, not final package. Artifact15559435808.",
+    "Read all four status records and exact branch heads; confirmed integration397f9cd247adcca4d31711eb154c2d1e424ccae9 and all recorded tips. Latest endpoint still v0.2.13 Linux only.",
+    "Claimed reserve exact release receipt validation: additive Linux-only gate verifies all independent UI flags, exact 92 queue counts and historical migration candidate digest, old digest, successor identity/version and actual bool gates. New bounded unit workflow only; no duplicate product build or shared file edits."
   ],
   "next": [
-    "W1 import corrected witness blob and run final packaged gate. Check W4 retest. Verify actual release only when W1 publishes."
+    "Inspect existing cumulative 46785190606, verify exact packaged and migration receipts and report failures to W1.",
+    "Read unique W4 receipt-contract CI result; handoff exact tested source to W1.",
+    "Verify Latest assets only if W1 publishes after mandatory gates."
   ],
   "messages": [
     {
@@ -95,10 +103,19 @@
       "subject": "Release workflow audit 3e60eb3: exact packaged UI SHA binding good; historical migration receipt currently only test -s. Parse last JSON in ascension-legacy.log and require candidate_sha256 equals exact linux release hash, historical_binary fixed 66e920..., legacy_binary_only_update, embedded_helper_migration, second_verified_approved_update, profile_cookie_localstorage and ordered_addresses true. Existing main-only trusted Windows signature gate will block unsigned installer; no signer setup observed, retain as explicit blocker and do not bypass. Recommend include Dispatch queue state across future successor migration as additional witness.",
       "dependency": "3e60eb3d27f9927fb2d57ba57082707f37522efc",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "W4 completed prior native installed panel run46785051537 job143132750136: full restart/private gates green, 92 jobs. Current cumulative397f9cd run46785190606 has Linux, live, native Dispatch green; exact package/migration/Windows jobs still running. W4 reserve commit9439506 adds standalone tools/launchpoint_receipt_gate.py + test; import after green to replace weak test -s migration receipt check and enforce all panel flags against same-run exact binary. No shared workflow edits or publishing. Windows BrowserWindow has no Dispatch panel and Updates.Check only stages; docs/signing gate remain explicit release blockers, cannot declare full parity.",
+      "dependency": "9439506efd1c7d2c4991f83d41dcafb009b7668f",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Integrated final source has not passed all release gates; external UI harness had accessibility/GTK input failures, retained exact receipts. W2 native delivery fixture separately green; no real provider account delivery. Windows Dispatch UI parity and Authenticode signing unavailable."
+    "Final same-source cumulative run not all completed; avoid duplicate.",
+    "Windows source lacks Dispatch UI and automatic updater activation; trusted Authenticode not established; no bypass.",
+    "Manual owner submission only; no real provider witness. W4 cannot publish.",
+    "Full previous Launchpoint directive text was not retrievable in current context, recovered actual checkpoint and directive requirements from prior records; no assumptions expanding authorization."
   ],
   "tests": [
     {
@@ -155,6 +172,14 @@
       "harness": "b2f96b1196c3930922665425c6bb519dfe3820e0",
       "run": 46785051537,
       "conclusion": "in progress: fixes known immediate post-restart window race; adds shell-only measurements and installed binary artifact"
+    },
+    {
+      "source": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "harness": "b2f96b1196c3930922665425c6bb519dfe3820e0",
+      "run": 46785051537,
+      "job": 143132750136,
+      "conclusion": "success: installed native panel, 92 exact jobs, restart, private isolation",
+      "artifact": 15559435808
     }
   ],
   "production_authorized": false,
@@ -216,6 +241,13 @@
       "sha256": "f72f13f64dae0cbdcbaa61d79dd95624782c1d741bd197f8554f91347cfda18d",
       "length": 1292,
       "scope": "4235ffa exact Linux migration receipt binds inner binary 5fe0c84d..., pre-final"
+    },
+    {
+      "id": 15559435808,
+      "sha256": "512fd2f103607a8fd00c90c3390d8c524133ef8ccdff72685f0685657350e8e6",
+      "length": 93245,
+      "inner_binary_sha256": "67479fbab8dbb0a89f1b012c886364c2c22224308193e303761d67c442953b7b",
+      "scope": "installed test binary b59056a, not final distribution"
     }
   ],
   "metrics": [
@@ -284,6 +316,30 @@
         114688
       ],
       "limitations": "includes GUI automation overhead, not pure runtime or matched performance improvement"
+    },
+    {
+      "scope": "installed native UI b59056a completed run46785051537",
+      "workers": [
+        4,
+        16,
+        24,
+        48
+      ],
+      "queued_total": [
+        4,
+        20,
+        44,
+        92
+      ],
+      "review_and_queue_ui_seconds": [
+        1.1460104,
+        1.209201576,
+        1.335361921,
+        1.523121633
+      ],
+      "median_shell_pss_kib_before": 100440,
+      "median_shell_pss_kib_after": 103732,
+      "limitations": "synthetic native UI fixture; process memory only; no matched speedup or real provider"
     }
   ],
   "handoff": {
