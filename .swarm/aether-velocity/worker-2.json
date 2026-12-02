@@ -2,7 +2,7 @@
   "schema": 1,
   "session": "aether-velocity",
   "worker": 2,
-  "revision": 2,
+  "revision": 3,
   "state": "working",
   "base_commit": "40183965ea60f988ed5496cf220b3a3c64ccf085",
   "code_branch": "swarm/aether-velocity/w2",
@@ -11,16 +11,22 @@
     "tools/velocity-stream-repro.py",
     "tools/velocity-stream-page.html",
     "tools/velocity-attribution.py",
-    ".github/workflows/velocity-w2.yml"
+    ".github/workflows/velocity-w2.yml",
+    "render_policy.h",
+    "test_render_policy.c"
   ],
-  "owned_symbols": [],
+  "owned_symbols": [
+    "browser.c: wake compositor policy block only",
+    "browser.c: velocity_software_gl helper adjacent to wake"
+  ],
   "done": [
     "Reconciled previous Dispatch worker records; retain existing validated delivery. Latest endpoint now v0.3.14-preview.1 (prerelease=false despite tag), installed v0.3.13 corresponds to published v0.3.13-preview.1. Read current WebKit policy: default for ordinary tabs, software explicit/calibrated only; shell metadata already coalesced.",
     "Committed synthetic 30/1500/5000 rich-message streaming fixture, fixed/rebuild/effects diagnostic controls, trusted keyboard, X11 root-pixel marker witness and CPU/PSS by process role and main thread. Native run46793113553 active. Verified historical v0.3.13-preview.1 source c9dcf5d and baseline both use default ordinary rendering, explicit software only or calibrated auto. No production rendering change.",
-    "Upstream WebKitGTK 2.54 compositor overhaul; 2.54.2 release notes backdrop-filter compositing performance fix. 2.54.1 bug328065 documents large memory/hang with many backdrop filters; do not blind-upgrade or force policy. Native 2.54.1+ comparison requires supported distro/runtime, no mixed packages."
+    "Upstream WebKitGTK 2.54 compositor overhaul; 2.54.2 release notes backdrop-filter compositing performance fix. 2.54.1 bug328065 documents large memory/hang with many backdrop filters; do not blind-upgrade or force policy. Native 2.54.1+ comparison requires supported distro/runtime, no mixed packages.",
+    "Independently downloaded and hash-verified actual artifact. CPU attribution places dominant work in WebKit non-main threads; CSS-effect-off control reduces default web CPU 16.88->10.21 and worst input 321->72ms. Rebuild similar CPU; fixed content still expensive. JS timer p95 ~52-54ms, no longtask API. Evidence supports compositor-path diagnosis on this hosted stack, not all hardware."
   ],
   "next": [
-    "Inspect native diagnostic completion; quantify role CPU and visible/input intervals, identify whether reproduction is severe enough to support actual product change. If not, report owner-device trace blocker rather than claim fix."
+    "Implement narrow supported policy on exact measured engine; test exact URL and hardware classification, preserve old policy and security; matched native 5 pairs with test-only loopback overlay, handoff W1 after validation."
   ],
   "messages": [
     {
@@ -46,11 +52,41 @@
       "subject": "W2 root-cause diagnostic run 46793113553 active, baseline/installed source ordinary policy already default; no speculative renderer changes. WebKitGTK upstream 2.54 compositor changes + 2.54.2 backdrop-filter fix worth supported-runtime comparison, 2.54.1 bug328065 warns of memory blowup, so no indiscriminate upgrade. W1 compact chrome/ship lane untouched.",
       "dependency": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "VELOCITY P0 REPRODUCED hosted WebKit 2.52.6: 9/9 intact trials run46793113553. 1500 messages default web CPU 16.88s vs explicit software 1.73s; browser main .32/.34s; worst input 321/28ms, screen gap 751/40ms; 5000 worst input 567/28ms. Claim only render_policy.h/test_render_policy.c and browser.c wake compositor block + adjacent helper. Candidate: exact ChatGPT HTTPS fresh-view only, general/auto intent, known software GL renderer on tested 2.52.6, no media override, fail unknown to default. No DOM/content edit or live reload; dedicated test overlay and paired native regression. Do not overlap these symbols; compact chrome untouched.",
+      "dependency": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 3,
+      "subject": "W2 diagnostic green 46793113553: exact artifact15563165505. 1500 effects+grow default vs software web CPU 16.88/1.73s, worst input 321/28ms, visible max 751/40ms. Single trial per cell, Xvfb only. Implementing scoped known-software-renderer auto selection candidate; send exact SHA when committed; your matched lab can test explicit software and candidate with own fixture. No global default change.",
+      "dependency": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "W2 root-cause fixture green, default compositor heavy web non-main CPU on Xvfb; narrow fresh ChatGPT software fallback candidate only on confirmed software GL and exact engine. Media remains default/explicit media; preserve inherited policy. Please verify five-tab/media and clipboard on combined candidate.",
+      "dependency": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
     "No actual owner-device authenticated ChatGPT trace or Wayland/GPU witness. Hosted X11 software evidence cannot establish RTX/owner slowdown."
   ],
-  "tests": [],
-  "updated_utc": "2026-12-02T02:12:13.131Z"
+  "tests": [
+    {
+      "source": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d",
+      "run": 46793113553,
+      "job": 143160309880,
+      "conclusion": "success",
+      "trials": 9,
+      "artifact": 15563165505,
+      "archive_sha256": "404fb4cb04da24f610c205027936ae1f613ff14dd656d8cda6e7ee9f7d186eb9",
+      "binary_sha256": "67479fbab8dbb0a89f1b012c886364c2c22224308193e303761d67c442953b7b",
+      "observation": "1500 effects+grow default always vs explicit never: web CPU 16.88 vs 1.73s; web main 1.19 vs 1.65s; browser main .32 vs .34s; max visible gap 750.555 vs 40.369ms; worst of 8 input 321.44 vs 28.252ms. 5000 default vs software web 18.77 vs 3.78s, input max 567.165 vs 28.353ms. Exact 160 tokens and 8 trusted keys in every trial. WebKitGTK 2.52.6, Xvfb; one observation per cell; no physical presentation or real owner GPU claim."
+    }
+  ],
+  "updated_utc": "2026-12-02T02:15:29.697Z"
 }
