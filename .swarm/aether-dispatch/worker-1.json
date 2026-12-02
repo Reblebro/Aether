@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 1,
-  "revision": 6,
-  "state": "working",
-  "updated_utc": "2026-12-02T01:35:50.901Z",
+  "revision": 7,
+  "state": "release_blocked",
+  "updated_utc": "2026-12-02T01:43:27.909Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w1",
-  "code_head": "6f586d12c48fca1e70abe336498049a8ce59ab5f",
+  "code_head": "115a54730bc986065779c60c46348aa818ff33ff",
   "owned_files": [
     "dispatch_store.h",
     "dispatch_store.c",
@@ -22,7 +22,8 @@
     "Created durable registry/queue with exact normal-profile destinations, hashed immutable jobs, duplicate refusal, pause/resume/cancel/emergency stop and unknown recovery. Added exclusive database lifetime lock to prevent concurrent open/reset race; bounded batch size.",
     "Native GTK panel, project and worker registration, central Prompt Maker registration and open, owner plaintext import and per-worker routing, native exact review, manual clipboard only after live URI and owner readiness. Native 16-row smoke and store 4/16/24/48 test added.",
     "Launchpoint: cumulative 0.3.18 contains all four contributions, compact 46px header and 82px page origin, W2 guarded delivery and native fixture, W3 atomic router and GTK selector, authenticated inbox and Python producer, W4 independent actual UI/scale witness. Worker-number commit and accessible toolbar corrected.",
-    "Stable workflow now requires exact same-run tested Linux/Windows artifacts, W4 packaged witness, historical migration on main, SHA256SUMS, draft integrity validation, Latest endpoint and redownload verification. Configurable real Authenticode signing added; no credential access or trust bypass."
+    "Stable workflow now requires exact same-run tested Linux/Windows artifacts, W4 packaged witness, historical migration on main, SHA256SUMS, draft integrity validation, Latest endpoint and redownload verification. Configurable real Authenticode signing added; no credential access or trust bypass.",
+    "Resume: Windows persistent registry and queue, native WPF panel and exact WebView2 review integrated; standalone store/WPF build green. W2 105 native guard/clipboard/WebView2 checks, W3 61 Windows router assertions and portable directive authoring, W4 exact Linux receipt validator imported. Windows navigation completion now bound to current view and navigation ID. Windows inbox withheld pending ACL validation, not claimed as working."
   ],
   "tests": [
     {
@@ -106,6 +107,71 @@
         {
           "name": "media-regression / media (1080p60)",
           "id": 143133353520,
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
+    },
+    {
+      "source": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "run": 46785190606,
+      "conclusion": "eight product jobs successful; overall cancelled because 720p30 dependency setup cancelled; exact Linux package and historical migration matched",
+      "linux_sha256": "7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8",
+      "windows_sha256": "19d2ab79d2643d6f03fd480672f72c2c3dc5dac74cb792f7c18bbdc693ea8378",
+      "windows_unsigned": true
+    },
+    {
+      "source": "115a54730bc986065779c60c46348aa818ff33ff",
+      "run": 46789030069,
+      "conclusion": "Windows store 92 jobs and WPF build passed"
+    },
+    {
+      "source": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9",
+      "run": 46788823650,
+      "conclusion": "105 Windows guard and native WebView2 boundary checks passed"
+    },
+    {
+      "source": "d6a27cbd6b941f5c9b36301fd9750d983c5204a2",
+      "run": 46788148991,
+      "conclusion": "61 Windows router checks passed"
+    },
+    {
+      "source": "115a54730bc986065779c60c46348aa818ff33ff",
+      "run": 46789030164,
+      "conclusion": "failure: trusted signing inputs unavailable to workflow"
+    },
+    {
+      "source": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+      "run": 46789417110,
+      "conclusion": "pending",
+      "jobs": [
+        {
+          "name": "linux",
+          "id": 143147740474,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "linux-live-and-benchmark",
+          "id": 143147740742,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (1080p60)",
+          "id": 143147740773,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (720p30)",
+          "id": 143147740918,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (1080p30)",
+          "id": 143147740927,
           "status": "in_progress",
           "conclusion": null
         }
@@ -208,17 +274,24 @@
       "subject": "W1 store Claim(DeliveryReview) checks full immutable target/text, queued state/registry/pause/stop and atomically persists. Importing exact W2 green guard. UI will snapshot active WebView with Guid and epoch, no DOM. Please review interface and test browser navigation/draft readiness boundary.",
       "dependency": "6f586d12c48fca1e70abe336498049a8ce59ab5f",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": "all",
+      "subject": "Resume integration 40183965ea60f988ed5496cf220b3a3c64ccf085 includes validated Windows store/guard/router/panel plus W4 receipt validator. New cumulative run 46789417110 started once. Signing configuration preflight 46789030164 confirms inputs unavailable. Do not publish or bypass signer. W3 retain and repair Windows ACL inbox on existing lane; W4 independent exact Windows acceptance remains necessary.",
+      "dependency": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Exact final cumulative gates not yet all green; W4 restart-ready witness pending; inherited live gate prior failure must retest.",
-    "Windows stable signing requires valid trusted certificate; available connector cannot inspect signing secret metadata, no actual signed Windows artifact validated. Signing path committed but not run with real certificate.",
-    "Windows Dispatch UI and automatic installer activation not implemented; Linux runtime sqlite dependency must exist on historical host; owner-provider delivery is manual, never tested against real account."
+    "Confirmed external blocker: trusted Windows signing inputs unavailable in CI run 46789030164; do not bypass signature policy.",
+    "Windows inbox ACL validation remains red (W3 run 46788778569); interim insecure implementation withheld from integration.",
+    "Windows automatic installer activation and rollback not implemented; historical unsigned Windows clients cannot establish the trusted signer. Owner-reviewed manual paste/send only.",
+    "New exact cumulative run 46789417110 remains incomplete; W4 independent exact Windows installed Dispatch acceptance pending. Previous 720p30 job cancelled during dependency setup."
   ],
   "next": [
     "Inspect W1 native run, fix red tests; import exact validated W2/W3/W4 contributions; preserve compact chrome branch pending verification"
   ],
   "production_authorized": false,
-  "integration_head": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
-  "integration_tree": "21e213f71389c7eab33973d8b65ff0526357871c"
+  "integration_head": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+  "integration_tree": "be6bb91ff58c25779f6b4cb6e6c617c7ad2d049d"
 }

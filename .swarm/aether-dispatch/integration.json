@@ -2,26 +2,26 @@
   "schema": 1,
   "session": "aether-dispatch",
   "version": "0.3.18",
-  "integration_head": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
-  "tree": "21e213f71389c7eab33973d8b65ff0526357871c",
+  "integration_head": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+  "tree": "be6bb91ff58c25779f6b4cb6e6c617c7ad2d049d",
   "latest_stable_verified": "v0.2.13",
   "production_authorized": false,
   "workers": [
     {
       "branch": "refs/heads/swarm/aether-dispatch/w1",
-      "head": "a4d544ad94d9518414568a2b27e7daf7e052a397"
+      "head": "115a54730bc986065779c60c46348aa818ff33ff"
     },
     {
       "branch": "refs/heads/swarm/aether-dispatch/w2",
-      "head": "128f69f010a4f9f664d4debaab199fa27e5a3fc9"
+      "head": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9"
     },
     {
       "branch": "refs/heads/swarm/aether-dispatch/w3",
-      "head": "98627ea01d6cbe220511ce5800dae24eaab3a98c"
+      "head": "dc6bdfcf7e48922c454ec705269c4a8783e7eba4"
     },
     {
       "branch": "refs/heads/swarm/aether-dispatch/w4",
-      "head": "b2f96b1196c3930922665425c6bb519dfe3820e0"
+      "head": "9439506efd1c7d2c4991f83d41dcafb009b7668f"
     }
   ],
   "tests": [
@@ -110,12 +110,78 @@
           "conclusion": null
         }
       ]
+    },
+    {
+      "source": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "run": 46785190606,
+      "conclusion": "eight product jobs successful; overall cancelled because 720p30 dependency setup cancelled; exact Linux package and historical migration matched",
+      "linux_sha256": "7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8",
+      "windows_sha256": "19d2ab79d2643d6f03fd480672f72c2c3dc5dac74cb792f7c18bbdc693ea8378",
+      "windows_unsigned": true
+    },
+    {
+      "source": "115a54730bc986065779c60c46348aa818ff33ff",
+      "run": 46789030069,
+      "conclusion": "Windows store 92 jobs and WPF build passed"
+    },
+    {
+      "source": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9",
+      "run": 46788823650,
+      "conclusion": "105 Windows guard and native WebView2 boundary checks passed"
+    },
+    {
+      "source": "d6a27cbd6b941f5c9b36301fd9750d983c5204a2",
+      "run": 46788148991,
+      "conclusion": "61 Windows router checks passed"
+    },
+    {
+      "source": "115a54730bc986065779c60c46348aa818ff33ff",
+      "run": 46789030164,
+      "conclusion": "failure: trusted signing inputs unavailable to workflow"
+    },
+    {
+      "source": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+      "run": 46789417110,
+      "conclusion": "pending",
+      "jobs": [
+        {
+          "name": "linux",
+          "id": 143147740474,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "linux-live-and-benchmark",
+          "id": 143147740742,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (1080p60)",
+          "id": 143147740773,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (720p30)",
+          "id": 143147740918,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (1080p30)",
+          "id": 143147740927,
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
     }
   ],
   "blockers": [
-    "Exact final cumulative gates not yet all green; W4 restart-ready witness pending; inherited live gate prior failure must retest.",
-    "Windows stable signing requires valid trusted certificate; available connector cannot inspect signing secret metadata, no actual signed Windows artifact validated. Signing path committed but not run with real certificate.",
-    "Windows Dispatch UI and automatic installer activation not implemented; Linux runtime sqlite dependency must exist on historical host; owner-provider delivery is manual, never tested against real account."
+    "Confirmed external blocker: trusted Windows signing inputs unavailable in CI run 46789030164; do not bypass signature policy.",
+    "Windows inbox ACL validation remains red (W3 run 46788778569); interim insecure implementation withheld from integration.",
+    "Windows automatic installer activation and rollback not implemented; historical unsigned Windows clients cannot establish the trusted signer. Owner-reviewed manual paste/send only.",
+    "New exact cumulative run 46789417110 remains incomplete; W4 independent exact Windows installed Dispatch acceptance pending. Previous 720p30 job cancelled during dependency setup."
   ],
-  "publication": "Not published; owner authority conditional on all mandatory gates"
+  "publication": "Not published; mandatory gates unmet and trusted Windows signing inputs unavailable."
 }
