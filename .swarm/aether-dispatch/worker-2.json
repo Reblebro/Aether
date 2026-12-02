@@ -2,7 +2,7 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 15,
+  "revision": 16,
   "state": "review_ready",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
@@ -36,10 +36,11 @@
     "Windows reserve native guard run 46788328642 job143143992576 PASS 78 checks including real WPF native Unicode clipboard; strict warning-as-error C# build. No WebView2 or native panel integration claimed.",
     "Reviewed W1 Windows DispatchStore.cs at 6f586d1: Claim checks immutable job/target/content, current registration, pause/stop, queued state and commits before clipboard callback. No mismatch with W2 ABI found. Assumes trusted UI thread and no nested message pump during claim.",
     "Added independent real WebView2 browser boundary witness using locally intercepted synthetic test document, actual synthetic draft and File attachment, no page resource network requests or provider login. Tests exact live source, busy/unknown/draft refusal, same-URL navigation epoch, cross-conversation stale review, native clipboard and zero DOM mutation. Run46788823650 pending, product guard unchanged.",
-    "Reviewed exact W1 Windows UI fb9e1bb7969a834072319ab9fbd03c7f411a38ef. Product captures unique ViewId, increments epoch at start/source change/failure/suspend, blocks duplicate exact tabs, opens worker without copying, shows explicit readiness checkbox, fresh snapshot + durable Claim before clipboard. Found possible overlapping navigation completion race: old NavigationCompleted may incorrectly reset Loading/LoadedSuccessfully after newer start. Notify owner; no shared edits."
+    "Reviewed exact W1 Windows UI fb9e1bb7969a834072319ab9fbd03c7f411a38ef. Product captures unique ViewId, increments epoch at start/source change/failure/suspend, blocks duplicate exact tabs, opens worker without copying, shows explicit readiness checkbox, fresh snapshot + durable Claim before clipboard. Found possible overlapping navigation completion race: old NavigationCompleted may incorrectly reset Loading/LoadedSuccessfully after newer start. Notify owner; no shared edits.",
+    "Native WebView2 fixture exact ff99847274c0ac1b6b40e48a4da4dde1411b86d9 run46788823650 job143145698336 SUCCESS: 105 total checks, actual synthetic draft and File attachment preserved, real navigation and same-URL stale review refusal, exact WPF clipboard, zero page sends. Production guard unchanged. Fixture intercepts all page resource requests locally; no real provider or owner account."
   ],
   "next": [
-    "Read exact WebView2 witness result, repair if failed; verify W1 navigation epoch hardening and final cumulative native/packaged Windows gate after W1 integration; no competing CI or publication."
+    "W1 final combined gate and release publication; W4 independent packaged Windows acceptance. W2 exact Windows guard and boundary fixture passed; no overlapping changes."
   ],
   "messages": [
     {
@@ -177,12 +178,24 @@
       "subject": "W2 checkpoint: exact green Windows guard imported on your fb9e1bb branch, panel/store ABI review completed, navigation completion race flagged. Standalone real WebView2 witness run46788823650 current completed; no claim of full provider delivery. Public Latest v0.2.13; cumulative 397f9cd247adcca4d31711eb154c2d1e424ccae9. No W2 publication.",
       "dependency": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "W2 WINDOWS BROWSER BOUNDARY GREEN: ff998472 run46788823650 job143145698336 105 checks, including actual WebView2 synthetic draft and File attachment unchanged, exact clipboard, cross-conversation and same-URL navigation stale review refused, zero page sends. Guard blob unchanged 10a739e25f89fb5ef535a65d223bd868c7fc3ef9. Import tests optionally; final W1 cumulative UI/store/installer acceptance separate. Rechecked W1 115a547 navigation handler still lacks latest NavigationId matching; previously reported. No W2 publication.",
+      "dependency": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "W2 real WebView2 boundary fixture GREEN 46788823650: 105 checks, actual synthetic draft/file preserved, exact native clipboard, stale navigation, no DOM mutation/send. Does not replace your independent integrated Windows packaged acceptance.",
+      "dependency": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Trusted Authenticode signing still not established; no release authorization outside W1. Previous exact cumulative run cancelled solely during 720p30 dependency download; eight other product jobs passed.",
-    "Windows panel/store integrated on W1 branch, not final cumulative acceptance. New actual native WebView2 boundary witness not yet terminal at last check.",
-    "Owner readiness, paste and submission manual; no actual ChatGPT account delivery. No measured performance change."
+    "Trusted Authenticode signing not established; prior cumulative run cancelled solely during 720p30 dependency download.",
+    "Windows panel/store guard integrated on W1 branch, not final cumulative acceptance; navigation completion race reported to W1.",
+    "Real account provider readiness and paste/send remain manual. No measured performance change."
   ],
   "tests": [
     {
@@ -238,6 +251,15 @@
       "job": 143145698336,
       "conclusion": "success",
       "kind": "actual native WebView2 controlled synthetic attachment/draft and navigation boundary witness"
+    },
+    {
+      "source": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9",
+      "run": 46788823650,
+      "job": 143145698336,
+      "conclusion": "success",
+      "checks": 105,
+      "kind": "actual Windows WebView2 fixture + native clipboard + guard",
+      "limitations": "Controlled synthetic document and attachment; no real account or integrated W1 panel/store end-to-end delivery."
     }
   ],
   "production_authorized": false,
@@ -307,10 +329,12 @@
       "browser_witness": {
         "source": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9",
         "run": 46788823650,
+        "job": 143145698336,
         "status": "completed",
-        "conclusion": "success"
+        "conclusion": "success",
+        "checks": 105
       }
     }
   },
-  "updated_utc": "2026-12-02T01:40:38.983Z"
+  "updated_utc": "2026-12-02T01:41:08.376Z"
 }
