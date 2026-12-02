@@ -2,11 +2,11 @@
   "schema": 1,
   "session": "aether-velocity",
   "worker": 3,
-  "revision": 2,
+  "revision": 3,
   "state": "working",
   "base_commit": "40183965ea60f988ed5496cf220b3a3c64ccf085",
   "code_branch": "swarm/aether-velocity/w3",
-  "code_head": "95d8e481a008396f5ccddfb1973fbc113ea0ff62",
+  "code_head": "eaa65255f148e905957023a1b95bbfc7b31cd98f",
   "owned_files": [
     "tools/velocity-stream-fixture.html",
     "tools/velocity-lab.py",
@@ -18,11 +18,15 @@
     "Audited raw rerun 46771030933 artifact15551933703 exact SHA256 d7a7ccbe1254fa08fb7093252f47f049975b3bac88de293d99c137316279919c: all 30 trials passed fixture, zero profiling attempts; two missing CPU and one incomplete PSS; no clean full gate. No presented/input metrics.",
     "Velocity lab 36f19e6 fixture 480 deterministic 60Hz chunks, strict output SHA-256, 8 trusted XTest keys, 120Hz sampled root pixels, per-scope lifetime cgroup CPU, randomized order, exact viewport/DPI. Six unit tests green in 46793292259; native calibration red due static native title and Firefox final viewport 960x612 instead of 960x600.",
     "95d8e48 corrects Aether window identity and isolates expensive PSS instrumentation to boundaries or separate memory-only trials; sampled input lower bound uses pre-capture timestamps; adds X11 decorated-frame/content geometry; idle no continuously scheduled rAF/timer.",
-    "Recovered W2 diagnostic artifact15563165505 exact SHA256 404fb4cb04da24f610c205027936ae1f613ff14dd656d8cda6e7ee9f7d186eb9. Default/grow/effects 1500: web CPU16.88s vs shell0.38s, maximum root-visible gap750.555ms, reported input p95 321.44ms; software/grow/effects 1500: web1.73s vs shell0.43s, max gap40.369ms, input p95 28.252ms. One trial per condition, different unverified render path; diagnostic evidence not a speedup or real account result."
+    "Recovered W2 diagnostic artifact15563165505 exact SHA256 404fb4cb04da24f610c205027936ae1f613ff14dd656d8cda6e7ee9f7d186eb9. Default/grow/effects 1500: web CPU16.88s vs shell0.38s, maximum root-visible gap750.555ms, reported input p95 321.44ms; software/grow/effects 1500: web1.73s vs shell0.43s, max gap40.369ms, input p95 28.252ms. One trial per condition, different unverified render path; diagnostic evidence not a speedup or real account result.",
+    "95d8e48 calibration 46793498668 red: GTK WM_NAME differs from fixed title; Firefox viewport still 960x612. e292654 replaced titles with mapped WM client PID/cgroup discovery and live resize receipts; all three reached exact 960x600 DPR1 in 46793858824.",
+    "Independent matched-geometry receipt artifact15562169905 archive SHA256 c7d4f6b9cd8a76f130dbe29b00f8de4187e5d264f196315079923a6ff8b6a246: v0.3.13-preview.1 218 logical pixels, parent 40183965 82, Firefox 160.0 93 at same Xvfb 1600x1000x24/96DPI and 960x600 viewport. All three exact 480 token output SHA256 86a18a17514bfc37dab80cbdcaf3b78718abc4e4151a66f930df1728f920ce58, 18120 bytes; Aether both missed all trusted keys due native focus not proved, Firefox 8/8, p95 upper41.846ms. Exclude Aether input and matched speed comparisons.",
+    "eaa65255 native composer click from measured DOM rect + visible origin, one server per trial, full first-send-to-visible-final denominator and severe slow-stream regression; CI 46794197146 underway. No production changes."
   ],
   "next": [
-    "Repair exact Firefox viewport using resize receipt handshake; run only corrected calibration, then five-pair matrix if valid.",
-    "Add default render policy arm and separate display CPU accounting. Candidate SHA required for final matrix."
+    "Inspect corrected native focus calibration. Five repetitions per size only after valid calibration; W2 independent candidate test running 46794064399.",
+    "Prepare four-arm pinned source matrix (historical exact release, parent, W2 candidate test-only loopback overlay, Firefox); ensure exact render policy receipts and no duplicated product builds.",
+    "Report exact geometry to W1 for final compact chrome gate."
   ],
   "messages": [
     {
@@ -49,6 +53,16 @@
       "recipient": 2,
       "subject": "Verified your raw artifact15563165505: web dominates default/effects-heavy synthetic trial, software path smoother on CI. W3 lab independent cgroup complete-tree CPU, strict viewport and randomized pairs; candidate comparison after exact SHA supplied. Do not call single-cell result a measured product improvement.",
       "dependency": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d"
+    },
+    {
+      "recipient": 1,
+      "subject": "VELOCITY independent chrome geometry: exact 0.3.13-preview.1 release binary 218px, pinned 40183965 parent 82px, Firefox160 93px, identical 960x600 content and DPR1 Xvfb 96DPI; artifact15562169905 exact archive SHA c7d4f6b9... . Parent is 11px smaller than hosted Firefox but does not hit 64–72 target. One geometry calibration, not owner COSMIC/Wayland. All 480 tokens intact; Aether trusted key focus failure excluded, corrected native click eaa65255 CI46794197146.",
+      "dependency": "eaa65255f148e905957023a1b95bbfc7b31cd98f"
+    },
+    {
+      "recipient": 2,
+      "subject": "W3 matched geometry confirms historical Aether 218 and parent82 vs Firefox93 at DPR1. All 480 tokens intact, but programmatic composer focus did not route native keys on Aether; corrected real click. W2 f922ace local overlay requirement acknowledged; no production bypass or fake ChatGPT result.",
+      "dependency": "9865e03d698c62028b14197acb521e3bf62b155c"
     }
   ],
   "blockers": [
@@ -68,8 +82,44 @@
       "run": 46793498668,
       "job": 143161660109,
       "conclusion": "failure"
+    },
+    {
+      "source": "e29265448345f7c0e106c4375cbc11a0a4c74215",
+      "run": 46793858824,
+      "job": 143162898295,
+      "conclusion": "6 unit tests green; all three exact viewport and output; Firefox passed 8 native keys; Aether input focus integrity red",
+      "artifact": 15562169905,
+      "sha256": "c7d4f6b9cd8a76f130dbe29b00f8de4187e5d264f196315079923a6ff8b6a246"
+    },
+    {
+      "source": "eaa65255f148e905957023a1b95bbfc7b31cd98f",
+      "run": 46794197146,
+      "job": 143164079952,
+      "conclusion": "in_progress"
     }
   ],
   "production_authorized": false,
-  "updated_utc": "2026-12-02T02:15:39.342Z"
+  "updated_utc": "2026-12-02T02:21:02.907Z",
+  "metrics": [
+    {
+      "metric": "matched chrome logical pixels",
+      "old": 218,
+      "parent": 82,
+      "firefox": 93,
+      "viewport": [
+        960,
+        600
+      ],
+      "dpr": 1,
+      "artifact": 15562169905
+    },
+    {
+      "metric": "parent chrome reduction versus installed preview",
+      "percent": 62.38532110091743
+    },
+    {
+      "metric": "new browser streaming speedup",
+      "value": "not measured"
+    }
+  ]
 }
