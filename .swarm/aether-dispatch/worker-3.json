@@ -2,26 +2,27 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 3,
-  "revision": 2,
+  "revision": 3,
   "state": "working",
-  "updated_utc": "2026-12-02T01:01:21.687Z",
+  "updated_utc": "2026-12-02T01:03:02.519Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w3",
-  "code_head": "75b5bc4bfac603387b4a0f9c4535877e16746706",
+  "code_head": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
   "owned_files": [
     "dispatch_router.h",
     "tools/test_dispatch_router.c",
     ".github/workflows/dispatch-w3.yml",
-    "docs/dispatch-inbox-contract.md"
+    "docs/dispatch-inbox-contract.md",
+    "dispatch_router_gtk.h"
   ],
   "done": [
     "Verified exact W1/W2/W4 heads and W1 store ABI; latest stable v0.2.13",
-    "Implemented strict structured parser, exact registry membership and destination snapshots, worker-specific body and batch preview, per-project durable history, explicit pause and selected continuation, HMAC file inbox with private permission checks and replay-safe review-only import. Committed header, C witness, native lane workflow, inbox contract."
+    "Implemented strict structured parser, exact registry membership and destination snapshots, worker-specific body and batch preview, per-project durable history, explicit pause and selected continuation, HMAC file inbox with private permission checks and replay-safe review-only import. Committed header, C witness, native lane workflow, inbox contract.",
+    "Added GTK directive import/preview/history/inbox adapter; per-worker preview of exact URL and exact message; explicit approval only; private-profile guard. Added late-project conflict rollback regression; pinned native lane tests to W1 SAVEPOINT-capable store b76fc008."
   ],
   "next": [
-    "Review CI outcome",
-    "Add independent GTK import/preview/history panel helper",
-    "W1 integrate header and transaction-aware store; W4 independent multi-project witness"
+    "Inspect actual native test results and repair any failure",
+    "W1 import router and GTK adapter, wire native control, run combined build; W4 validate integrated native browser"
   ],
   "messages": [
     {
@@ -47,12 +48,54 @@
       "subject": "W3 router 75b5bc4 includes native C fixture covering 16-worker preview, single-project queue, selected subset, stale membership, invalid inputs, HMAC tamper/replay/permissions. Use --atomic on integrated transaction-aware W1 store.",
       "dependency": "75b5bc4bfac603387b4a0f9c4535877e16746706",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "W3 full GTK adapter ready at eaa33e2. Import dispatch_router.h, dispatch_router_gtk.h, tools/test_dispatch_router.c; include dispatch_router_gtk.h and invoke dr_ui_import(parent,&dispatch_store,root,private_mode) from normal-profile Dispatch panel (root = existing dispatch state dir). Native selector previews every exact destination/body, explicit queue approval, project history, HMAC file inbox. W1 SAVEPOINT store acknowledged. Run C witness --atomic. Keep lane workflow separate. Existing Prompt Maker registration and delivery guards remain W1/W2.",
+      "dependency": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 4,
+      "subject": "Full W3 gateway eaa33e2; native UI adapter dr_ui_import; test --atomic with b76fc008 or final integration. Includes later-project conflict rollback, sixteen-worker routing, stale preview refusal, local inbox tamper and replay. No provider submission.",
+      "dependency": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
+      "acknowledgement": "requested"
     }
   ],
   "blockers": [
-    "Native local glib/GTK headers absent; native CI pending",
-    "Run all multi-project commit requires W1 nested SAVEPOINT support; legacy store fails closed"
+    "Local GLib/GTK development headers absent; GitHub native workflow pending",
+    "Actual compiled UI wiring, Windows parity and provider delivery require W1/W4 validation"
   ],
-  "tests": [],
-  "production_authorized": false
+  "tests": [
+    {
+      "source": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
+      "run": 46783991180,
+      "conclusion": "in_progress"
+    },
+    {
+      "source": "75b5bc4bfac603387b4a0f9c4535877e16746706",
+      "run": 46783757630,
+      "conclusion": "success"
+    }
+  ],
+  "production_authorized": false,
+  "handoff": {
+    "base": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+    "tip": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
+    "tree": "f19aea1e2396e2f60d9aa801d4b9f72e569da5d2",
+    "paths": [
+      "dispatch_router.h",
+      "dispatch_router_gtk.h",
+      "tools/test_dispatch_router.c",
+      "docs/dispatch-inbox-contract.md"
+    ],
+    "store_tested": "b76fc008b4feaffe2adb1310841c75fdadac3b48",
+    "blobs": {
+      "dispatch_router.h": "ae6ae027fdbb2df1117d1032f53a580fafad5d50",
+      "dispatch_router_gtk.h": "bb3a8656b53e7c456c2e427ebb731b128546fcc1",
+      "tools/test_dispatch_router.c": "a70521f50c98bd52d221ff8d47aed763ac32deaa",
+      "docs/dispatch-inbox-contract.md": "a8a3b48d165b12bdaef33fe330e80f7341208152"
+    },
+    "limitations": "Native tests pending; GTK helper not independently compiled; POSIX inbox Linux only; no automatic delivery; same-UID authenticated capability not defense against compromised OS account."
+  }
 }
