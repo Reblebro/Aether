@@ -87,7 +87,19 @@ def visible(node):
 
 
 def named_window(name):
-    return next((w for w in tops() if w.name == name and visible(w)), None)
+    # GTK modal dialogs may temporarily be reported without SHOWING by AT-SPI.
+    # Confirm the actual X11 window, then find the matching native accessible.
+    x = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "^" + name + "$"],
+                       capture_output=True, text=True, timeout=3)
+    if x.returncode != 0 or not x.stdout.strip():
+        return None
+    for w in tops():
+        if w.name == name:
+            return w
+        for n in walk(w):
+            if n.name == name and n.getRole() in (pyatspi.ROLE_DIALOG, pyatspi.ROLE_FRAME):
+                return n
+    return None
 
 
 def dialog(name):
@@ -100,8 +112,11 @@ def button(node, name):
 
 def click(node):
     require(node is not None, "missing button")
-    action = node.queryAction()
-    require(action.nActions > 0 and action.doAction(0), "accessibility action refused")
+    rect = node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+    require(rect.width > 0 and rect.height > 0, "invalid accessible button bounds")
+    subprocess.run(["xdotool", "mousemove", str(rect.x + rect.width//2), str(rect.y + rect.height//2),
+                    "click", "1"], check=True, timeout=5)
+    time.sleep(.12)
 
 
 def press(window, name):
@@ -294,7 +309,14 @@ def main():
                           limitations="No provider page opened, no delivery or review claim exercised; busy/unknown delivery and exact destination adapter require separate native fixture.")
         except Exception as exc:
             report["error"]=str(exc)
-            report["visible_windows"]=[w.name for w in tops() if visible(w)]
+            report["browser_exit_code"] = proc.poll() if proc is not None else None
+            report["accessible_windows"] = [{"name":w.name,"role":w.getRoleName(),"showing":visible(w)} for w in tops()]
+            x = subprocess.run(["xdotool","search","--onlyvisible","--name","."], capture_output=True,text=True,timeout=5)
+            report["x11_windows"] = [subprocess.run(["xdotool","getwindowname",wid], capture_output=True,text=True,timeout=3).stdout.strip() for wid in x.stdout.split()]
+            if db.is_file():
+                report["db_exists"] = True
+                report["persisted_workers"] = rows(db,"SELECT count(*) FROM workers")
+            subprocess.run(["import","-window","root",str(args.output.with_suffix(".png"))],timeout=5,check=False)
             # Only synthetic fixture data and GTK titles; no webpage contents.
             report["browser_log_tail"]=(root/"browser.log").read_text(errors="replace")[-2000:]
         finally:
