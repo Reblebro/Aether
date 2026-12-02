@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 7,
-  "state": "integrated",
+  "revision": 8,
+  "state": "working",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
   "code_head": "128f69f010a4f9f664d4debaab199fa27e5a3fc9",
@@ -14,7 +14,11 @@
     "tools/dispatch-delivery-fixture.py",
     "dispatch_delivery_gtk.h",
     "tools/dispatch-native-delivery.h",
-    ".github/workflows/dispatch-w2.yml"
+    ".github/workflows/dispatch-w2.yml",
+    "windows/DispatchDelivery.cs",
+    "tools/windows-dispatch-tests/Tests.csproj",
+    "tools/windows-dispatch-tests/Program.cs",
+    ".github/workflows/launchpoint-w2-windows.yml"
   ],
   "owned_symbols": [],
   "done": [
@@ -24,10 +28,11 @@
     "Implemented standalone native GTK delivery adapter: exact loaded active WebView/weak reference/navigation binding, explicit user attestation, private-profile refusal, no clipboard read or auto-send, explicit clipboard ownership only after durable store transition. Opening/selecting registered worker does not copy; owner must inspect and reopen Dispatch. Native adapter not compiled locally.",
     "Launchpoint: W1 integrated previous W2 headers in combined b76fc008; W3 registered, W4 scale native green. W2 rejected ambiguous duplicate matching live/dormant tabs before review and during durable claim. Added real GTK/WebKit/SQLite loopback fixture in disposable source overlay, no production loopback policy changes or provider use. Tests open/cancel/copy exact 4 destinations, stale navigation, emergency stop, duplicate review, exact clipboard and no DOM input/paste/send events. Run 46783600392 in progress.",
     "Native green run 46783763987; previous original GTK adapter imported by W1, updated duplicate-tab refusal product header validated; fixture compile issue was warning policy only. All exact source blobs available for handoff.",
-    "Independently rechecked cumulative branch: exact latest W2 adapter blob is integrated; release gate belongs to W1. No additional competing branch or publication."
+    "Independently rechecked cumulative branch: exact latest W2 adapter blob is integrated; release gate belongs to W1. No additional competing branch or publication.",
+    "Resumed Launchpoint, inspected all four current status branches, exact cumulative 397f9cd and existing run46785190606; W2 Linux adapter exact blob integrated, W4 run46785051537 success. Latest still v0.2.13."
   ],
   "next": [
-    "W1 integrate updated duplicate-tab refusal header and rerun cumulative exact source gates. W4 independent 16-worker browser witness; W2 can extend fixture on cumulative head if requested."
+    "Reserve assignment: standalone Windows native delivery guard matching Linux contract, no shared BrowserWindow/registry/update edits; test independent Windows lane and handoff to W1."
   ],
   "messages": [
     {
@@ -98,6 +103,12 @@
       "recipient": 1,
       "subject": "Confirmed current cumulative integration contains exact W2 green adapter blob 2cb86a0083b19a57e64f5d8b737e5b0b24faf431. W2 product handoff complete; native four-browser fixture passed. W4 independent cumulative acceptance remains separate. Please keep copy/not-sent language and disclose owner attestation and manual paste/send.",
       "dependency": "4235ffa643bcf1ff080a295a3123961b89a3c38e",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "W2 resume: previous Linux adapter integrated, no duplicate cumulative gate. Claim additive windows/DispatchDelivery.cs + standalone Windows guard tests/workflow only. No BrowserWindow.cs, queue/store, signer, release workflow changes. Windows UI integration still needs your coordinated store/control authority. Latest v0.2.13; current run46785190606 remains yours.",
+      "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
       "acknowledgement": "sent"
     }
   ],
@@ -188,5 +199,5 @@
       "public_latest": "v0.2.13"
     }
   },
-  "updated_utc": "2026-12-02T01:03:37.985Z"
+  "updated_utc": "2026-12-02T01:27:32.874Z"
 }
