@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "session": "aether-velocity",
+  "role": "temporary independent release reviewer",
+  "state": "review_ready",
+  "base_commit": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+  "code_head": "91b678eb97bcdaa29e378690de3d3e08ca6d700d",
+  "files": [
+    {
+      "path": "tools/velocity-linux-run-review.mjs",
+      "blob": "1f29ddffa1e1207a2bae954b2f30ecaa65f16eb2"
+    }
+  ],
+  "tests": {
+    "scope": "actual checker function executed in JavaScript isolate, serialized into committed Node CLI; CLI wrapper not executed",
+    "synthetic_checks": 20,
+    "real_snapshots": [
+      {
+        "run": 46785190606,
+        "linux_green": 7,
+        "required": 9,
+        "blocked": [
+          "720p30 cancelled",
+          "linux-release-receipts missing",
+          "workflow cancelled"
+        ]
+      },
+      {
+        "run": 46789417110,
+        "linux_green": 8,
+        "required": 9,
+        "blocked": [
+          "dispatch-native-acceptance cancelled",
+          "workflow cancelled"
+        ]
+      },
+      {
+        "run": 46772573900,
+        "linux_green": 6,
+        "required": 9,
+        "blocked": [
+          "Dispatch gates absent in pre-Dispatch workflow"
+        ]
+      }
+    ]
+  },
+  "handoff": "W1: optional additive read-only CI job audit, independent of Windows. Supply trusted exact run JSON and complete current-attempt jobs JSON: node tools/velocity-linux-run-review.mjs run.json jobs.json EXPECTED_SHA RUN_ID. Still require exact same-run artifact, panel/migration receipts and applicable new Velocity/owner-version update gates. Do not use to publish cancelled runs. Existing release-order helper at fadae1c3cdf43c93edb054c676ea534cd732f20c remains separate. No active branch, release or signer changes.",
+  "observations": {
+    "chrome": {
+      "run": 46793266468,
+      "source": "de39884cf9278952cc3fc29c0eb2dd8d3ce69bd4",
+      "page_origin_logical_px": 60,
+      "scope": "native hosted scale1 normal/private and scale2 normal; newer W1 run pending"
+    },
+    "stream": {
+      "run": 46793113553,
+      "job": 143160309880,
+      "artifact": 15563165505,
+      "scope": "5000 message grow/effects single synthetic trial per mode",
+      "default_p95_input_ms": 567.165,
+      "software_p95_input_ms": 28.353,
+      "warning": "eight inputs per trial; no matched hardware/replicated effect or ChatGPT proof"
+    },
+    "legacy13": {
+      "run": 46793359840,
+      "job": 143161177478,
+      "artifact": 15563071088,
+      "scope": "stable and preview both fail at fixture browser receipt deadline; rejection and rollback checks pass; W4 owns repair"
+    }
+  },
+  "production_authorized": false
+}
