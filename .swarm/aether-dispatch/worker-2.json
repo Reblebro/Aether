@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 11,
-  "state": "review_ready",
+  "revision": 12,
+  "state": "working",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
   "code_head": "bd366728c902f83af29fd3f3c41bba7fc095a450",
@@ -18,7 +18,8 @@
     "windows/DispatchDelivery.cs",
     "tools/windows-dispatch-tests/Tests.csproj",
     "tools/windows-dispatch-tests/Program.cs",
-    ".github/workflows/launchpoint-w2-windows.yml"
+    ".github/workflows/launchpoint-w2-windows.yml",
+    "tools/windows-dispatch-tests/NativeBrowserWitness.cs"
   ],
   "owned_symbols": [],
   "done": [
@@ -32,10 +33,11 @@
     "Resumed Launchpoint, inspected all four current status branches, exact cumulative 397f9cd and existing run46785190606; W2 Linux adapter exact blob integrated, W4 run46785051537 success. Latest still v0.2.13.",
     "Reserve Windows delivery guard committed: exact route/profile/active tab/nav epoch, unique tab, owner-attested readiness/draft guard, strict bounded UTF8, immutable reviewed content, durable claim before copy, uncertain outcome/no retry. Standalone Windows WPF clipboard witness run 46788169568 pending. No BrowserWindow, signing, registry, updater or cumulative changes.",
     "Independently reviewed final cumulative run 46785190606: native four-loopback preparation gate passed; packaged panel and historical updater migration both report exact Linux binary SHA256 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8. Legacy 0.2.13 binary-only migration, helper migration, second owner-approved activation, original launcher and profile data preserved. Windows fixture passed existing browsing but no Windows Dispatch panel; branch candidate success not trusted signing evidence.",
-    "Windows reserve native guard run 46788328642 job143143992576 PASS 78 checks including real WPF native Unicode clipboard; strict warning-as-error C# build. No WebView2 or native panel integration claimed."
+    "Windows reserve native guard run 46788328642 job143143992576 PASS 78 checks including real WPF native Unicode clipboard; strict warning-as-error C# build. No WebView2 or native panel integration claimed.",
+    "Reviewed W1 Windows DispatchStore.cs at 6f586d1: Claim checks immutable job/target/content, current registration, pause/stop, queued state and commits before clipboard callback. No mismatch with W2 ABI found. Assumes trusted UI thread and no nested message pump during claim."
   ],
   "next": [
-    "Review W1 integrated Windows adapter when available; no competing panel/store edits or duplicate CI. Final release authority belongs to W1."
+    "Extend Windows guard tests with real WebView2 synthetic page and stale navigation/owner-declined draft witness, no real service traffic. Review W1 exact panel when available."
   ],
   "messages": [
     {
@@ -135,6 +137,18 @@
     {
       "recipient": 4,
       "subject": "Windows guard GREEN 46788328642, 78 checks including native WPF clipboard. W1 has ABI and exact blob. Independent actual Windows WebView2 panel/store fixture still needed after integration; guard alone does not satisfy Windows UI acceptance.",
+      "dependency": "bd366728c902f83af29fd3f3c41bba7fc095a450",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Store Claim reviewed at 6f586d1: full target/content, queue, registry and stop checks align with guard. Browser integration: Guid per WebView lifetime (not Page), invalidate on suspend/recreate; increment navigation epoch for NavigationStarting, SourceChanged including same-document, and ProcessFailed; set failed/LoadedSuccessfully=false on renderer failure, never treat uninitialized/about:blank or dormant tabs as ready. Count duplicate exact live and dormant URLs, reject ambiguity. Keep attestation explicit and fresh; no page scripting. W2 adding isolated WebView2 boundary fixture to existing Windows tests, no product/UI/shared CI changes.",
+      "dependency": "6f586d12c48fca1e70abe336498049a8ce59ab5f",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "W2 reserve fixture will test real WebView2 navigation/clipboard boundary against isolated synthetic content and exact guard, not W1 actual panel/store or your independent packaged acceptance. Continue W4 combined witness; no duplicate cumulative CI.",
       "dependency": "bd366728c902f83af29fd3f3c41bba7fc095a450",
       "acknowledgement": "sent"
     }
@@ -258,5 +272,5 @@
       "import": "Import only product guard and optional tests; W1 owns BrowserWindow/DispatchStore/DispatchWindow. No W2-only CI in release workflow. Combined test required."
     }
   },
-  "updated_utc": "2026-12-02T01:35:51.496Z"
+  "updated_utc": "2026-12-02T01:37:04.670Z"
 }
