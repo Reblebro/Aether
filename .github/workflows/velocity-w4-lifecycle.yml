@@ -1,0 +1,43 @@
+name: Velocity W4 five-tab lifecycle
+on:
+  push:
+    branches: [swarm/aether-dispatch/w4]
+    paths: ['tools/velocity-w4-lifecycle.py', '.github/workflows/velocity-w4-lifecycle.yml']
+permissions:
+  contents: read
+concurrency:
+  group: velocity-w4-lifecycle
+  cancel-in-progress: true
+jobs:
+  lifecycle:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 40183965ea60f988ed5496cf220b3a3c64ccf085
+          path: product
+          persist-credentials: false
+      - run: sudo apt-get -o Acquire::Retries=2 update && sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends build-essential pkg-config python3 libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool
+      - name: Build exact inherited browser
+        run: |
+          git -C product rev-parse HEAD
+          make -C product all
+          sha256sum product/aether
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+      - name: Actual five-live-tab fixed and growing lifecycle
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/velocity-w4-wm.log 2>&1 &
+            python3 -u tools/velocity-w4-lifecycle.py --binary product/aether --sampler product/tools/competitive.py --output velocity-lifecycle.json
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velocity-w4-lifecycle
+          path: velocity-lifecycle.json
+          if-no-files-found: warn
