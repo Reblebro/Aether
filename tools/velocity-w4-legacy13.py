@@ -71,6 +71,7 @@ def browser(binary,args,server,expected):
         wid=wait(window,"native window geometry")
         subprocess.run(["xdotool","windowactivate","--sync",wid,"key","alt+F4"],check=True,timeout=10)
         require(p.wait(20)==0,"browser did not close cleanly")
+        with server.lock:return list(server.events[start:])
     finally:
         if p.poll() is None:
             os.killpg(p.pid,signal.SIGTERM)
@@ -154,7 +155,10 @@ def run(old,oldsrc,candidate,product,mode):
             result["rollback_copy_verified"]=True
             require(digest(launcher)==launcher_hash,"original launcher changed")
             require(cmd(launcher,"--version")=="Aether "+version,"new binary not launcher-visible")
-            browser(binary,["--resume-after-update"],server,["/persisted","/other"])
+            events=browser(binary,["--resume-after-update"],server,["/persisted"])
+            # Current release restores unselected tabs dormant by design.
+            require("/other" not in events,"dormant tab unexpectedly loaded on update restart")
+            result["dormant_tab_not_loaded"]=True
             require(checkpoint.read_text().splitlines()==expect,"ordered tabs changed")
             marker=wait(lambda:(root/"helpers-release.json").is_file(),"embedded helper migration")
             require(json.loads((root/"helpers-release.json").read_text())["version"]==version,"helper version")
@@ -165,6 +169,7 @@ def run(old,oldsrc,candidate,product,mode):
                           update_transport="simulated HTTPS metadata and payload; actual updater and browser")
     except Exception as exc:
         result["error"]=str(exc)
+        with server.lock:result["fixture_requests"]=list(server.events)
     finally:
         os.environ.clear();os.environ.update(previous_env);sys.path[:]=previous_path
         for name in ("update_aether","preview_channel","managed_activation"):sys.modules.pop(name,None)
