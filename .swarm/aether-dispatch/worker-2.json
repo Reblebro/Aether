@@ -2,27 +2,30 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 4,
-  "state": "review_ready",
+  "revision": 5,
+  "state": "working",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
-  "code_head": "fb6839673d463d0294ef5e6be97cb16e11c05e16",
+  "code_head": "3c9ec1362313293b486de12980c8463b35b8025c",
   "owned_files": [
     "dispatch_delivery.h",
     "tools/test_dispatch_delivery.c",
     "tools/test_dispatch_delivery.py",
     "tools/dispatch-delivery-fixture.py",
-    "dispatch_delivery_gtk.h"
+    "dispatch_delivery_gtk.h",
+    "tools/dispatch-native-delivery.h",
+    ".github/workflows/dispatch-w2.yml"
   ],
   "owned_symbols": [],
   "done": [
     "Verified 0.3.17 integration base and compact-chrome W1 independent branch. Preserve both, no shared shell edits.",
     "Read W1 store contract; aligning destination and project grammar. Local initial guard passed 46 checks each production/test builds; exact final blob pending.",
     "Exact committed guard and tests matched local git blob hashes 9bd11d389e38bf21d6cd47d9070c51bd1387aba0 / f7357e2c6a6c1988534b8d63bc2233977e5bcb30. Production, fixture-only and ASan+UBSan builds each passed 50 checks. No native GTK environment locally.",
-    "Implemented standalone native GTK delivery adapter: exact loaded active WebView/weak reference/navigation binding, explicit user attestation, private-profile refusal, no clipboard read or auto-send, explicit clipboard ownership only after durable store transition. Opening/selecting registered worker does not copy; owner must inspect and reopen Dispatch. Native adapter not compiled locally."
+    "Implemented standalone native GTK delivery adapter: exact loaded active WebView/weak reference/navigation binding, explicit user attestation, private-profile refusal, no clipboard read or auto-send, explicit clipboard ownership only after durable store transition. Opening/selecting registered worker does not copy; owner must inspect and reopen Dispatch. Native adapter not compiled locally.",
+    "Launchpoint: W1 integrated previous W2 headers in combined b76fc008; W3 registered, W4 scale native green. W2 rejected ambiguous duplicate matching live/dormant tabs before review and during durable claim. Added real GTK/WebKit/SQLite loopback fixture in disposable source overlay, no production loopback policy changes or provider use. Tests open/cancel/copy exact 4 destinations, stale navigation, emergency stop, duplicate review, exact clipboard and no DOM input/paste/send events. Run 46783600392 in progress."
   ],
   "next": [
-    "Native build/fixture on W1 exact source with adapter integrated; retain previous branch, no release publication."
+    "Check native gate 46783600392; fix any compile/runtime failure; hand W1 exact accepted adapter blobs and fixture."
   ],
   "messages": [
     {
@@ -64,12 +67,22 @@
       "subject": "Native adapter committed fb683967. W1 integration requested. Production guard intentionally disallows fixture HTTP unless AETHER_DISPATCH_TEST defined; W1 store parser still blocks HTTP. Native fixture may use synthetic HTTPS route via isolated test configuration or explicitly test-only compiled store parser. Do not access real account or bypass provider restrictions. Copy only, owner manual paste/send.",
       "dependency": "fb6839673d463d0294ef5e6be97cb16e11c05e16",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Launchpoint native delivery witness committed 3c9ec136; run 46783600392 compiles production W2 adapter on pinned a4d544a and separately test-only loopback fixture. Please import updated dispatch_delivery_gtk.h from 2e427ac (duplicate matching tabs refusal; no shared file edits) after green. Final combined b76fc requires own inherited gates. Fixture overlay script intentionally anchored to old panel; W4 owns independent combined UI tests.",
+      "dependency": "3c9ec1362313293b486de12980c8463b35b8025c",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "W2 real GTK/WebKit loopback fixture committed 3c9ec136 run 46783600392. Uses pinned W1 source and exact adapter overlay, native synthetic dialog approvals, local-only page with unsent draft, clipboard witness and no DOM mutation. Not final combined source or real provider. Please continue independent exact combined acceptance.",
+      "dependency": "3c9ec1362313293b486de12980c8463b35b8025c",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "No GTK/WebKit development dependencies locally; actual GTK adapter compilation/native test pending.",
-    "Real provider composer status is owner-attested rather than DOM-detected; no automatic submission, no provider-delivery receipt.",
-    "Persistent job claim and restart recovery require W1's store integration."
+    "Native run pending; no real ChatGPT delivery, automatic submission not supported. Owner reviews readiness manually; no composer overwrite."
   ],
   "tests": [
     {
