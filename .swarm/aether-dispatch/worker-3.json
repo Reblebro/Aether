@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 3,
-  "revision": 7,
+  "revision": 8,
   "state": "working",
-  "updated_utc": "2026-12-02T01:34:14.691Z",
+  "updated_utc": "2026-12-02T01:35:11.337Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w3",
   "code_head": "d6a27cbd6b941f5c9b36301fd9750d983c5204a2",
@@ -18,7 +18,9 @@
     "tools/test_naroth_dispatch_inbox.py",
     "windows/DispatchRouter.cs",
     "tools/windows-dispatch-router/",
-    ".github/workflows/dispatch-w3-windows.yml"
+    ".github/workflows/dispatch-w3-windows.yml",
+    "windows/DispatchInbox.cs",
+    "tools/windows-dispatch-inbox/"
   ],
   "done": [
     "Verified exact W1/W2/W4 heads and W1 store ABI; latest stable v0.2.13",
@@ -30,12 +32,12 @@
     "Independently inspected W1 integration b59056a: router, GTK adapter and enhanced C witness incorporated; core and test blob identities match lane.",
     "Launchpoint resume: reread full original Project Dispatch directive; verified all four lane refs and exact integration 397f9cd247adcca4d31711eb154c2d1e424ccae9; exact W3 product blobs integrated. Existing cumulative run 46785190606 underway, no duplicate run requested.",
     "Reconciled unrecorded 9dfda985 authoring commit; run 46787462062 both jobs green. Existing cumulative run 46785190606 eight jobs green, remaining 720p30 pending.",
-    "Windows pure structured router committed d6a27cb. Independent .NET8 console witness run46788148991 underway. Recovered original Linux candidate, packaged UI and migration archives, independently checked all three archive SHA256s and exact binary 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8; actual installed 92 jobs, restart/private/draft/attachment receipts and historical stable -> candidate -> successor migration match."
+    "Windows pure structured router committed d6a27cb. Independent .NET8 console witness run46788148991 underway. Recovered original Linux candidate, packaged UI and migration archives, independently checked all three archive SHA256s and exact binary 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8; actual installed 92 jobs, restart/private/draft/attachment receipts and historical stable -> candidate -> successor migration match.",
+    "Exact Windows router run 46788148991 job143143383445 success; 61 native .NET assertions, all 4/16/24/48 previews, no queue/browser side effects."
   ],
   "next": [
-    "Inspect exact Windows router CI result; repair compile or test failures.",
-    "W1 owns Windows durable store and native panel; W2 owns delivery guard; W4 owns independent acceptance.",
-    "Final trusted signed Windows installer/activation remains blocked until legitimate signing and exact full gates."
+    "Implement Windows inbox capability + actual Windows filesystem tests; inform W1 of API.",
+    "No duplicate cumulative build; inspect existing acceptance gate."
   ],
   "messages": [
     {
@@ -115,6 +117,12 @@
       "subject": "W3 Windows pure router API d6a27cb: Preview UTF8 envelope with normal registry rows; MatchesCurrent inside store transaction before owner-approved commit; test scale and invalid routes independently once W1 store/panel integrated. Exact Linux candidate + packaged witness + migration artifact hashes independently verified match binary 7646ee34...; 92 jobs and two migrations green.",
       "dependency": "d6a27cbd6b941f5c9b36301fd9750d983c5204a2",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Windows router GREEN 46788148991 job143143383445 61 assertions; import exact d6a27cb blob 7d6c7ed. W3 additionally claims windows/DispatchInbox.cs and tools/windows-dispatch-inbox only: explicit owner enable, private-profile gate, same HMAC v1 envelope in owner ACL-protected directory, no automatic queue or remote listener. W1 retains persistent store/panel.",
+      "dependency": "d6a27cbd6b941f5c9b36301fd9750d983c5204a2",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
@@ -166,7 +174,7 @@
       "source": "d6a27cbd6b941f5c9b36301fd9750d983c5204a2",
       "run": 46788148991,
       "job": 143143383445,
-      "conclusion": "in_progress",
+      "conclusion": "success: 61 assertions on Windows runner",
       "scope": "standalone Windows .NET8 structured router, not Windows UI or persistence"
     }
   ],
