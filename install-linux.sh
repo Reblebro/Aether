@@ -2,12 +2,12 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 [[ $EUID != 0 ]] || { echo 'Run as your regular desktop user, not root.'; exit 1; }
-if ! command -v curl >/dev/null || ! command -v python3 >/dev/null || ! command -v cc >/dev/null || ! command -v make >/dev/null || ! command -v pkg-config >/dev/null || ! pkg-config --exists gtk+-3.0 || ! dpkg-query -W -f='${Status}' libwebkit2gtk-4.1-0 2>/dev/null | grep -q 'install ok installed'; then
+if ! command -v curl >/dev/null || ! command -v python3 >/dev/null || ! command -v cc >/dev/null || ! command -v make >/dev/null || ! command -v pkg-config >/dev/null || ! pkg-config --exists gtk+-3.0 sqlite3 || ! dpkg-query -W -f='${Status}' libwebkit2gtk-4.1-0 2>/dev/null | grep -q 'install ok installed'; then
   sudo apt-get update
-  sudo apt-get install -y build-essential pkg-config python3 curl libgtk-3-dev libwebkit2gtk-4.1-0
+  sudo apt-get install -y build-essential pkg-config python3 curl libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0
 fi
 make clean
-make core-test render-test all
+make core-test render-test dispatch-test all
 python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation test_calibration test_managed_bundle test_photon_diagnostics
 if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
   G_DEBUG=fatal-warnings ./aether --self-test-ui

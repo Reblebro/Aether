@@ -641,7 +641,14 @@ static gboolean poll_live_theme(gpointer unused){
 }
 #endif
 static void quit(GtkWidget *w,gpointer d){(void)w;(void)d;gtk_main_quit();}
+#ifndef TEST_GTK_ABI
+#include "dispatch_panel.h"
+#endif
 static gboolean ui_test(gpointer d){(void)d;
+#ifndef TEST_GTK_ABI
+ assert((dispatch_button!=NULL)==!private_mode);
+ puts("PASS Dispatch toolbar privacy");
+#endif
 #ifndef TEST_GTK_ABI
  const char good[]=LIVE_THEME_PREFIX "#8ef3ff\n#10263e\n#365b72\n";
  char colors[24];
@@ -730,6 +737,9 @@ int main(int argc,char **argv){
 #endif
  notebook=gtk_notebook_new();gtk_widget_set_name(notebook,"orbit-notebook");gtk_notebook_set_scrollable(GTK_NOTEBOOK(notebook),TRUE);gtk_box_pack_start(GTK_BOX(root),notebook,TRUE,TRUE,0);g_signal_connect(notebook,"switch-page",G_CALLBACK(switch_page),NULL);
  GtkWidget *actions=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,7);gtk_widget_set_name(actions,"tab-actions");tab_count=gtk_label_new("0 / 500");gtk_widget_set_name(tab_count,"tab-count");gtk_box_pack_start(GTK_BOX(actions),tab_count,FALSE,FALSE,0);GtkWidget *add=button(actions,"+",G_CALLBACK(plus),NULL);gtk_widget_set_name(add,"new-tab");gtk_widget_set_tooltip_text(add,"New tab (Ctrl+T)");gtk_widget_show_all(actions);gtk_notebook_set_action_widget(GTK_NOTEBOOK(notebook),actions,GTK_PACK_END);g_signal_connect(notebook,"page-added",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-removed",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-reordered",G_CALLBACK(tabs_reordered),NULL);
+ #ifndef TEST_GTK_ABI
+ if(!private_mode){dispatch_button=gtk_button_new_with_label("Dispatch");gtk_widget_set_tooltip_text(dispatch_button,"Local swarm control center");gtk_header_bar_pack_start(GTK_HEADER_BAR(header),dispatch_button);g_signal_connect(dispatch_button,"clicked",G_CALLBACK(dispatch_panel),NULL);}
+ #endif
  size_t restored=restore_open_session();
  /* Explicit valid launch already has a destination. Do not allocate an entire
   * celestial home widget tree just to destroy it on the first navigation.
@@ -770,6 +780,9 @@ int main(int argc,char **argv){
 #ifndef TEST_GTK_ABI
  if(celestial_scene)cairo_surface_destroy(celestial_scene);
 #endif
+ #ifndef TEST_GTK_ABI
+ dispatch_close(&dispatch_store);
+ #endif
  if(profile_lock>=0)close(profile_lock);
 #ifdef AETHER_WEB_TEST
  return fixture_result;
