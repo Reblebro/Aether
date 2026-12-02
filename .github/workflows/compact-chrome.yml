@@ -1,0 +1,24 @@
+name: Compact chrome native validation
+on:
+  push:
+    branches: [swarm/aether-compact-chrome/w1]
+permissions:
+  contents: read
+concurrency:
+  group: compact-chrome-w1
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool
+      - name: Build and assert native chrome dimensions and privacy
+        run: |
+          set -euo pipefail
+          make core-test render-test all
+          xvfb-run -a -s '-screen 0 1440x900x24' env G_DEBUG=fatal-warnings ./aether --self-test-ui
+          xvfb-run -a -s '-screen 0 1440x900x24' env G_DEBUG=fatal-warnings ./aether --private --self-test-ui
