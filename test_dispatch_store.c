@@ -25,6 +25,15 @@ static void test_queue(void){
  g_assert_false(dispatch_register(&s,"other",1,"https://chatgpt.com/c/prompt-maker",&e));g_clear_error(&e);
  DispatchMessage incomplete[]={{"Fixture4","atomic-failure",1,"first"},{"Fixture4","atomic-failure",999,"missing"}};
  g_assert_false(dispatch_enqueue(&s,incomplete,2,&e));g_clear_error(&e);g_assert_cmpint(count(&s,"SELECT count(*) FROM jobs"),==,92);
+ /* Router may atomically enqueue multiple project batches under one transaction. */
+ DispatchMessage multiA={"Fixture4","multi-a",1,"atomic A"},multiB={"Fixture16","multi-b",1,"atomic B"};
+ g_assert_cmpint(sqlite3_exec(s.db,"BEGIN IMMEDIATE",NULL,NULL,NULL),==,SQLITE_OK);
+ g_assert_true(dispatch_enqueue(&s,&multiA,1,&e));g_assert_true(dispatch_enqueue(&s,&multiB,1,&e));
+ g_assert_false(dispatch_enqueue(&s,&multiB,1,&e));g_clear_error(&e);
+ g_assert_false(sqlite3_get_autocommit(s.db));
+ g_assert_cmpint(count(&s,"SELECT count(*) FROM jobs"),==,94);
+ g_assert_cmpint(sqlite3_exec(s.db,"ROLLBACK",NULL,NULL,NULL),==,SQLITE_OK);
+ g_assert_cmpint(count(&s,"SELECT count(*) FROM jobs"),==,92);
  gchar *id=first(&s);g_assert_true(dispatch_control(&s,"pause","Fixture4",&e));g_assert_false(dispatch_transition(&s,id,"review",&e));g_clear_error(&e);
  g_assert_true(dispatch_control(&s,"resume","Fixture4",&e));g_assert_true(dispatch_control(&s,"pause",NULL,&e));g_assert_false(dispatch_transition(&s,id,"review",&e));g_clear_error(&e);
  g_assert_true(dispatch_control(&s,"resume",NULL,&e));g_assert_true(dispatch_transition(&s,id,"review",&e));g_assert_false(dispatch_transition(&s,id,"review",&e));g_clear_error(&e);

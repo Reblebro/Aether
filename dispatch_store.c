@@ -85,7 +85,8 @@ gboolean dispatch_enqueue(DispatchStore *s,const DispatchMessage *m,gsize count,
  GChecksum *sum=g_checksum_new(G_CHECKSUM_SHA256);hash_field(sum,m[0].project);hash_field(sum,m[0].directive);
  gchar *batch=g_strdup(g_checksum_get_string(sum));g_checksum_free(sum);
  gsize total=0;for(gsize i=0;i<count;i++){if(!m[i].text||strlen(m[i].text)>LIMIT||total>16*1024*1024-strlen(m[i].text)){g_free(batch);return fail(e,"Batch exceeds local size limit");}total+=strlen(m[i].text);}
- if(!exec(s,"BEGIN IMMEDIATE",e)){g_free(batch);return FALSE;}
+ gboolean nested=!sqlite3_get_autocommit(s->db);
+ if(!exec(s,nested?"SAVEPOINT dispatch_enqueue":"BEGIN IMMEDIATE",e)){g_free(batch);return FALSE;}
  sqlite3_stmt *q=NULL;gboolean ok=stmt(s,&q,"INSERT INTO batches VALUES(?,?,?)",e);
  if(ok){bind(q,1,batch);bind(q,2,m[0].project);bind(q,3,m[0].directive);ok=done(s,q,TRUE,e);}
  for(gsize i=0;ok&&i<count;i++){
@@ -97,8 +98,8 @@ gboolean dispatch_enqueue(DispatchStore *s,const DispatchMessage *m,gsize count,
   if(ok){bind(q,1,id);bind(q,2,batch);bind(q,3,x->text);bind(q,4,hash);bind(q,5,x->project);sqlite3_bind_int(q,6,(int)x->worker);ok=done(s,q,TRUE,e);}
   g_free(id);g_free(hash);
  }
- if(ok)ok=exec(s,"COMMIT",e);
- if(!ok)sqlite3_exec(s->db,"ROLLBACK",NULL,NULL,NULL);
+ if(ok)ok=exec(s,nested?"RELEASE dispatch_enqueue":"COMMIT",e);
+ if(!ok)sqlite3_exec(s->db,nested?"ROLLBACK TO dispatch_enqueue;RELEASE dispatch_enqueue":"ROLLBACK",NULL,NULL,NULL);
  g_free(batch);return ok;
 }
 gboolean dispatch_control(DispatchStore *s,const char *action,const char *project,GError **e){
