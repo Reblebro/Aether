@@ -71,6 +71,10 @@ static void dispatch_refresh(GtkListStore *list,GtkLabel *summary){
  }
  gtk_label_set_text(summary,s->str);g_string_free(s,TRUE);
 }
+static gboolean dispatch_selected_destination(const char *url){
+ Tab *t=active();
+ return !private_mode&&t&&t->view&&!t->failed&&!wk.loading(t->view)&&wk.uri(t->view)&&!strcmp(wk.uri(t->view),url);
+}
 static void dispatch_review(GtkWindow *parent,const char *id){
  sqlite3_stmt *q=NULL;
  if(sqlite3_prepare_v2(dispatch_store.db,"SELECT url,body,state FROM jobs WHERE id=?",-1,&q,NULL)!=SQLITE_OK)return;
@@ -78,33 +82,44 @@ static void dispatch_review(GtkWindow *parent,const char *id){
  if(sqlite3_step(q)!=SQLITE_ROW){sqlite3_finalize(q);return;}
  gchar *url=g_strdup(dtext(q,0)),*body=g_strdup(dtext(q,1));gboolean queued=!strcmp(dtext(q,2),"queued");sqlite3_finalize(q);
  if(!queued||!dispatch_destination(url)){dispatch_notice(parent,"Job is not queued or destination is invalid. No delivery attempted.");goto end;}
- GtkWidget *d=gtk_dialog_new_with_buttons("Review exact worker message",parent,GTK_DIALOG_MODAL,"Cancel",GTK_RESPONSE_CANCEL,"Copy and open worker",GTK_RESPONSE_OK,NULL);
+ if(!dispatch_selected_destination(url)){
+  if(dispatch_open_worker(url))dispatch_notice(parent,"Worker tab opened. Verify the conversation is loaded, ready, and has no existing draft or attachment, then reopen Dispatch and review this job.");
+  else dispatch_notice(parent,"Could not open destination. No queue claim or clipboard write.");
+  goto end;
+ }
+ Tab *destination=active();GWeakRef view_ref;g_weak_ref_init(&view_ref,G_OBJECT(destination->view));guint serial=destination->navigation_serial;
+ GtkWidget *d=gtk_dialog_new_with_buttons("Review exact worker message",parent,GTK_DIALOG_MODAL,"Cancel",GTK_RESPONSE_CANCEL,"Approve and copy",GTK_RESPONSE_OK,NULL);
  GtkWidget *box=gtk_dialog_get_content_area(GTK_DIALOG(d)),*label=gtk_label_new(url),*sc=gtk_scrolled_window_new(NULL,NULL),*view=gtk_text_view_new();
  gtk_label_set_selectable(GTK_LABEL(label),TRUE);gtk_label_set_line_wrap(GTK_LABEL(label),TRUE);gtk_box_pack_start(GTK_BOX(box),label,FALSE,FALSE,4);
  gtk_text_view_set_editable(GTK_TEXT_VIEW(view),FALSE);gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(view),GTK_WRAP_WORD_CHAR);gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(view)),body,-1);gtk_container_add(GTK_CONTAINER(sc),view);gtk_box_pack_start(GTK_BOX(box),sc,TRUE,TRUE,4);
- gtk_box_pack_start(GTK_BOX(box),gtk_label_new("Copies to your system clipboard. Does not enter or send a message. Existing drafts are untouched."),FALSE,FALSE,3);
- gtk_window_set_default_size(GTK_WINDOW(d),740,460);gtk_widget_show_all(box);int response=gtk_dialog_run(GTK_DIALOG(d));gtk_widget_destroy(d);
+ GtkWidget *attest=gtk_check_button_new_with_label("I verified the intended conversation is ready, with no unsent text or attachments.");
+ gtk_box_pack_start(GTK_BOX(box),attest,FALSE,FALSE,3);
+ gtk_box_pack_start(GTK_BOX(box),gtk_label_new("Copies only to the system clipboard; never enters or sends text."),FALSE,FALSE,3);
+ gtk_window_set_default_size(GTK_WINDOW(d),740,460);gtk_widget_show_all(box);int response=gtk_dialog_run(GTK_DIALOG(d));gboolean approved=gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(attest));gtk_widget_destroy(d);
  if(response==GTK_RESPONSE_OK){
-  GError *e=NULL;
-  if(dispatch_transition(&dispatch_store,id,"review",&e)){
-   if(dispatch_open_worker(url)){gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD),body,-1);say("Dispatch: message copied. Verify the conversation and send manually.");}
-   else{dispatch_transition(&dispatch_store,id,"unknown",NULL);dispatch_notice(parent,"Could not open destination. Marked unknown; no retry or clipboard write.");}
-  }else dispatch_result(parent,FALSE,e);
+  GObject *original=g_weak_ref_get(&view_ref);Tab *current=active();
+  gboolean valid=approved&&original&&current&&current->view==GTK_WIDGET(original)&&current->navigation_serial==serial&&dispatch_selected_destination(url);
+  if(original)g_object_unref(original);
+  if(!valid)dispatch_notice(parent,"Readiness not attested or destination changed. No claim or clipboard write.");
+  else{
+   GError *e=NULL;
+   if(dispatch_transition(&dispatch_store,id,"review",&e)){
+    gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD),body,-1);say("Dispatch: copied, not sent. Submit manually only after rechecking the visible conversation.");
+   }else dispatch_result(parent,FALSE,e);
+  }
  }
+ g_weak_ref_clear(&view_ref);
 end:g_free(url);g_free(body);
 }
 static void dispatch_panel_response(GtkButton *button,gpointer data){
  gtk_dialog_response(GTK_DIALOG(data),GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button),"dispatch-response")));
 }
-static void dispatch_panel(GtkWidget *widget,gpointer data){
- (void)widget;(void)data;if(private_mode||test_mode)return;
- gchar *root=g_build_filename(g_get_user_state_dir(),"seth-browser-v0.2","dispatch",NULL);GError *error=NULL;
- if(!dispatch_open(&dispatch_store,root,&error)){dispatch_result(GTK_WINDOW(window),FALSE,error);g_free(root);return;}g_free(root);
+static void dispatch_panel_show(void){
  GtkWidget *d=gtk_dialog_new_with_buttons("Naroth.Dispatch",GTK_WINDOW(window),GTK_DIALOG_MODAL,"Close",GTK_RESPONSE_CLOSE,NULL);
  GtkWidget *box=gtk_dialog_get_content_area(GTK_DIALOG(d)),*summary=gtk_label_new(""),*sc=gtk_scrolled_window_new(NULL,NULL);
  gtk_label_set_xalign(GTK_LABEL(summary),0);gtk_box_pack_start(GTK_BOX(box),summary,FALSE,FALSE,8);
  GtkListStore *list=gtk_list_store_new(D_COLS,G_TYPE_STRING,G_TYPE_STRING,G_TYPE_INT,G_TYPE_STRING,G_TYPE_STRING);
- GtkWidget *tree=gtk_tree_view_new_with_model(GTK_TREE_MODEL(list));g_object_unref(list);
+ GtkWidget *tree=gtk_tree_view_new_with_model(GTK_TREE_MODEL(list));gtk_widget_set_name(tree,"dispatch-jobs");g_object_unref(list);
  const char *titles[]={"Project","Worker","Queue state","Exact destination"};int cols[]={D_PROJECT,D_WORKER,D_STATE,D_URL};
  for(unsigned i=0;i<G_N_ELEMENTS(cols);i++){GtkCellRenderer *cell=gtk_cell_renderer_text_new();g_object_set(cell,"ellipsize",PANGO_ELLIPSIZE_END,NULL);GtkTreeViewColumn *col=gtk_tree_view_column_new_with_attributes(titles[i],cell,"text",cols[i],NULL);gtk_tree_view_column_set_resizable(col,TRUE);gtk_tree_view_append_column(GTK_TREE_VIEW(tree),col);}
  gtk_container_add(GTK_CONTAINER(sc),tree);gtk_box_pack_start(GTK_BOX(box),sc,TRUE,TRUE,4);
@@ -140,4 +155,41 @@ static void dispatch_panel(GtkWidget *widget,gpointer data){
   dispatch_result(GTK_WINDOW(d),ok,e);g_free(id);g_free(project);
  }
  gtk_widget_destroy(d);
+}
+
+static void dispatch_panel(GtkWidget *widget,gpointer data){
+ (void)widget;(void)data;if(private_mode||test_mode)return;
+ gchar *root=g_build_filename(g_get_user_state_dir(),"seth-browser-v0.2","dispatch",NULL);GError *error=NULL;
+ if(!dispatch_open(&dispatch_store,root,&error)){dispatch_result(GTK_WINDOW(window),FALSE,error);g_free(root);return;}g_free(root);
+ dispatch_panel_show();
+}
+static GtkWidget *dispatch_find_tree(GtkWidget *widget){
+ if(GTK_IS_TREE_VIEW(widget)&&!strcmp(gtk_widget_get_name(widget),"dispatch-jobs"))return widget;
+ if(!GTK_IS_CONTAINER(widget))return NULL;
+ GList *children=gtk_container_get_children(GTK_CONTAINER(widget));GtkWidget *found=NULL;
+ for(GList *row=children;row&&!found;row=row->next)found=dispatch_find_tree(GTK_WIDGET(row->data));
+ g_list_free(children);return found;
+}
+static gboolean dispatch_smoke_close(gpointer data){
+ gboolean *seen=data;GList *windows=gtk_window_list_toplevels();
+ for(GList *row=windows;row;row=row->next){
+  GtkWidget *w=GTK_WIDGET(row->data);
+  if(!GTK_IS_DIALOG(w)||g_strcmp0(gtk_window_get_title(GTK_WINDOW(w)),"Naroth.Dispatch"))continue;
+  GtkWidget *tree=dispatch_find_tree(w);g_assert_nonnull(tree);
+  g_assert_cmpint(gtk_tree_model_iter_n_children(gtk_tree_view_get_model(GTK_TREE_VIEW(tree)),NULL),==,16);
+  *seen=TRUE;gtk_dialog_response(GTK_DIALOG(w),GTK_RESPONSE_CLOSE);break;
+ }
+ g_list_free(windows);return G_SOURCE_REMOVE;
+}
+static void dispatch_smoke(void){
+ if(private_mode)return;
+ GError *error=NULL;gchar *dir=g_dir_make_tmp("aether-dispatch-ui-XXXXXX",&error);g_assert_no_error(error);
+ g_assert_true(dispatch_open(&dispatch_store,dir,&error));
+ DispatchMessage msgs[16];gchar *texts[16];
+ for(unsigned i=0;i<16;i++){gchar *url=g_strdup_printf("https://chatgpt.com/c/fixture-%u",i);g_assert_true(dispatch_register(&dispatch_store,"Fixture",i+1,url,&error));g_free(url);texts[i]=g_strdup_printf("Worker %u\nFixture only",i+1);msgs[i]=(DispatchMessage){"Fixture","native-panel",i+1,texts[i]};}
+ g_assert_true(dispatch_enqueue(&dispatch_store,msgs,16,&error));
+ gboolean seen=FALSE;g_idle_add(dispatch_smoke_close,&seen);dispatch_panel_show();g_assert_true(seen);
+ dispatch_close(&dispatch_store);gchar *path=g_build_filename(dir,"dispatch.sqlite3",NULL);unlink(path);rmdir(dir);g_free(path);g_free(dir);
+ for(unsigned i=0;i<16;i++)g_free(texts[i]);
+ g_assert_no_error(error);puts("PASS native Dispatch panel rendered sixteen real persisted queue rows");
 }

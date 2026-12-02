@@ -647,7 +647,7 @@ static void quit(GtkWidget *w,gpointer d){(void)w;(void)d;gtk_main_quit();}
 static gboolean ui_test(gpointer d){(void)d;
 #ifndef TEST_GTK_ABI
  assert((dispatch_button!=NULL)==!private_mode);
- puts("PASS Dispatch toolbar privacy");
+ puts("PASS Dispatch toolbar privacy");dispatch_smoke();
 #endif
 #ifndef TEST_GTK_ABI
  const char good[]=LIVE_THEME_PREFIX "#8ef3ff\n#10263e\n#365b72\n";
