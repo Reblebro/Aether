@@ -28,7 +28,13 @@ int main(int argc,char **argv){
  p=plan(&s,"AETHER-DIRECTIVE/1\nCommand: Run all swarms\nID: all-1\n\nNext directive",&e);CHECK(p&&p->rows->len==16);
  if(multi){CHECK(dr_commit(&s,p,&e)&&count(&s)==22);CHECK(!dr_commit(&s,p,&e)&&count(&s)==22);}
  else CHECK(!dr_commit(&s,p,&e)&&count(&s)==6);
- dr_free(p);int before=count(&s);
+ dr_free(p);
+ if(multi){
+  p=plan(&s,"AETHER-DIRECTIVE/1\nCommand: Run Naroth Swarm\nID: late-conflict\n\nExisting project batch",&e);CHECK(p&&dr_commit(&s,p,&e));dr_free(p);int previous=count(&s);
+  p=plan(&s,"AETHER-DIRECTIVE/1\nCommand: Run all swarms\nID: late-conflict\n\nConflicting multi-project batch",&e);CHECK(p&&p->rows->len==16&&!dr_commit(&s,p,&e)&&count(&s)==previous&&sqlite3_get_autocommit(s.db));dr_free(p);
+  gchar *h=dr_history(&s,"Aether",&e);CHECK(h&&!strstr(h,"late-conflict"));g_free(h);
+ }
+ int before=count(&s);
  p=plan(&s,"AETHER-DIRECTIVE/1\nCommand: Pause all swarms\nID: pause\n\n",&e);CHECK(p&&p->pause&&dr_commit(&s,p,&e)&&count(&s)==before);dr_free(p);
  gchar *history=dr_history(&s,"Aether",&e);CHECK(history&&strstr(history,"a-1: 4 jobs"));g_free(history);
  CHECK(dr_inbox_enable(root,&e)&&dr_inbox_enable(root,&e));

@@ -25,7 +25,7 @@ jobs:
           make core-test all
           python3 -m py_compile tools/weightless-media.py
       - name: Standalone codec witness (not WebKit or hardware acceleration)
-        if: matrix.quality == '720p30' && (github.ref == 'refs/heads/swarm/aether-quadrant-01/integration' || github.ref == 'refs/heads/swarm/aether-dispatch/integration')
+        if: matrix.quality == '720p30' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/swarm/aether-quadrant-01/integration' || github.ref == 'refs/heads/swarm/aether-dispatch/integration')
         run: python3 -m unittest discover -s tools -p test_swarm_w4_codec_probe.py -v
       - name: Five loaded views with generated H264/AAC playback
         run: |
@@ -37,7 +37,7 @@ jobs:
             python3 -u tools/weightless-media.py --aether ./aether --qualities ${{ matrix.quality }}
           '
       - name: Independently audit delivered playback receipt
-        if: (github.ref == 'refs/heads/swarm/aether-quadrant-01/integration' || github.ref == 'refs/heads/swarm/aether-dispatch/integration')
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/swarm/aether-quadrant-01/integration' || github.ref == 'refs/heads/swarm/aether-dispatch/integration')
         run: |
           set -euo pipefail
           python3 -c 'import json,runpy,sys; m=runpy.run_path("tools/swarm-w4-media-audit.py"); report=m["audit"](json.load(open("weightless-media.json")),"Aether "+open("VERSION").read().strip(),sys.argv[1]); print(json.dumps(report,indent=2)); assert report["status"]=="passed"' ${{ matrix.quality }} | tee media-audit.json
