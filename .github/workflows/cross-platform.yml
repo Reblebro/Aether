@@ -35,7 +35,6 @@ jobs:
           python3 -m unittest discover -s tools -p test_naroth_directive_author.py -v
           python3 -m unittest discover -s tools -p test_launchpoint_receipt_gate.py -v
           python3 -m unittest discover -s tools -p test_velocity_release_gate.py -v
-          python3 -m unittest discover -s tools -p test_velocity_lab.py -v
           cc -std=c11 -Wall -Wextra -Werror -O2 -I. tools/dispatch-scale-witness.c dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-scale
           for n in 4 16 24 48 --faults --crash --concurrent; do /tmp/dispatch-scale "$n"; done
           python3 -m unittest -v test_calibration test_managed_bundle test_photon_diagnostics
@@ -539,8 +538,8 @@ jobs:
             wm=$!
             trap "kill $wm 2>/dev/null || true" EXIT
             sleep 1
-            python3 -u tools/velocity-policy-witness.py --baseline baseline/aether --production candidate/aether-linux-x86_64 --report velocity-policy.json
-            python3 -c "import json,hashlib,pathlib; d=json.load(open(\"velocity-policy.json\")); assert d[\"accepted\"] and d[\"valid_pairs\"]==5 and d[\"production_sha256\"]==hashlib.sha256(pathlib.Path(\"candidate/aether-linux-x86_64\").read_bytes()).hexdigest()"
+            /usr/bin/python3 -u tools/velocity-policy-witness.py --baseline baseline/aether --production candidate/aether-linux-x86_64 --report velocity-policy.json
+            python3 -c "import json,hashlib,pathlib; d=json.load(open(\"velocity-policy.json\")); assert d[\"accepted\"] and d[\"summary\"][\"valid_pairs\"]==5 and d[\"production_sha256\"]==hashlib.sha256(pathlib.Path(\"candidate/aether-linux-x86_64\").read_bytes()).hexdigest()"
           '
       - uses: actions/upload-artifact@v4
         if: always()
@@ -578,12 +577,13 @@ jobs:
           echo "bb02efee28d29a95283f0aae0bf9eeb9db71763749d0c103a3d2ceb3f492dff8  historical/aether-linux-x86_64" | sha256sum -c -
           chmod 700 historical/aether-linux-x86_64
           command -v firefox
+          /usr/bin/python3 -m unittest discover -s tools -p test_velocity_lab.py -v
           xvfb-run -a -s '-screen 0 1600x1000x24 -dpi 96' bash -ec '
             openbox >/tmp/velocity-wm.log 2>&1 &
             wm=$!
             trap "kill $wm 2>/dev/null || true" EXIT
             sleep 1
-            python3 -u tools/velocity-lab.py --arm old=historical/aether-linux-x86_64 --arm parent=parent/aether --arm candidate=candidate/aether-linux-x86_64 --arm firefox="$(command -v firefox)" --sizes 30 --repeats 1 --policy software --output velocity-geometry.json
+            /usr/bin/python3 -u tools/velocity-lab.py --arm old=historical/aether-linux-x86_64 --arm parent=parent/aether --arm candidate=candidate/aether-linux-x86_64 --arm firefox="$(command -v firefox)" --sizes 30 --repeats 1 --policy software --output velocity-geometry.json
             python3 -c "import json,hashlib,pathlib; d=json.load(open(\"velocity-geometry.json\")); assert d[\"binaries\"][\"candidate\"][\"sha256\"]==hashlib.sha256(pathlib.Path(\"candidate/aether-linux-x86_64\").read_bytes()).hexdigest(); assert len(d[\"trials\"])==4 and all(t[\"status\"]==\"passed\" for t in d[\"trials\"]); g={t[\"arm\"]:t[\"marker_geometry\"][\"content_allocation_logical_pixels\"] for t in d[\"trials\"]}; print(g); assert 0<g[\"candidate\"]<=72 and g[\"candidate\"]<g[\"firefox\"]"
           '
       - uses: actions/upload-artifact@v4
