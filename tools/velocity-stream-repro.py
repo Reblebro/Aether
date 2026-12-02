@@ -83,7 +83,10 @@ def run(binary,count,mode,variant,effects,tokens,display_root):
         logfile=P(tmp)/"stderr"
         with logfile.open("wb") as err:
             # Existing flags explicitly select per-view policy, not site injection.
-            args=[binary,"--renderer-report","--scheduler-report","--open",url] if mode=="default" else [binary,"--renderer-report","--scheduler-report","--software-rendering","--open",url]
+            args=[binary,"--renderer-report","--scheduler-report"]
+            if mode=="software":args.extend(["--software-rendering","--open",url])
+            elif mode=="media":args.extend(["--open-media",url])
+            else:args.extend(["--open",url])
             proc=subprocess.Popen(args,env=env,start_new_session=True,stdout=subprocess.DEVNULL,stderr=err)
             try:
                 _,ready=wait(server,"ready",proc,60);result["ready"]=ready
@@ -136,12 +139,16 @@ def run(binary,count,mode,variant,effects,tokens,display_root):
             except (RuntimeError,subprocess.SubprocessError,OSError) as e:
                 result["valid"]=False;result["error"]=str(e)
             finally:
+                # Normal window-manager close records scheduler counters where possible.
+                if proc.poll() is None:
+                    try:x("key","--clearmodifiers","alt+F4");proc.wait(3)
+                    except (subprocess.SubprocessError,OSError):pass
                 try:os.killpg(proc.pid,signal.SIGTERM)
                 except ProcessLookupError:pass
                 try:proc.wait(5)
                 except subprocess.TimeoutExpired:
                     os.killpg(proc.pid,signal.SIGKILL);proc.wait()
-        result["engine_receipts"]=[l for l in logfile.read_text(errors="replace").splitlines() if l.startswith(("AETHER_RENDER ","AETHER_SCHED "))]
+        result["engine_receipts"]=[l for l in logfile.read_text(errors="replace").splitlines() if l.startswith(("AETHER_RENDER ","AETHER_SCHED ","AETHER_VELOCITY "))]
     server.shutdown();server.server_close()
     return result
 def main():
