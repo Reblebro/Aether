@@ -1,0 +1,42 @@
+name: Dispatch W4 independent native witness
+on:
+  push:
+    branches: [swarm/aether-dispatch/w4]
+    paths: ['tools/dispatch-scale-witness.c', '.github/workflows/swarm-w4-dispatch.yml']
+permissions:
+  contents: read
+concurrency:
+  group: dispatch-w4-native
+  cancel-in-progress: true
+jobs:
+  native-store:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 5fae971d9541ba0c296eb063f46bee0d60b2b7cb
+          path: store-under-test
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libglib2.0-dev libsqlite3-dev
+      - name: Compile actual native store
+        run: |
+          git -C store-under-test rev-parse HEAD
+          cc -std=c11 -Wall -Wextra -Werror -g -O2 -Istore-under-test tools/dispatch-scale-witness.c store-under-test/dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-scale
+      - name: Scale, persistence, isolation, and corruption
+        run: |
+          set -o pipefail
+          for n in 4 16 24 48; do /tmp/dispatch-scale "$n" | tee "dispatch-${n}.json"; done
+          /tmp/dispatch-scale --faults | tee dispatch-faults.json
+      - name: Concurrent review guard (must fail closed)
+        run: |
+          set -o pipefail
+          /tmp/dispatch-scale --concurrent | tee dispatch-concurrent.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dispatch-w4-native-witness
+          path: dispatch-*.json
+          if-no-files-found: warn
