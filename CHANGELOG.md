@@ -3,7 +3,7 @@
 - Compact Linux navigation and window controls.
 - Native Naroth.Dispatch: persistent worker registry, structured directive gateway, owner-reviewed queue, local authenticated inbox and interruption recovery.
 - Destination-bound copy for manual paste/send; no automatic provider submission.
-- Stable release workflow uses exact verified artifacts and requires trusted Windows signing. Windows Dispatch and automatic installer activation remain unavailable.
+- Stable release workflow uses exact verified artifacts and requires trusted Windows signing. Windows WPF Dispatch, persistent registry and guarded copy are integrated for acceptance testing; local inbox and automatic installer activation remain unavailable.
 
 # 0.3.17 Ascension review candidate
 

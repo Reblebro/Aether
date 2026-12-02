@@ -172,6 +172,8 @@ jobs:
         run: dotnet run --project tools/windows-update-tests/Tests.csproj -c Release
       - name: Verify Windows Dispatch queue and delivery contracts
         run: dotnet run --project tools/windows-dispatch-store/Tests.csproj -c Release
+      - name: Verify structured Windows router
+        run: dotnet run --project tools/windows-dispatch-router/RouterTests.csproj -c Release
       - name: Compile and publish self-contained Windows app
         shell: pwsh
         run: |
@@ -235,7 +237,7 @@ jobs:
           $uninstaller=Join-Path (Split-Path $exe) 'unins000.exe'
           $p=Start-Process $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if($p.ExitCode -ne 0 -or (Test-Path $exe)){throw 'Uninstallation failed'}
-          if(!(Test-Path "$env:AETHER_TEST_PROFILE/session.json")){throw 'Profile lost'}
+          if(!(Test-Path "$env:AETHER_TEST_PROFILE/session.json") -or !(Test-Path "$env:AETHER_TEST_PROFILE/dispatch/queue.json")){throw 'Profile or Dispatch queue lost'}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -253,6 +255,8 @@ jobs:
           $version=(Get-Content VERSION -Raw).Trim()
           $signature=Get-AuthenticodeSignature "dist/Aether-v$version-Windows-x86_64.exe"
           if($signature.Status -ne 'Valid'){throw 'Stable Windows publication requires configured publisher signing'}
+      - name: Verify actual WebView2 draft and attachment preservation
+        run: dotnet run --project tools/windows-dispatch-tests/Tests.csproj -c Release
       - name: Hash the exact installation-tested artifact
         shell: pwsh
         run: |

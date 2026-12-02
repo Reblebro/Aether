@@ -83,7 +83,7 @@ jobs:
           assert version(sys.argv[1])>version(sys.argv[2])
           PY
           cd release
-          gh release create "$tag" --draft --latest=false --target "$GITHUB_SHA" --title "Aether $version" --notes "Compact Linux interface and native Naroth.Dispatch. Import one directive, review exact worker destinations, and manually paste/send approved messages. Durable queue, private local inbox and restart recovery. Linux updater retains explicit restart approval. Windows Dispatch and automatic installer activation are not implemented. No real provider delivery claimed."
+          gh release create "$tag" --draft --latest=false --target "$GITHUB_SHA" --title "Aether $version" --notes "Compact Linux interface and native Naroth.Dispatch. Import one directive, review exact worker destinations, and manually paste/send approved messages. Durable queue, private local inbox and restart recovery. Linux updater retains explicit restart approval. Windows Dispatch uses the native WPF panel and manual paste/send. Windows local inbox and automatic installer activation remain unavailable. No real provider delivery claimed."
           gh release upload "$tag" aether-linux-x86_64 "Aether-$tag-Windows-x86_64.exe" SHA256SUMS.txt
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp | jq --arg tag "$tag" '[.[][] | select(.tag_name==$tag)] | if length==1 then .[0] else error("ambiguous draft") end' > draft.json
           python3 - "$tag" <<'PY'

@@ -142,27 +142,6 @@ internal sealed class DispatchStore : IDisposable
             default:throw new InvalidDataException("Invalid queue control");
         }
     }
-    internal void EnableInbox()
-    {
-        string key=Path.Combine(directory,"directive-inbox.key");Safe(key);
-        if(File.Exists(key)){Require(Read(key,32).Length==32,"Invalid inbox key");return;}
-        using var f=new FileStream(key,FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.WriteThrough);
-        f.Write(RandomNumberGenerator.GetBytes(32));f.Flush(true);
-    }
-    internal DispatchRouter.Plan InboxPlan()
-    {
-        byte[] key=Read(Path.Combine(directory,"directive-inbox.key"),32);
-        try{
-            Require(key.Length==32,"Invalid inbox key");
-            byte[] bytes=Read(Path.Combine(directory,"directive-inbox.msg"),DispatchRouter.MaxEnvelopeBytes+100);
-            byte[] prefix=Encoding.ASCII.GetBytes("AETHER-INBOX/1\n");
-            int offset=prefix.Length+65;
-            Require(bytes.Length>offset&&bytes.AsSpan(0,prefix.Length).SequenceEqual(prefix)&&bytes[offset-1]==10,"Invalid inbox envelope");
-            byte[] signature=Convert.FromHexString(Encoding.ASCII.GetString(bytes,prefix.Length,64));
-            Require(CryptographicOperations.FixedTimeEquals(signature,HMACSHA256.HashData(key,bytes.AsSpan(offset))),"Inbox authentication failed");
-            return Plan(bytes[offset..]);
-        }finally{CryptographicOperations.ZeroMemory(key);}
-    }
     internal string DirectoryPath=>directory;
     public void Dispose()=>ownership.Dispose();
 }

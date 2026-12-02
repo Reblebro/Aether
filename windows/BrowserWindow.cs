@@ -27,8 +27,9 @@ internal sealed class BrowserWindow : Window
     private Task<CoreWebView2Environment>? environmentTask;
     private bool starting=true,closing,checkingUpdate;
     private DispatchStore? dispatch;
+    private bool dispatchActive;
     private static readonly Dictionary<string,BitmapImage> artworks=new();
-    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Loading;internal bool LoadedSuccessfully;internal int Downloads;internal double Zoom=1;internal Guid ViewId;internal ulong Navigation;}
+    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Loading;internal bool LoadedSuccessfully;internal int Downloads;internal double Zoom=1;internal Guid ViewId;internal ulong Navigation;internal ulong? PendingNavigation;}
     private readonly List<Page> pages=[];
     private Page? Active=>pages.FirstOrDefault(x=>x.Tab==tabs.SelectedItem);
     private static Brush Color(string s)=>(Brush)new BrushConverter().ConvertFromString(s)!;
@@ -139,15 +140,15 @@ internal sealed class BrowserWindow : Window
                 if(p.Closed||closing)return;
                 var core=view.CoreWebView2;
                 core.Settings.AreHostObjectsAllowed=false;core.Settings.IsWebMessageEnabled=false;core.Settings.AreDevToolsEnabled=false;core.Settings.IsPasswordAutosaveEnabled=false;core.Settings.IsGeneralAutofillEnabled=false;
-                core.NavigationStarting+=(_,e)=>{p.Navigation++;p.LoadedSuccessfully=false;if(!Policy.Allowed(e.Uri)){e.Cancel=true;status.Text="Blocked unsupported or insecure navigation";return;}p.Loading=true;p.LoadedSuccessfully=false;};
+                core.NavigationStarting+=(_,e)=>{if(p.View!=view||p.Closed)return;p.Navigation++;p.PendingNavigation=e.NavigationId;p.LoadedSuccessfully=false;if(!Policy.Allowed(e.Uri)){e.Cancel=true;p.PendingNavigation=null;p.Loading=false;status.Text="Blocked unsupported or insecure navigation";return;}p.Loading=true;};
                 core.FrameNavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri))e.Cancel=true;};
                 core.NewWindowRequested+=(_,e)=>{e.Handled=true;if(e.IsUserInitiated&&pages.Count<500&&Policy.Persistable(e.Uri)){var next=AddPage("",true);_ = Navigate(next,e.Uri);}};
                 core.PermissionRequested+=(_,e)=>{e.State=CoreWebView2PermissionState.Deny;};
                 core.ServerCertificateErrorDetected+=(_,e)=>e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
-                core.SourceChanged+=(_,_)=>{p.Navigation++;if(Policy.Persistable(core.Source)){p.Url=core.Source;if(Active==p)address.Text=p.Url;QueueSave();}};
+                core.SourceChanged+=(_,_)=>{if(p.View!=view||p.Closed)return;p.Navigation++;if(Policy.Persistable(core.Source)){p.Url=core.Source;if(Active==p)address.Text=p.Url;QueueSave();}};
                 core.DocumentTitleChanged+=(_,_)=>Caption(p,core.DocumentTitle);
-                core.NavigationCompleted+=(_,e)=>{p.Loading=false;p.LoadedSuccessfully=e.IsSuccess;if(Active==p)status.Text=e.IsSuccess?"Page ready":"Navigation failed: "+e.WebErrorStatus;if(e.IsSuccess&&!priv){session.Visit(p.Url);QueueSave();}};
-                core.ProcessFailed+=(_,e)=>{p.Navigation++;p.LoadedSuccessfully=false;p.Loading=false;status.Text="Renderer stopped: "+e.ProcessFailedKind;};
+                core.NavigationCompleted+=(_,e)=>{if(p.View!=view||p.Closed||p.PendingNavigation!=e.NavigationId)return;p.PendingNavigation=null;p.Loading=false;p.LoadedSuccessfully=e.IsSuccess;if(Active==p)status.Text=e.IsSuccess?"Page ready":"Navigation failed: "+e.WebErrorStatus;if(e.IsSuccess&&!priv){session.Visit(p.Url);QueueSave();}};
+                core.ProcessFailed+=(_,e)=>{if(p.View!=view||p.Closed)return;p.Navigation++;p.PendingNavigation=null;p.LoadedSuccessfully=false;p.Loading=false;status.Text="Renderer stopped: "+e.ProcessFailedKind;};
                 // Native download UI remains enabled. Private downloads are blocked.
                 core.DownloadStarting+=(_,e)=>{
                     if(priv||p.Downloads>=8){e.Cancel=true;return;}
@@ -201,7 +202,8 @@ internal sealed class BrowserWindow : Window
     }
     private async void OpenDispatch()
     {
-        if(priv||test||closing)return;
+        if(priv||test||closing||dispatchActive)return;
+        dispatchActive=true;
         try{
             dispatch??=new DispatchStore(root,false);
             var panel=new DispatchWindow(this,dispatch,ExactSource(Active));panel.ShowDialog();
@@ -226,6 +228,7 @@ internal sealed class BrowserWindow : Window
                 status.Text="Copy outcome uncertain. No automatic retry.";
             }else status.Text=result==DeliveryResult.CopiedNotSent?"Copied, not sent. Recheck the visible conversation; paste and send manually.":"Dispatch review refused: "+result;
         }catch(Exception ex){MessageBox.Show(this,ex.Message,"Dispatch",MessageBoxButton.OK,MessageBoxImage.Warning);}
+        finally{dispatchActive=false;}
     }
     private void DispatchInstalledTest(Action<bool,string> require)
     {

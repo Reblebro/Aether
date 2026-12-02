@@ -49,8 +49,7 @@ internal sealed class DispatchWindow : Window
         Add("Pause all",()=>store.Control("pause",null));Add("Resume all",()=>store.Control("resume",null));
         Add("Pause project",()=>store.Control("pause",Selected().Project));Add("Resume project",()=>store.Control("resume",Selected().Project));
         Add("Emergency stop",()=>store.Control("stop",null));Add("Reset stop",()=>{if(MessageBox.Show(this,"Reset emergency stop? Unknown outcomes cannot be retried.","Dispatch",MessageBoxButton.OKCancel)==MessageBoxResult.OK)store.Control("reset-stop",null);});
-        Add("Enable local inbox",()=>{if(MessageBox.Show(this,"Create a local capability key in your Windows profile? Only authorized local processes should access it. Nothing is queued automatically.","Dispatch",MessageBoxButton.OKCancel)==MessageBoxResult.OK){store.EnableInbox();MessageBox.Show(this,"Local inbox enabled in "+store.DirectoryPath,"Dispatch");}});
-        Add("Review inbox",()=>Preview(store.InboxPlan()));
+        buttons.Children.Add(new TextBlock{Text="Windows local inbox unavailable pending ACL validation.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)});
         buttons.Children.Add(Button("Close",Close));
         AutomationProperties.SetName(queue,"Dispatch jobs");queue.DisplayMemberPath="Caption";layout.Children.Add(queue);Refresh();
     }
@@ -77,6 +76,12 @@ internal sealed class DispatchWindow : Window
         }));
         d.SizeToContent=SizeToContent.Height;d.ShowDialog();
     }
+    private static string NormalizeEnvelopeHeader(string text)
+    {
+        int crlf=text.IndexOf("\r\n\r\n",StringComparison.Ordinal),lf=text.IndexOf("\n\n",StringComparison.Ordinal);
+        if(crlf>=0&&(lf<0||crlf<lf))return text[..crlf].Replace("\r\n","\n")+"\n\n"+text[(crlf+4)..];
+        return text;
+    }
     private void Import()
     {
         var d=Dialog(this,"Naroth.Dispatch directive gateway",730,530);
@@ -85,7 +90,7 @@ internal sealed class DispatchWindow : Window
         DockPanel.SetDock(hint,Dock.Top);panel.Children.Add(hint);
         var body=Input("AETHER-DIRECTIVE/1\nCommand: Run Aether Swarm\nID: \n\n",true);
         var b=Button("Preview pasted directive",()=>{
-            try{var plan=store.Plan(new UTF8Encoding(false,true).GetBytes(body.Text.Replace("\r\n","\n")));if(Preview(plan))d.DialogResult=true;}
+            try{var plan=store.Plan(new UTF8Encoding(false,true).GetBytes(NormalizeEnvelopeHeader(body.Text)));if(Preview(plan))d.DialogResult=true;}
             catch(Exception ex){MessageBox.Show(d,ex.Message,"Dispatch",MessageBoxButton.OK,MessageBoxImage.Warning);}
         });
         DockPanel.SetDock(b,Dock.Bottom);panel.Children.Add(b);panel.Children.Add(body);d.ShowDialog();

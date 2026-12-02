@@ -30,12 +30,7 @@ try{
   store.Control("pause",null);Assert(!store.Claim(review!),"paused claim");store.Control("resume",null);
   Assert(store.Claim(review!),"claim");Assert(!store.Claim(review!),"duplicate claim");claimed=job.Id;
   Reject(()=>store.Register(job.Project,job.Worker,"https://chatgpt.com/c/changed"),"outstanding rebind");
-  store.EnableInbox();
-  byte[] body=Encoding.UTF8.GetBytes("AETHER-DIRECTIVE/1\nCommand: Run Aether Swarm\nID: inbox\n\nFixture");
-  byte[] key=File.ReadAllBytes(Path.Combine(store.DirectoryPath,"directive-inbox.key"));
-  string signature=Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(key,body));
-  File.WriteAllBytes(Path.Combine(store.DirectoryPath,"directive-inbox.msg"),Encoding.ASCII.GetBytes("AETHER-INBOX/1\n"+signature+"\n").Concat(body).ToArray());
-  Assert(store.InboxPlan().Rows.Count==4&&store.Snapshot().Jobs.Length==92,"inbox side effect");
+
  }
  using(var store=new DispatchStore(root,false)){
   Assert(store.Snapshot().Jobs.Length==92&&store.Snapshot().Jobs.Single(j=>j.Id==claimed).State=="unknown","restart recovery");
@@ -46,5 +41,5 @@ try{
  string path=Path.Combine(root,"dispatch","queue.json");File.WriteAllText(path,"{broken");
  Reject(()=>{using var store=new DispatchStore(root,false);},"malformed queue");
  Assert(File.ReadAllText(path)=="{broken","corrupt queue overwritten");
- Console.WriteLine("PASS Windows Dispatch persistent store: 4/16/24/48, 92 jobs, preview, duplicate, claim, restart, inbox and private isolation");
+ Console.WriteLine("PASS Windows Dispatch persistent store: 4/16/24/48, 92 jobs, preview, duplicate, claim, restart and private isolation");
 }finally{Directory.Delete(root,true);}
