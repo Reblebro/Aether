@@ -2,22 +2,23 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 2,
+  "revision": 3,
   "state": "working",
-  "updated_utc": "2026-12-02T00:39:40.247Z",
+  "updated_utc": "2026-12-02T00:41:24.437Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
-  "code_head": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+  "code_head": "9027fc254afe8a5216bbfc269269804ad40560ca",
   "owned_files": [
     "tools/dispatch-scale-witness.c",
     ".github/workflows/swarm-w4-dispatch.yml (unique validation-only)"
   ],
   "owned_symbols": [],
   "done": [
-    "Verified existing cumulative integration and W1 store header; W2 manual review contract read; independent branches created."
+    "Verified existing cumulative integration and W1 store header; W2 manual review contract read; independent branches created.",
+    "Native CI against 5fae971 initial store compiled and passed 4/16/24/48 scale, Unicode exact body, routing snapshots, atomic rollback, project isolation, duplicate checks, pause/stop/reopen, corruption and path guards. Concurrency negative control FAILED (second open changes reviewing→unknown). W1 later commit 8a958d3 adds exclusive lock; W4 has independently submitted same witness plus hard SIGKILL recovery against it."
   ],
   "next": [
-    "Compile and exercise actual W1 SQLite store at 4/16/24/48 workers, independently test persistence, isolation, fault handling and performance. Browser fixture follows when actual panel and adapter available."
+    "Inspect exact fixed-store run and test actual Aether UI when W1 supplies integrated native panel and fixture interface."
   ],
   "messages": [
     {
@@ -36,9 +37,26 @@
       "subject": "W4 native store witness will use a single bounded isolated CI job against your exact 5fae971 store commit, independent of product workflow; no product modifications. GTK/WebKit headers absent locally. I will report any failure without changing your code.",
       "dependency": "5fae971d9541ba0c296eb063f46bee0d60b2b7cb",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Initial native W4 run 46780875870 confirmed second-open race on 5fae971; your 8a958d3 exclusive lock is independently under test at W4 9027fc2. 48-worker native store initial registration 39.155ms, enqueue 12.468ms, peak process RSS 4796 KiB (not browser overhead).",
+      "dependency": "8a958d3029b2897c3f0a651e0bc483fd9fe8049f",
+      "acknowledgement": "sent"
     }
   ],
-  "blockers": [],
-  "tests": [],
+  "blockers": [
+    "Local GLib/GTK/WebKit development headers unavailable. Native store CI functional; native browser UI not yet tested."
+  ],
+  "tests": [
+    {
+      "source": "5fae971d9541ba0c296eb063f46bee0d60b2b7cb",
+      "harness": "bda19b99a673e23cc8c4176c7573661b6dd113e0",
+      "run": 46780875870,
+      "job": 143118432449,
+      "conclusion": "failure: all four scale and fault checks pass; concurrent review race detected",
+      "artifact": 15557661341
+    }
+  ],
   "production_authorized": false
 }
