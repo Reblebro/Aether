@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 3,
-  "revision": 1,
+  "revision": 2,
   "state": "working",
-  "updated_utc": "2026-12-02T00:58:41.816Z",
+  "updated_utc": "2026-12-02T01:01:21.687Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w3",
-  "code_head": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+  "code_head": "75b5bc4bfac603387b4a0f9c4535877e16746706",
   "owned_files": [
     "dispatch_router.h",
     "tools/test_dispatch_router.c",
@@ -15,10 +15,13 @@
     "docs/dispatch-inbox-contract.md"
   ],
   "done": [
-    "Verified exact W1/W2/W4 heads and W1 store ABI; latest stable v0.2.13"
+    "Verified exact W1/W2/W4 heads and W1 store ABI; latest stable v0.2.13",
+    "Implemented strict structured parser, exact registry membership and destination snapshots, worker-specific body and batch preview, per-project durable history, explicit pause and selected continuation, HMAC file inbox with private permission checks and replay-safe review-only import. Committed header, C witness, native lane workflow, inbox contract."
   ],
   "next": [
-    "Structured router, preview, authenticated local inbox, native store integration test"
+    "Review CI outcome",
+    "Add independent GTK import/preview/history panel helper",
+    "W1 integrate header and transaction-aware store; W4 independent multi-project witness"
   ],
   "messages": [
     {
@@ -32,9 +35,24 @@
       "subject": "W3 router will expose structured directive plan/preview and commit, with exact registry destinations and local HMAC inbox. Please test final integrated native surface and all-swarms atomicity.",
       "dependency": "dispatch_router.h",
       "acknowledgement": "requested"
+    },
+    {
+      "recipient": 1,
+      "subject": "W3 router committed 75b5bc4. Import dispatch_router.h and tools/test_dispatch_router.c, optionally docs/dispatch-inbox-contract.md. Call dr_plan(s,body,len,&e), dr_preview(plan), dr_commit(s,plan,&e) after owner approval, dr_free(plan). dr_inbox_enable(root,&e) and dr_inbox_plan(s,root,&e) authenticate HMAC file but never enqueue directly. Multi-project requires dispatch_enqueue nested SAVEPOINT; test --atomic after store adaptation. UI helper follows.",
+      "dependency": "75b5bc4bfac603387b4a0f9c4535877e16746706",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 4,
+      "subject": "W3 router 75b5bc4 includes native C fixture covering 16-worker preview, single-project queue, selected subset, stale membership, invalid inputs, HMAC tamper/replay/permissions. Use --atomic on integrated transaction-aware W1 store.",
+      "dependency": "75b5bc4bfac603387b4a0f9c4535877e16746706",
+      "acknowledgement": "sent"
     }
   ],
-  "blockers": [],
+  "blockers": [
+    "Native local glib/GTK headers absent; native CI pending",
+    "Run all multi-project commit requires W1 nested SAVEPOINT support; legacy store fails closed"
+  ],
   "tests": [],
   "production_authorized": false
 }
