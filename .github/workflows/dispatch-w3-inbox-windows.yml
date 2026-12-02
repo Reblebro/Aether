@@ -1,0 +1,22 @@
+name: Dispatch W3 Windows inbox
+on:
+  push:
+    branches: [swarm/aether-dispatch/w3]
+    paths: [windows/DispatchInbox.cs, tools/windows-dispatch-inbox/**, .github/workflows/dispatch-w3-inbox-windows.yml]
+permissions:
+  contents: read
+concurrency:
+  group: dispatch-w3-windows-inbox
+  cancel-in-progress: false
+jobs:
+  inbox:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet run --project tools/windows-dispatch-inbox/InboxTests.csproj --configuration Release

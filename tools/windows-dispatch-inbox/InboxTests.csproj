@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../windows/DispatchRouter.cs" Link="DispatchRouter.cs" />
+    <Compile Include="../../windows/DispatchInbox.cs" Link="DispatchInbox.cs" />
+  </ItemGroup>
+</Project>
