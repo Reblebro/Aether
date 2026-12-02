@@ -1,6 +1,7 @@
 /* Native GTK owner-only control surface; no page JS or service endpoints.
  * Included after browser tab/navigation helpers. */
 #include "dispatch_store.h"
+#include "dispatch_router.h"
 static DispatchStore dispatch_store;
 static GtkWidget *dispatch_button;
 enum {D_ID,D_PROJECT,D_WORKER,D_STATE,D_URL,D_COLS};
@@ -54,6 +55,52 @@ static void dispatch_import(GtkWindow *parent){
  }
  gtk_widget_destroy(d);
 }
+static gchar *dispatch_directory(void){
+ return g_build_filename(g_get_user_state_dir(),"seth-browser-v0.2","dispatch",NULL);
+}
+static void dispatch_approve_plan(GtkWindow *parent,DrPlan *plan){
+ gchar *preview=dr_preview(plan);GtkWidget *d=gtk_dialog_new_with_buttons("Review swarm batch",parent,GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Cancel",GTK_RESPONSE_CANCEL,plan->pause?"Pause all":"Approve queue",GTK_RESPONSE_OK,NULL);
+ GtkWidget *box=gtk_dialog_get_content_area(GTK_DIALOG(d)),*sc=gtk_scrolled_window_new(NULL,NULL),*view=gtk_text_view_new();
+ gtk_text_view_set_editable(GTK_TEXT_VIEW(view),FALSE);gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(view),GTK_WRAP_WORD_CHAR);gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(view)),preview,-1);
+ gtk_container_add(GTK_CONTAINER(sc),view);gtk_box_pack_start(GTK_BOX(box),sc,TRUE,TRUE,5);
+ gtk_window_set_default_size(GTK_WINDOW(d),740,500);gtk_widget_show_all(box);
+ if(gtk_dialog_run(GTK_DIALOG(d))==GTK_RESPONSE_OK){GError *e=NULL;gboolean ok=dr_commit(&dispatch_store,plan,&e);dispatch_result(parent,ok,e);}
+ gtk_widget_destroy(d);g_free(preview);dr_free(plan);
+}
+static void dispatch_structured(GtkWindow *parent){
+ GtkWidget *d=gtk_dialog_new_with_buttons("Import structured directive",parent,GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Cancel",GTK_RESPONSE_CANCEL,"Preview batch",GTK_RESPONSE_OK,NULL);
+ GtkWidget *box=gtk_dialog_get_content_area(GTK_DIALOG(d)),*sc=gtk_scrolled_window_new(NULL,NULL),*view=gtk_text_view_new();
+ gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(view),GTK_WRAP_WORD_CHAR);
+ gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(view)),"AETHER-DIRECTIVE/1\nCommand: Run Aether Swarm\nID: \n\n",-1);
+ gtk_container_add(GTK_CONTAINER(sc),view);gtk_box_pack_start(GTK_BOX(box),sc,TRUE,TRUE,4);
+ GtkWidget *label=gtk_label_new("Paste the complete directive envelope from Prompt Maker. No messages are sent automatically.");
+ gtk_label_set_line_wrap(GTK_LABEL(label),TRUE);gtk_box_pack_start(GTK_BOX(box),label,FALSE,FALSE,4);
+ gtk_window_set_default_size(GTK_WINDOW(d),680,440);gtk_widget_show_all(box);
+ DrPlan *plan=NULL;GError *e=NULL;
+ if(gtk_dialog_run(GTK_DIALOG(d))==GTK_RESPONSE_OK){GtkTextBuffer *buf=gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));GtkTextIter a,b;gtk_text_buffer_get_bounds(buf,&a,&b);gchar *body=gtk_text_buffer_get_text(buf,&a,&b,FALSE);plan=dr_plan(&dispatch_store,body,strlen(body),&e);g_free(body);}
+ gtk_widget_destroy(d);
+ if(plan)dispatch_approve_plan(parent,plan);else if(e)dispatch_result(parent,FALSE,e);
+}
+static void dispatch_inbox(GtkWindow *parent,gboolean enable){
+ gchar *root=dispatch_directory();GError *e=NULL;
+ if(enable){
+  if(confirm("Enable the private local Naroth directive inbox? Local programs with the key can provide directives for your explicit review. No remote listener or automatic dispatch is enabled.")){
+   gboolean ok=dr_inbox_enable(root,&e);dispatch_result(parent,ok,e);
+   if(ok)dispatch_notice(parent,"Local inbox enabled. Naroth may write authenticated directives to the private Dispatch directory. Review inbox imports them only with your approval.");
+  }
+ }else{
+  DrPlan *plan=dr_inbox_plan(&dispatch_store,root,&e);
+  if(plan)dispatch_approve_plan(parent,plan);else dispatch_result(parent,FALSE,e);
+ }
+ g_free(root);
+}
+static void dispatch_history_dialog(GtkWindow *parent,const char *selected){
+ GtkWidget *d=gtk_dialog_new_with_buttons("Directive history",parent,GTK_DIALOG_MODAL,"Cancel",GTK_RESPONSE_CANCEL,"View history",GTK_RESPONSE_OK,NULL);
+ GtkWidget *box=gtk_dialog_get_content_area(GTK_DIALOG(d)),*entry=dentry(box,"Exact project name");if(selected)gtk_entry_set_text(GTK_ENTRY(entry),selected);
+ gtk_widget_show_all(box);
+ if(gtk_dialog_run(GTK_DIALOG(d))==GTK_RESPONSE_OK){GError *e=NULL;gchar *history=dr_history(&dispatch_store,gtk_entry_get_text(GTK_ENTRY(entry)),&e);if(history){dispatch_notice(parent,*history?history:"No directives recorded.");g_free(history);}else dispatch_result(parent,FALSE,e);}
+ gtk_widget_destroy(d);
+}
 static void dispatch_refresh(GtkListStore *list,GtkLabel *summary){
  gtk_list_store_clear(list);sqlite3_stmt *q=NULL;
  if(sqlite3_prepare_v2(dispatch_store.db,"SELECT id,project,worker,state,url FROM jobs ORDER BY rowid DESC LIMIT 2000",-1,&q,NULL)==SQLITE_OK){
@@ -82,8 +129,8 @@ static void dispatch_panel_show(void){
  const char *titles[]={"Project","Worker","Queue state","Exact destination"};int cols[]={D_PROJECT,D_WORKER,D_STATE,D_URL};
  for(unsigned i=0;i<G_N_ELEMENTS(cols);i++){GtkCellRenderer *cell=gtk_cell_renderer_text_new();g_object_set(cell,"ellipsize",PANGO_ELLIPSIZE_END,NULL);GtkTreeViewColumn *col=gtk_tree_view_column_new_with_attributes(titles[i],cell,"text",cols[i],NULL);gtk_tree_view_column_set_resizable(col,TRUE);gtk_tree_view_append_column(GTK_TREE_VIEW(tree),col);}
  gtk_container_add(GTK_CONTAINER(sc),tree);gtk_box_pack_start(GTK_BOX(box),sc,TRUE,TRUE,4);
- enum {REGISTER=10,MAKER,OPEN_MAKER,IMPORT,REVIEW,CONFIRM,CANCEL,PAUSE,RESUME,STOP,RESET,PAUSE_PROJECT,RESUME_PROJECT};
- const char *names[]={"Register worker","Register Prompt Maker","Open Prompt Maker","Import directive","Open / review worker","Mark manually sent","Cancel selected","Pause all","Resume all","Emergency stop","Reset stop","Pause project","Resume project"};
+ enum {REGISTER=10,MAKER,OPEN_MAKER,IMPORT,REVIEW,CONFIRM,CANCEL,PAUSE,RESUME,STOP,RESET,PAUSE_PROJECT,RESUME_PROJECT,STRUCTURED,ENABLE_INBOX,REVIEW_INBOX,HISTORY};
+ const char *names[]={"Register worker","Register Prompt Maker","Open Prompt Maker","Import directive","Open / review worker","Mark manually sent","Cancel selected","Pause all","Resume all","Emergency stop","Reset stop","Pause project","Resume project","Structured directive","Enable local inbox","Review inbox","Directive history"};
  GtkWidget *controls=gtk_grid_new();gtk_grid_set_column_spacing(GTK_GRID(controls),6);gtk_grid_set_row_spacing(GTK_GRID(controls),4);gtk_grid_set_column_homogeneous(GTK_GRID(controls),TRUE);
  for(unsigned i=0;i<G_N_ELEMENTS(names);i++){
   GtkWidget *button=gtk_button_new_with_label(names[i]);g_object_set_data(G_OBJECT(button),"dispatch-response",GINT_TO_POINTER(REGISTER+(int)i));
@@ -101,6 +148,10 @@ static void dispatch_panel_show(void){
    case MAKER:dispatch_register_dialog(GTK_WINDOW(d),TRUE);break;
    case OPEN_MAKER:{sqlite3_stmt *q=NULL;if(sqlite3_prepare_v2(dispatch_store.db,"SELECT value FROM settings WHERE key='prompt_maker'",-1,&q,NULL)==SQLITE_OK){if(sqlite3_step(q)==SQLITE_ROW)ok=ad_gtk_open_exact(dtext(q,0));else ok=FALSE;sqlite3_finalize(q);}else ok=FALSE;if(ok){g_free(id);g_free(project);gtk_widget_destroy(d);return;}break;}
    case IMPORT:dispatch_import(GTK_WINDOW(d));break;
+   case STRUCTURED:dispatch_structured(GTK_WINDOW(d));break;
+   case ENABLE_INBOX:dispatch_inbox(GTK_WINDOW(d),TRUE);break;
+   case REVIEW_INBOX:dispatch_inbox(GTK_WINDOW(d),FALSE);break;
+   case HISTORY:dispatch_history_dialog(GTK_WINDOW(d),project);break;
    case REVIEW:if(id){dispatch_review(GTK_WINDOW(d),id);g_free(id);g_free(project);gtk_widget_destroy(d);return;}else ok=FALSE;break;
    case CONFIRM:if(id&&confirm("Confirm only if you manually sent this exact message to the registered conversation. This is your receipt, not provider verification."))ok=dispatch_transition(&dispatch_store,id,"confirm",&e);break;
    case CANCEL:ok=id&&dispatch_transition(&dispatch_store,id,"cancel",&e);break;
@@ -118,7 +169,7 @@ static void dispatch_panel_show(void){
 
 static void dispatch_panel(GtkWidget *widget,gpointer data){
  (void)widget;(void)data;if(private_mode||test_mode)return;
- gchar *root=g_build_filename(g_get_user_state_dir(),"seth-browser-v0.2","dispatch",NULL);GError *error=NULL;
+ gchar *root=dispatch_directory();GError *error=NULL;
  if(!dispatch_open(&dispatch_store,root,&error)){dispatch_result(GTK_WINDOW(window),FALSE,error);g_free(root);return;}g_free(root);
  dispatch_panel_show();
 }
@@ -144,11 +195,12 @@ static void dispatch_smoke(void){
  if(private_mode)return;
  GError *error=NULL;gchar *dir=g_dir_make_tmp("aether-dispatch-ui-XXXXXX",&error);g_assert_no_error(error);
  g_assert_true(dispatch_open(&dispatch_store,dir,&error));
- DispatchMessage msgs[16];gchar *texts[16];
- for(unsigned i=0;i<16;i++){gchar *url=g_strdup_printf("https://chatgpt.com/c/fixture-%u",i);g_assert_true(dispatch_register(&dispatch_store,"Fixture",i+1,url,&error));g_free(url);texts[i]=g_strdup_printf("Worker %u\nFixture only",i+1);msgs[i]=(DispatchMessage){"Fixture","native-panel",i+1,texts[i]};}
- g_assert_true(dispatch_enqueue(&dispatch_store,msgs,16,&error));
+ const char *projects[]={"Aether","Naroth","Parallax","Fixture"};
+ for(unsigned p=0;p<4;p++)for(unsigned i=0;i<4;i++){gchar *url=g_strdup_printf("https://chatgpt.com/c/fixture-%u-%u",p,i);g_assert_true(dispatch_register(&dispatch_store,projects[p],i+1,url,&error));g_free(url);}
+ const char *envelope="AETHER-DIRECTIVE/1\nCommand: Run all swarms\nID: native-panel\n\nFixture exact body";
+ DrPlan *plan=dr_plan(&dispatch_store,envelope,strlen(envelope),&error);g_assert_nonnull(plan);g_assert_cmpuint(plan->rows->len,==,16);
+ g_assert_true(dr_commit(&dispatch_store,plan,&error));dr_free(plan);
  gboolean seen=FALSE;g_idle_add(dispatch_smoke_close,&seen);dispatch_panel_show();g_assert_true(seen);
  dispatch_close(&dispatch_store);gchar *path=g_build_filename(dir,"dispatch.sqlite3",NULL);unlink(path);rmdir(dir);g_free(path);g_free(dir);
- for(unsigned i=0;i<16;i++)g_free(texts[i]);
  g_assert_no_error(error);puts("PASS native Dispatch panel rendered sixteen real persisted queue rows");
 }

@@ -23,6 +23,8 @@ jobs:
           /tmp/dispatch-delivery
           cc -std=c11 -Wall -Wextra -Werror -DAETHER_DISPATCH_TEST -I. tools/test_dispatch_delivery.c -o /tmp/dispatch-delivery-fixture
           /tmp/dispatch-delivery-fixture
+          cc -std=c11 -Wall -Wextra -Werror -I. tools/test_dispatch_router.c dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-router
+          /tmp/dispatch-router --atomic
           cc -std=c11 -Wall -Wextra -Werror -O2 -I. tools/dispatch-scale-witness.c dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-scale
           for n in 4 16 24 48 --faults --crash --concurrent; do /tmp/dispatch-scale "$n"; done
           python3 -m unittest -v test_calibration test_managed_bundle test_photon_diagnostics
