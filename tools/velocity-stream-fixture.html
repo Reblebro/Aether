@@ -39,7 +39,7 @@ function raf(t){if(!active)return;if(lastFrame!==null)frames.push(t-lastFrame);l
 let timer=null;
 function startObservers(){requestAnimationFrame(raf);timer=setInterval(()=>{const now=performance.now();if(lastTimer!==null)timerGaps.push(now-lastTimer);lastTimer=now;},20);}
 try{if(PerformanceObserver.supportedEntryTypes.includes("longtask")){new PerformanceObserver(list=>{for(const e of list.getEntries())if(active)longTasks.push(e.duration);}).observe({entryTypes:["longtask"]});longTaskSupported=true;}}catch(e){}
-function geometry(){return {geometry_clock:performance.now(),viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,visibility:document.visibilityState,dom_nodes:document.getElementsByTagName("*").length,history:count,focused:document.activeElement===composer,screen:[screen.width,screen.height],ua:navigator.userAgent};}
+function geometry(){return {geometry_clock:performance.now(),viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,visibility:document.visibilityState,dom_nodes:document.getElementsByTagName("*").length,history:count,focused:document.activeElement===composer,composer_rect:(()=>{let r=composer.getBoundingClientRect();return [r.x,r.y,r.width,r.height];})(),screen:[screen.width,screen.height],ua:navigator.userAgent};}
 async function report(phase,data){let r=await fetch("/report?token="+token,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phase,...data})});if(!r.ok)throw Error("report rejected");}
 async function digest(text){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");}
 async function run(){

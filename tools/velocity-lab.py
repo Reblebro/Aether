@@ -327,6 +327,13 @@ def trial(server,label,binary,size,repeat,memory_witness=False,policy="software"
                     chrome=content_top-frame_top
                 else:
                     frame_top=chrome=None
+                with server.lock:focus_geometry=dict(server.geometry)
+                rect=focus_geometry["composer_rect"]
+                content_left=x-8
+                click_x=round(content_left+rect[0]+rect[2]/2);click_y=round(content_top+rect[1]+rect[3]/2)
+                command(["xdotool","mousemove",str(click_x),str(click_y),"click","1"])
+                result["trusted_focus_click_root"]=[click_x,click_y]
+                time.sleep(.2)
                 result["marker_geometry"]={"x":x,"y":y,"content_top_root":content_top,
                     "decorated_frame_top_root":frame_top,"content_allocation_logical_pixels":chrome,
                     "xwininfo":geometry,"frame_extents":extents}
@@ -406,7 +413,11 @@ def summarize_trial(r):
     transitions=[s for i,s in enumerate(good) if i==0 or s["seq"]!=good[i-1]["seq"]]
     transitions=[s for s in transitions if s["seq"]>0]
     intervals=[(b["t"]-a["t"])*1000 for a,b in zip(transitions,transitions[1:])]
-    if len(intervals)<2:raise RuntimeError("too few visible streaming transitions")
+    if not transitions:raise RuntimeError("no visible streaming transitions")
+    # Retain slow cases: a one-frame final update is a real responsiveness failure,
+    # not a reason to drop an otherwise valid complete stream.
+    if transitions[-1]["t"]<=sends[0]:raise RuntimeError("invalid visible stream timing")
+    intervals=[max(0,(transitions[0]["t"]-sends[0])*1000),*intervals]
     gaps=[(b["t"]-a["t"])*1000 for a,b in zip(good,good[1:])]
     if percentile(gaps,.95)>25 or max(gaps)>100:
         raise RuntimeError("observer sampling too sparse for latency claim")
@@ -420,7 +431,7 @@ def summarize_trial(r):
     server_elapsed=sends[-1]-sends[0]
     if not 7.5<=server_elapsed<=9.0:raise RuntimeError("unmatched server stream cadence")
     return {"status":"passed","pixel_transitions":len(transitions),
-        "observed_stream_changes_per_second":(len(transitions)-1)/(transitions[-1]["t"]-transitions[0]["t"]),
+        "observed_stream_changes_per_second":len(transitions)/(transitions[-1]["t"]-sends[0]),
         "visible_intervals_ms":quantiles(intervals),"max_visible_gap_ms":max(intervals),
         "visible_gaps_over_100ms":sum(x>100 for x in intervals),
         "visible_gaps_over_1000ms":sum(x>1000 for x in intervals),
@@ -479,17 +490,20 @@ def main():
     for key,cmd in {"kernel":["uname","-a"],"packages":["dpkg-query","-W","libwebkit2gtk-4.1-0","libgtk-3-0t64","libgtk-3-0","xvfb"],"graphics":["glxinfo","-B"],"display":["xdpyinfo"],"firefox_version":[arms.get("firefox","/bin/false"),"--version"]}.items():
         try:report["environment"][key]=command(cmd)[:12000]
         except (OSError,subprocess.SubprocessError) as exc:report["environment"][key]={"error":type(exc).__name__}
-    server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler);server.lock=threading.Lock()
-    threading.Thread(target=server.serve_forever,daemon=True).start()
-    try:
-        for size,repeat,label in order_for(list(arms),a.sizes,a.repeats,a.seed):
-            result=trial(server,label,arms[label],size,repeat,a.memory_witness,a.policy)
-            report["trials"].append(result)
-            report["pairs"]=None if a.memory_witness else paired(report["trials"],list(arms),a.sizes,a.repeats)
-            a.output.parent.mkdir(parents=True,exist_ok=True)
-            a.output.write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
-            print(size,repeat,label,result["status"],result.get("error",""),flush=True)
-    finally:server.shutdown();server.server_close()
+    for size,repeat,label in order_for(list(arms),a.sizes,a.repeats,a.seed):
+        # Dedicated server lifetime prevents an old request thread from
+        # contaminating the next trial's token/timestamp ledger.
+        server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler);server.lock=threading.Lock()
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        try:result=trial(server,label,arms[label],size,repeat,a.memory_witness,a.policy)
+        finally:
+            if hasattr(server,"begin"):server.begin.set()
+            server.shutdown();server.server_close()
+        report["trials"].append(result)
+        report["pairs"]=None if a.memory_witness else paired(report["trials"],list(arms),a.sizes,a.repeats)
+        a.output.parent.mkdir(parents=True,exist_ok=True)
+        a.output.write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
+        print(size,repeat,label,result["status"],result.get("error",""),flush=True)
     return 0 if all(t["status"]=="passed" for t in report["trials"]) else 1
 
 

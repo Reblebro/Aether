@@ -34,6 +34,23 @@ class TestLab(unittest.TestCase):
     def test_quantiles(self):
         self.assertEqual(lab.percentile([0,100],.95),95)
         self.assertIsNone(lab.percentile([],.95))
+    def test_slow_stream_not_excluded(self):
+        digest,nbytes=lab.payload_hash()
+        samples=[]
+        # One content update at the final sample, yet dense screen observations
+        # and valid eight key acknowledgements. Must report low cadence.
+        for i in range(801):
+            time=i*.01
+            samples.append({"start":time,"t":time+.0001,"seq":480 if i==800 else 0,"ack":min(8,int(time/.8))})
+        r={"size":30,"samples":samples,"server_sent_times":[i/60 for i in range(480)],
+           "input_injected_times":[.79+i*.8 for i in range(8)],
+           "done":{"sha256":digest,"text_bytes":nbytes,"sequence":480,"history":30,"visibility":"visible",
+                   "ack":8,"trusted":[{}]*8,"composer":"a"*8,"raf_intervals_ms":[],"timer_gaps_ms":[],
+                   "long_tasks_ms":[],"long_task_supported":False}}
+        x=lab.summarize_trial(r)
+        self.assertEqual(x["status"],"passed")
+        self.assertLess(x["observed_stream_changes_per_second"],1)
+        self.assertGreater(x["max_visible_gap_ms"],7000)
     def test_exclusion(self):
         x={"size":30,"repeat":1,"arm":"old","status":"failed"}
         y={"size":30,"repeat":1,"arm":"parent","status":"passed"}
