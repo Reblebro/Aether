@@ -17,10 +17,7 @@ static GtkWidget *dentry(GtkWidget *box,const char *caption){
  GtkWidget *l=gtk_label_new(caption);gtk_label_set_xalign(GTK_LABEL(l),0);
  GtkWidget *e=gtk_entry_new();gtk_box_pack_start(GTK_BOX(box),l,FALSE,FALSE,2);gtk_box_pack_start(GTK_BOX(box),e,FALSE,FALSE,2);return e;
 }
-static gboolean dispatch_open_worker(const char *url){
- if(private_mode||!dispatch_destination(url))return FALSE;
- Tab *t=new_tab(url,1);return t&&wake(t);
-}
+
 static void dispatch_register_dialog(GtkWindow *parent,gboolean maker){
  GtkWidget *d=gtk_dialog_new_with_buttons(maker?"Register Prompt Maker":"Register worker",parent,GTK_DIALOG_MODAL,"Cancel",GTK_RESPONSE_CANCEL,"Save",GTK_RESPONSE_OK,NULL);
  GtkWidget *box=gtk_dialog_get_content_area(GTK_DIALOG(d));GtkWidget *project=NULL,*worker=NULL;
@@ -71,46 +68,8 @@ static void dispatch_refresh(GtkListStore *list,GtkLabel *summary){
  }
  gtk_label_set_text(summary,s->str);g_string_free(s,TRUE);
 }
-static gboolean dispatch_selected_destination(const char *url){
- Tab *t=active();
- return !private_mode&&t&&t->view&&!t->failed&&!wk.loading(t->view)&&wk.uri(t->view)&&!strcmp(wk.uri(t->view),url);
-}
-static void dispatch_review(GtkWindow *parent,const char *id){
- sqlite3_stmt *q=NULL;
- if(sqlite3_prepare_v2(dispatch_store.db,"SELECT url,body,state FROM jobs WHERE id=?",-1,&q,NULL)!=SQLITE_OK)return;
- sqlite3_bind_text(q,1,id,-1,SQLITE_TRANSIENT);
- if(sqlite3_step(q)!=SQLITE_ROW){sqlite3_finalize(q);return;}
- gchar *url=g_strdup(dtext(q,0)),*body=g_strdup(dtext(q,1));gboolean queued=!strcmp(dtext(q,2),"queued");sqlite3_finalize(q);
- if(!queued||!dispatch_destination(url)){dispatch_notice(parent,"Job is not queued or destination is invalid. No delivery attempted.");goto end;}
- if(!dispatch_selected_destination(url)){
-  if(dispatch_open_worker(url))dispatch_notice(parent,"Worker tab opened. Verify the conversation is loaded, ready, and has no existing draft or attachment, then reopen Dispatch and review this job.");
-  else dispatch_notice(parent,"Could not open destination. No queue claim or clipboard write.");
-  goto end;
- }
- Tab *destination=active();GWeakRef view_ref;g_weak_ref_init(&view_ref,G_OBJECT(destination->view));guint serial=destination->navigation_serial;
- GtkWidget *d=gtk_dialog_new_with_buttons("Review exact worker message",parent,GTK_DIALOG_MODAL,"Cancel",GTK_RESPONSE_CANCEL,"Approve and copy",GTK_RESPONSE_OK,NULL);
- GtkWidget *box=gtk_dialog_get_content_area(GTK_DIALOG(d)),*label=gtk_label_new(url),*sc=gtk_scrolled_window_new(NULL,NULL),*view=gtk_text_view_new();
- gtk_label_set_selectable(GTK_LABEL(label),TRUE);gtk_label_set_line_wrap(GTK_LABEL(label),TRUE);gtk_box_pack_start(GTK_BOX(box),label,FALSE,FALSE,4);
- gtk_text_view_set_editable(GTK_TEXT_VIEW(view),FALSE);gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(view),GTK_WRAP_WORD_CHAR);gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(view)),body,-1);gtk_container_add(GTK_CONTAINER(sc),view);gtk_box_pack_start(GTK_BOX(box),sc,TRUE,TRUE,4);
- GtkWidget *attest=gtk_check_button_new_with_label("I verified the intended conversation is ready, with no unsent text or attachments.");
- gtk_box_pack_start(GTK_BOX(box),attest,FALSE,FALSE,3);
- gtk_box_pack_start(GTK_BOX(box),gtk_label_new("Copies only to the system clipboard; never enters or sends text."),FALSE,FALSE,3);
- gtk_window_set_default_size(GTK_WINDOW(d),740,460);gtk_widget_show_all(box);int response=gtk_dialog_run(GTK_DIALOG(d));gboolean approved=gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(attest));gtk_widget_destroy(d);
- if(response==GTK_RESPONSE_OK){
-  GObject *original=g_weak_ref_get(&view_ref);Tab *current=active();
-  gboolean valid=approved&&original&&current&&current->view==GTK_WIDGET(original)&&current->navigation_serial==serial&&dispatch_selected_destination(url);
-  if(original)g_object_unref(original);
-  if(!valid)dispatch_notice(parent,"Readiness not attested or destination changed. No claim or clipboard write.");
-  else{
-   GError *e=NULL;
-   if(dispatch_transition(&dispatch_store,id,"review",&e)){
-    gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD),body,-1);say("Dispatch: copied, not sent. Submit manually only after rechecking the visible conversation.");
-   }else dispatch_result(parent,FALSE,e);
-  }
- }
- g_weak_ref_clear(&view_ref);
-end:g_free(url);g_free(body);
-}
+#include "dispatch_delivery_gtk.h"
+static void dispatch_review(GtkWindow *parent,const char *id){(void)dispatch_delivery_review(parent,&dispatch_store,id);}
 static void dispatch_panel_response(GtkButton *button,gpointer data){
  gtk_dialog_response(GTK_DIALOG(data),GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button),"dispatch-response")));
 }
@@ -124,7 +83,7 @@ static void dispatch_panel_show(void){
  for(unsigned i=0;i<G_N_ELEMENTS(cols);i++){GtkCellRenderer *cell=gtk_cell_renderer_text_new();g_object_set(cell,"ellipsize",PANGO_ELLIPSIZE_END,NULL);GtkTreeViewColumn *col=gtk_tree_view_column_new_with_attributes(titles[i],cell,"text",cols[i],NULL);gtk_tree_view_column_set_resizable(col,TRUE);gtk_tree_view_append_column(GTK_TREE_VIEW(tree),col);}
  gtk_container_add(GTK_CONTAINER(sc),tree);gtk_box_pack_start(GTK_BOX(box),sc,TRUE,TRUE,4);
  enum {REGISTER=10,MAKER,OPEN_MAKER,IMPORT,REVIEW,CONFIRM,CANCEL,PAUSE,RESUME,STOP,RESET,PAUSE_PROJECT,RESUME_PROJECT};
- const char *names[]={"Register worker","Register Prompt Maker","Open Prompt Maker","Import directive","Review / copy / open","Mark manually sent","Cancel selected","Pause all","Resume all","Emergency stop","Reset stop","Pause project","Resume project"};
+ const char *names[]={"Register worker","Register Prompt Maker","Open Prompt Maker","Import directive","Open / review worker","Mark manually sent","Cancel selected","Pause all","Resume all","Emergency stop","Reset stop","Pause project","Resume project"};
  GtkWidget *controls=gtk_grid_new();gtk_grid_set_column_spacing(GTK_GRID(controls),6);gtk_grid_set_row_spacing(GTK_GRID(controls),4);gtk_grid_set_column_homogeneous(GTK_GRID(controls),TRUE);
  for(unsigned i=0;i<G_N_ELEMENTS(names);i++){
   GtkWidget *button=gtk_button_new_with_label(names[i]);g_object_set_data(G_OBJECT(button),"dispatch-response",GINT_TO_POINTER(REGISTER+(int)i));
@@ -140,7 +99,7 @@ static void dispatch_panel_show(void){
   switch(response){
    case REGISTER:dispatch_register_dialog(GTK_WINDOW(d),FALSE);break;
    case MAKER:dispatch_register_dialog(GTK_WINDOW(d),TRUE);break;
-   case OPEN_MAKER:{sqlite3_stmt *q=NULL;if(sqlite3_prepare_v2(dispatch_store.db,"SELECT value FROM settings WHERE key='prompt_maker'",-1,&q,NULL)==SQLITE_OK){if(sqlite3_step(q)==SQLITE_ROW)ok=dispatch_open_worker(dtext(q,0));else ok=FALSE;sqlite3_finalize(q);}else ok=FALSE;if(ok){g_free(id);g_free(project);gtk_widget_destroy(d);return;}break;}
+   case OPEN_MAKER:{sqlite3_stmt *q=NULL;if(sqlite3_prepare_v2(dispatch_store.db,"SELECT value FROM settings WHERE key='prompt_maker'",-1,&q,NULL)==SQLITE_OK){if(sqlite3_step(q)==SQLITE_ROW)ok=ad_gtk_open_exact(dtext(q,0));else ok=FALSE;sqlite3_finalize(q);}else ok=FALSE;if(ok){g_free(id);g_free(project);gtk_widget_destroy(d);return;}break;}
    case IMPORT:dispatch_import(GTK_WINDOW(d));break;
    case REVIEW:if(id){dispatch_review(GTK_WINDOW(d),id);g_free(id);g_free(project);gtk_widget_destroy(d);return;}else ok=FALSE;break;
    case CONFIRM:if(id&&confirm("Confirm only if you manually sent this exact message to the registered conversation. This is your receipt, not provider verification."))ok=dispatch_transition(&dispatch_store,id,"confirm",&e);break;

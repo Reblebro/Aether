@@ -1,7 +1,7 @@
 name: Cross-platform candidate
 on:
   push:
-    branches: [cross-platform/windows-preview, zero-drag/0.3.9, photon/0.3.10, apex/0.3.11, inertia/0.3.12, hotfix/0.3.13, update/0.3.14, supremacy/0.3.15, swarm/aether-quadrant-01/integration]
+    branches: [cross-platform/windows-preview, zero-drag/0.3.9, photon/0.3.10, apex/0.3.11, inertia/0.3.12, hotfix/0.3.13, update/0.3.14, supremacy/0.3.15, swarm/aether-quadrant-01/integration, swarm/aether-dispatch/integration]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -10,15 +10,21 @@ permissions:
   contents: read
 concurrency:
   group: cross-platform-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/swarm/aether-quadrant-01/integration' }}
+  cancel-in-progress: ${{ (github.ref == 'refs/heads/swarm/aether-quadrant-01/integration' || github.ref == 'refs/heads/swarm/aether-dispatch/integration') }}
 jobs:
   linux:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth
       - run: |
-          make core-test render-test all
+          make core-test render-test dispatch-test all
+          cc -std=c11 -Wall -Wextra -Werror -I. tools/test_dispatch_delivery.c -o /tmp/dispatch-delivery
+          /tmp/dispatch-delivery
+          cc -std=c11 -Wall -Wextra -Werror -DAETHER_DISPATCH_TEST -I. tools/test_dispatch_delivery.c -o /tmp/dispatch-delivery-fixture
+          /tmp/dispatch-delivery-fixture
+          cc -std=c11 -Wall -Wextra -Werror -O2 -I. tools/dispatch-scale-witness.c dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-scale
+          for n in 4 16 24 48 --faults --crash --concurrent; do /tmp/dispatch-scale "$n"; done
           python3 -m unittest -v test_calibration test_managed_bundle test_photon_diagnostics
           python3 tools/embed-update-helpers.py --check
           python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation test_swarm_w1_delivery test_vector_bundle test_helper_migration
@@ -55,7 +61,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox
       - name: Build matched baseline and current binaries
         run: |
           git worktree add --detach "$RUNNER_TEMP/aether-before" 1d97b71bdf514c0b21cfb1c96a7352e76a55622d
@@ -66,7 +72,7 @@ jobs:
           NO_AT_BRIDGE=1 xvfb-run -a python3 tools/compare-shell.py "$RUNNER_TEMP/aether-before/aether" ./aether > shell-benchmark.json
           cat shell-benchmark.json
       - name: Compile separate live-engine test binary
-        run: cc -DAETHER_WEB_TEST -O2 -std=c11 -Wall -Wextra -Werror browser.c core.c -o aether-live-test $(pkg-config --cflags --libs gtk+-3.0) -ldl
+        run: cc -DAETHER_WEB_TEST -O2 -std=c11 -Wall -Wextra -Werror browser.c core.c dispatch_store.c -o aether-live-test $(pkg-config --cflags --libs gtk+-3.0 sqlite3) -ldl
       - name: Check renderer sandbox prerequisites (blocking)
         run: |
           set -euo pipefail
@@ -106,7 +112,7 @@ jobs:
       - name: Exercise real update button and restart with a test-only next version
         run: |
           python3 -c 'from pathlib import Path; v=Path("VERSION").read_text().strip(); a,b,c=map(int,v.split(".")); Path("/tmp/aether-next.c").write_text(Path("browser.c").read_text().replace(v,f"{a}.{b}.{c+1}"))'
-          cc -I. -O2 -std=c11 -Wall -Wextra -Werror /tmp/aether-next.c core.c -o /tmp/aether-next $(pkg-config --cflags --libs gtk+-3.0) -ldl
+          cc -I. -O2 -std=c11 -Wall -Wextra -Werror /tmp/aether-next.c core.c dispatch_store.c -o /tmp/aether-next $(pkg-config --cflags --libs gtk+-3.0 sqlite3) -ldl
           xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
             openbox >/tmp/aether-update-wm.log 2>&1 &
             wm=$!
@@ -216,7 +222,7 @@ jobs:
           if-no-files-found: error
 
   vector-migration:
-    if: github.ref == 'refs/heads/swarm/aether-quadrant-01/integration'
+    if: (github.ref == 'refs/heads/swarm/aether-quadrant-01/integration' || github.ref == 'refs/heads/swarm/aether-dispatch/integration')
     needs: linux
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -229,7 +235,7 @@ jobs:
         with:
           name: linux-candidate
           path: candidate
-      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool
       - name: Prepare exact historical install and separate successor fixture
         env:
           GH_TOKEN: ${{ github.token }}
