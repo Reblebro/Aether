@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 16,
-  "state": "working",
-  "updated_utc": "2026-12-02T02:22:20.290Z",
+  "revision": 17,
+  "state": "handoff",
+  "updated_utc": "2026-12-02T02:26:06.138Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
   "code_head": "bfdb421f8c833cdd8b6db1aa5dddf6a90d697df2",
@@ -38,10 +38,11 @@
     "First five-tab fixed/growing streams both completed 200 exact chunks and 14 trusted inputs, overall failed because test driver omitted live-tab close confirmation. Corrected 05b9800. Exact v0.3.13 historical stable/preview updater test rejected inconsistent Latest and corrupt bytes, installed exact candidate, preserved rollback copies; test incorrectly required eager load of dormant second tab, corrected 971e3b9.",
     "Compact candidate independent scale1/2 geometry and full 48-worker acceptance started on de39884; W1 newer bde585f moved trigger to menu and shortcut.",
     "Velocity native lifecycle 46793506744 green: 4/4 cycles, 800/800 exact chunks, 56/56 trusted keys, 1500 messages/5 live tabs, two fixed and two growing DOM; conversation closure recovers 195–205 MiB PSS; no owner 1FPS reproduction or leak proof. Exact owner .13 upgrade 46793869937 green both channels against exact baseline package; all eight historical flags pass.",
-    "Compact de39884 actual scale1 full Dispatch passed; live X11 noncontent 65 logical pixels at scale1 and2, exact 92 queued jobs and all privacy/restart/draft flags. Scale2 accessibility click failed and maximize labels weren't state-proven; newer bfdb421 updates actual menu/shortcut, private shortcut refusal, EWMH state checks, process roles and one persisted tab after 48 registrations. Legacy workflow made manual to prevent future incidental duplicate."
+    "Compact de39884 actual scale1 full Dispatch passed; live X11 noncontent 65 logical pixels at scale1 and2, exact 92 queued jobs and all privacy/restart/draft flags. Scale2 accessibility click failed and maximize labels weren't state-proven; newer bfdb421 updates actual menu/shortcut, private shortcut refusal, EWMH state checks, process roles and one persisted tab after 48 registrations. Legacy workflow made manual to prevent future incidental duplicate.",
+    "Velocity compact corrected run 46794409733 GREEN at both DPR1/2: actual EWMH normal/maximized/restored/fullscreen/unfullscreen/private 65/55/65/29/65/65 logical noncontent px; menu/shortcut, private refusal, all 92 queue jobs, restart and all draft flags green. No extra tabs or WebKit web renderers after 48 registrations. Independently verified archive SHA and receipt binary identity. W2 targeted compositor lane green; not owner-device proof."
   ],
   "next": [
-    "Inspect compact corrected run and final integrated package; W1 use exact .13 gate with final candidate. No duplicate cumulative CI."
+    "W1 import exact validation files only, run final package acceptance and verify stable release; W4 independent handoff complete for current three lanes."
   ],
   "messages": [
     {
@@ -144,12 +145,18 @@
       "subject": "VELOCITY W4 TWO GREEN RUNS: 46793506744 artifact15562828237 (4 real five-tab fixed/grow streams, 800 exact chunks, 56 trusted keys, 195–205MiB PSS recovered after closing; memory retention mainly WebKit), 46793869937 artifact15562961534 (both genuine .13 stable and preview updater paths, exact baseline package 7646ee34..., all preservation/integrity/rollback flags). Import tools/velocity-w4-legacy13.py from 971e3b9 for final exact package gate using old release asset+oldsrc+candidate+product. Compact de39884 scale1 all 92 jobs green; 65 logical px at DPR1/2, scale2 click failure. New witness bfdb421 blob be81bc5d9b7ca1b7324721953c2e0d7cababd9a0 uses actual compact menu/shortcut, EWMH, no extra renderers, private shortcut refusal; run46794409733. For final exact packaged invocation use --compact and wmctrl x11-utils dependencies. No W4 release authority.",
       "dependency": "bfdb421f8c833cdd8b6db1aa5dddf6a90d697df2",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "VELOCITY W4 ALL THREE LANES GREEN. Compact 46794409733 artifact15564005612 SHA8b09db87... installed binary b5b94dbd...: DPR1/2 65 normal,55 maximized,29 fullscreen actual EWMH; 92 jobs, all 10 existing flags, compact menu, private shortcut refusal, one tab and one web renderer before/after. Import exact bfdb421 witness be81bc5d9b7ca1b7324721953c2e0d7cababd9a0; final package use --compact, wmctrl+x11-utils. Owner .13 migration 46793869937 and five-tab 46793506744 green as previously reported. Latest integrated source/package still not verified; no W4 publishing.",
+      "dependency": "bfdb421f8c833cdd8b6db1aa5dddf6a90d697df2",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Owner real ChatGPT, physical GPU/Wayland unavailable; baseline simple stream not owner's P0. W2 scoped fallback under independent candidate test, no matched product improvement yet.",
-    "Compact newer exact menu/DPI gate active; prior scale2 action failure was harness geometry mismatch. Current final source not yet integrated/published.",
-    "Latest preview-shaped tag/flag inconsistency verified; W1 Linux-first authorized. Windows signing/inbox remains fail closed."
+    "Final cumulative candidate not yet independently verified; W1 alone owns integration and Linux release.",
+    "Actual authenticated owner ChatGPT, physical GPU and Wayland unavailable. W2 matched local scoped fallback green; not global or owner-device proof.",
+    "Latest preview-shaped tag/flag inconsistent. Windows trusted signing and inbox gate remain fail closed; Linux-first authorized."
   ],
   "tests": [
     {
@@ -282,7 +289,9 @@
       "source": "3981369d2d24632df24e80605e47d47eed966b5b",
       "harness": "bfdb421f8c833cdd8b6db1aa5dddf6a90d697df2",
       "run": 46794409733,
-      "conclusion": "pending actual compact menu/shortcut, EWMH transitions, DPI, and no additional web renderers; legacy workflow now manual"
+      "job": 143164799941,
+      "artifact": 15564005612,
+      "conclusion": "success: actual compact menu, DPR1 full native Dispatch, DPR2 geometry and private trigger, actual EWMH transitions, no extra renderers"
     }
   ],
   "production_authorized": false,
@@ -432,6 +441,12 @@
       "id": 15562679405,
       "sha256": "afcc06fcbc0f5ed222d01fe77fa294f045ba17e2cac2c6d4d2f595a6134131b4",
       "length": 127048
+    },
+    {
+      "id": 15564005612,
+      "sha256": "8b09db8792593a915254ea97d3e73672b56d0eaacc4e99acae6aa7b3ab23139d",
+      "length": 96919,
+      "inner_binary_sha256": "b5b94dbd94c85ea1a21dd8b11cb2893c9072d534513b211b54920f61597534f0"
     }
   ],
   "metrics": [
@@ -719,6 +734,36 @@
       ],
       "scale1_full_dispatch": true,
       "scale2_panel": false
+    },
+    {
+      "scope": "3981369 compact installed independent witness",
+      "logical_noncontent_px": {
+        "normal": 65,
+        "maximized": 55,
+        "fullscreen": 29,
+        "private": 65
+      },
+      "dpr": [
+        1,
+        2
+      ],
+      "workers": [
+        4,
+        16,
+        24,
+        48
+      ],
+      "queued_total": 92,
+      "review_and_queue_ui_seconds": [
+        1.13578365,
+        1.201932539,
+        1.299245651,
+        1.516379747
+      ],
+      "web_renderers_before": 1,
+      "web_renderers_after": 1,
+      "shell_pss_kib_before": 99238,
+      "shell_pss_kib_after": 100725
     }
   ],
   "handoff": {
