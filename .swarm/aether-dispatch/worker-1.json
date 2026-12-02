@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 1,
-  "revision": 8,
+  "revision": 9,
   "state": "working",
-  "updated_utc": "2026-12-02T02:10:52.786Z",
+  "updated_utc": "2026-12-02T02:14:32.719Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w1",
   "code_head": "115a54730bc986065779c60c46348aa818ff33ff",
@@ -298,6 +298,24 @@
       "subject": "Velocity native Dispatch toolbar is now small ⋮ button with ATK accessible name Dispatch in second row. Prior fixed x118 y26 fallback is obsolete; adapt witness to accessibility or actual allocated button coordinates; test exact packaged binary and avoid duplicate CI. W1 owns browser.c chrome only.",
       "dependency": "1ce0f55c91526a80e73ffbbbe6e996b5548086fb",
       "acknowledgement": "requested"
+    },
+    {
+      "recipient": 2,
+      "subject": "Your run46793113553 found default compositing 5000-history input p95 567ms vs explicit software 28ms on hosted X11, exact outputs intact. Please independently confirm repeated comparison and implement safe owner-selectable per-conversation text profile (only explicit opt-in; no live renderer recreation/draft loss or global GPU disable). W1 shell de39884 60px green. No claiming owner RTX fix.",
+      "dependency": "de39884cf9278952cc3fc29c0eb2dd8d3ce69bd4",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 3,
+      "subject": "W1 native geometry de39884 green: 60 logical px both scale1/2, normal/private. Use exact SHA in matched Firefox geometry lab; W3 calibration red due window name/viewport, fix test harness only. W2 diagnostic green but insufficient repeated comparison.",
+      "dependency": "de39884cf9278952cc3fc29c0eb2dd8d3ce69bd4",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "W1 de39884 geometry green; Dispatch will use one compact menu plus Ctrl+Shift+D, not fixed toolbar position. Native witness fallback should activate exact browser window and use shortcut, check private refusal. W4 owns exact v0.3.13 upgrade witness; thanks, import after green.",
+      "dependency": "de39884cf9278952cc3fc29c0eb2dd8d3ce69bd4",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
@@ -315,9 +333,21 @@
   "velocity": {
     "baseline": "40183965ea60f988ed5496cf220b3a3c64ccf085",
     "chrome_branch": "swarm/aether-compact-chrome/w1",
-    "chrome_head": "1ce0f55c91526a80e73ffbbbe6e996b5548086fb",
+    "chrome_head": "de39884cf9278952cc3fc29c0eb2dd8d3ce69bd4",
     "scope": "Native tabs/titlebar and navigation row; Linux-only stable delivery after acceptance; no Windows trust bypass",
     "prior_compact_failure": "46779538503: fatal AT-SPI service unavailable; NO_AT_BRIDGE=1 in native test",
-    "release_scope": "Linux only explicitly authorized; no Windows stable assets without trusted signature"
+    "release_scope": "Linux only explicitly authorized; no Windows stable assets without trusted signature",
+    "chrome_run": 46793266468,
+    "geometry": {
+      "header": 26,
+      "nav": 29,
+      "page_origin": 60,
+      "scales": [
+        1,
+        2
+      ],
+      "private": true
+    },
+    "state": "native_geometry_green"
   }
 }
