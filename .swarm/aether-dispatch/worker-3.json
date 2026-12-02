@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 3,
-  "revision": 6,
+  "revision": 7,
   "state": "working",
-  "updated_utc": "2026-12-02T01:32:05.578Z",
+  "updated_utc": "2026-12-02T01:34:14.691Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w3",
-  "code_head": "9dfda98588a9cc7a0db26ec313aa8ab43cbac749",
+  "code_head": "d6a27cbd6b941f5c9b36301fd9750d983c5204a2",
   "owned_files": [
     "dispatch_router.h",
     "tools/test_dispatch_router.c",
@@ -29,11 +29,13 @@
     "Reference POSIX Naroth producer committed: seven local Python tests passed, compile passed, exact local git blob hashes verified remotely; default no-clobber, explicit replacement, HMAC, filesystem permission and link checks.",
     "Independently inspected W1 integration b59056a: router, GTK adapter and enhanced C witness incorporated; core and test blob identities match lane.",
     "Launchpoint resume: reread full original Project Dispatch directive; verified all four lane refs and exact integration 397f9cd247adcca4d31711eb154c2d1e424ccae9; exact W3 product blobs integrated. Existing cumulative run 46785190606 underway, no duplicate run requested.",
-    "Reconciled unrecorded 9dfda985 authoring commit; run 46787462062 both jobs green. Existing cumulative run 46785190606 eight jobs green, remaining 720p30 pending."
+    "Reconciled unrecorded 9dfda985 authoring commit; run 46787462062 both jobs green. Existing cumulative run 46785190606 eight jobs green, remaining 720p30 pending.",
+    "Windows pure structured router committed d6a27cb. Independent .NET8 console witness run46788148991 underway. Recovered original Linux candidate, packaged UI and migration archives, independently checked all three archive SHA256s and exact binary 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8; actual installed 92 jobs, restart/private/draft/attachment receipts and historical stable -> candidate -> successor migration match."
   ],
   "next": [
-    "Implement dependency-free Windows router + isolated .NET console witness; no BrowserWindow/store/signer edits.",
-    "Verify final cumulative results and notify W1 of remaining blockers."
+    "Inspect exact Windows router CI result; repair compile or test failures.",
+    "W1 owns Windows durable store and native panel; W2 owns delivery guard; W4 owns independent acceptance.",
+    "Final trusted signed Windows installer/activation remains blocked until legitimate signing and exact full gates."
   ],
   "messages": [
     {
@@ -101,6 +103,18 @@
       "subject": "W3 reserve Windows pure router/preview contract only, windows/DispatchRouter.cs; your DispatchDelivery.cs ownership untouched.",
       "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "WINDOWS ROUTER ABI NOW: d6a27cbd6b941f5c9b36301fd9750d983c5204a2 blob 7d6c7edae42b05f3b2a86ba2f2160b9b2e191d42 windows/DispatchRouter.cs. internal static DispatchRouter; Registration(string Project,int Worker,string Url,string Profile=\"normal\"); Row(Project,Worker,Url,Text); Plan.Id, Command, Pause, Rows (read-only), Source() defensive copy. Preview(ReadOnlySpan<byte> envelope,IEnumerable<Registration> registry,bool privateProfile) throws FormatException for rejected input. MatchesCurrent(Plan approved,IEnumerable<Registration> registry,bool privateProfile) bool: call inside your exclusive store transaction just before commit, after explicit UI approval; reject stale rows, enforce durable ID/body dedup and atomic transaction in store. Pause has no rows, apply only explicit owner approval. ValidDestination(string? url) bool. No queue/file/network writes. Test run46788148991 pending. Import file once verified; no project package dependencies.",
+      "dependency": "d6a27cbd6b941f5c9b36301fd9750d983c5204a2",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "W3 Windows pure router API d6a27cb: Preview UTF8 envelope with normal registry rows; MatchesCurrent inside store transaction before owner-approved commit; test scale and invalid routes independently once W1 store/panel integrated. Exact Linux candidate + packaged witness + migration artifact hashes independently verified match binary 7646ee34...; 92 jobs and two migrations green.",
+      "dependency": "d6a27cbd6b941f5c9b36301fd9750d983c5204a2",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
@@ -147,6 +161,13 @@
         143141022715
       ],
       "conclusion": "success; both jobs green"
+    },
+    {
+      "source": "d6a27cbd6b941f5c9b36301fd9750d983c5204a2",
+      "run": 46788148991,
+      "job": 143143383445,
+      "conclusion": "in_progress",
+      "scope": "standalone Windows .NET8 structured router, not Windows UI or persistence"
     }
   ],
   "production_authorized": false,
@@ -186,6 +207,24 @@
     {
       "name": "new browser performance improvement",
       "value": "not measured"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 15559956696,
+      "sha256": "5dc81bc7a7e85ff97c6d6452e8c7be6d4ff6c8cd29a5cd5feb46d255c0c39288",
+      "binary_sha256": "7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8",
+      "verified": true
+    },
+    {
+      "id": 15559841977,
+      "sha256": "878f1efdfbf933f2acba3ccdec22e26de06517d3c1acaece167a142541282ca0",
+      "verified": true
+    },
+    {
+      "id": 15560193301,
+      "sha256": "1302d7910e9763932d12e896096288c6356a410452f9501a747044a97bbf966f",
+      "verified": true
     }
   ]
 }
