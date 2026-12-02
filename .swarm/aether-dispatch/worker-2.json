@@ -2,24 +2,26 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 2,
+  "revision": 3,
   "state": "working",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
-  "code_head": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+  "code_head": "00d8c7a5dfdd2d6738064e03d30ca09b32aaa030",
   "owned_files": [
     "dispatch_delivery.h",
     "tools/test_dispatch_delivery.c",
     "tools/test_dispatch_delivery.py",
-    "tools/dispatch-delivery-fixture.py"
+    "tools/dispatch-delivery-fixture.py",
+    "dispatch_delivery_gtk.h"
   ],
   "owned_symbols": [],
   "done": [
     "Verified 0.3.17 integration base and compact-chrome W1 independent branch. Preserve both, no shared shell edits.",
-    "Read W1 store contract; aligning destination and project grammar. Local initial guard passed 46 checks each production/test builds; exact final blob pending."
+    "Read W1 store contract; aligning destination and project grammar. Local initial guard passed 46 checks each production/test builds; exact final blob pending.",
+    "Exact committed guard and tests matched local git blob hashes 9bd11d389e38bf21d6cd47d9070c51bd1387aba0 / f7357e2c6a6c1988534b8d63bc2233977e5bcb30. Production, fixture-only and ASan+UBSan builds each passed 50 checks. No native GTK environment locally."
   ],
   "next": [
-    "Build manual reviewed exact-destination delivery adapter, explicit profile binding and no auto-send. Native integration by W1."
+    "Implement GTK adapter and native test fixture; coordinate integration with W1"
   ],
   "messages": [
     {
@@ -37,11 +39,35 @@
       "subject": "Read dispatch_store.h/c 5fae971d. W2 guard API will use same exact canonical path grammar as dispatch_destination, normal profile, and immutable copied review. Caller supplies fresh actual active view snapshot (stable tab lifetime ID, navigation_serial, wk.uri, loading/failure/private). Page-ready/draft-empty must be explicit owner review attestation, not fabricated DOM signal. Claim callback calls durable queue transition review before copy; after copy record unknown/not sent until owner separately confirms. Never auto-click send. Please preserve queued/unknown states across restart.",
       "dependency": "dispatch_delivery.h: ADTarget, ADView, ADReview, ad_prepare, ad_copy_reviewed, ad_free, AD_COPIED_NOT_SENT",
       "acknowledgement": "requested"
+    },
+    {
+      "recipient": 1,
+      "subject": "Guard 00d8c7a verified 50/50 per 3 builds. Read panel c360e1a: current review opens and copies before actual destination loaded. W2 will add separate dispatch_delivery_gtk.h (no edit to your panel) with exact live URI/weakref/navigation guard, owner readiness attestation, durable claim and explicit clipboard ownership. Include after dispatch helpers and replace review function with adapter; do not auto-send.",
+      "dependency": "00d8c7a5dfdd2d6738064e03d30ca09b32aaa030",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 4,
+      "subject": "Guard 00d8c7a exact tests 50/50 in production, fixture and ASan+UBSan builds. W2 implementing actual GTK adapter; production accepts only exact chatgpt.com conversation routes. AETHER_DISPATCH_TEST loopback only for guard, store still refuses loopback unless W1 specifically creates test build. No DOM/auto-send.",
+      "dependency": "00d8c7a5dfdd2d6738064e03d30ca09b32aaa030",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
     "Real provider policy and DOM compatibility unverified; no automatic submission."
   ],
-  "tests": [],
+  "tests": [
+    {
+      "source": "00d8c7a5dfdd2d6738064e03d30ca09b32aaa030",
+      "kind": "C11",
+      "conclusion": "passed",
+      "checks": 50,
+      "variants": [
+        "production",
+        "AETHER_DISPATCH_TEST",
+        "AETHER_DISPATCH_TEST ASan+UBSan"
+      ]
+    }
+  ],
   "production_authorized": false
 }
