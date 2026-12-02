@@ -2,11 +2,6 @@
 #define AETHER_UI_H
 /* Static GTK gradients and native controls. No animations, render loops or JavaScript. */
 #define AETHER_CSS \
- "#aether-header button {background-image:none;background-color:transparent;border:1px solid transparent;border-radius:4px;box-shadow:none;min-width:24px;min-height:24px;padding:1px 5px;}" \
- "#aether-header button:hover {background-image:none;background-color:#38294f;border-color:#655080;} #aether-header button:disabled {background-image:none;color:#787991;border-color:transparent;}" \
- "#aether-header button.titlebutton {border:0;border-radius:0;background-image:none;box-shadow:none;padding:1px 4px;min-width:24px;min-height:24px;} #aether-header button.titlebutton:hover {background-color:#38294f;} #aether-header button.titlebutton.close:hover {background-color:#a93450;}" \
- "#aether-header #go-button {color:#d9fbff;} #aether-header #chrome-menu {font-size:18px;}" \
- "#chrome-popover button {background-image:none;background-color:transparent;color:#e5dcfa;border:1px solid transparent;border-radius:4px;box-shadow:none;padding:5px 8px;min-height:24px;} #chrome-popover button:hover,#chrome-popover button:focus {background-color:#38294f;border-color:#655080;} #chrome-popover button:disabled {color:#787991;}" \
  "#aether-header {background-image:linear-gradient(100deg,#080d19,#241b3c 35%,#141326 70%,#080d19);color:#edf0ff;border:0;border-bottom:1px solid #665184;box-shadow:none;padding:2px 5px;min-height:0;}" \
  "#chrome-brand {color:#e8dafa;font-weight:bold;font-size:12px;padding:0 5px;}" \
  "#aether-root {background-color:#050912;color:#edf0ff;}" \
@@ -37,5 +32,10 @@
  "#signal-idle,#signal-https,#signal-warning,#signal-danger {font-size:10px;font-weight:bold;border-radius:5px;padding:4px 8px;background-color:#0c1826;border:1px solid #385468;color:#a5bbd1;} #signal-https {color:#8ef3ff;border-color:#3c7585;} #signal-warning {color:#ffd08a;border-color:#936f39;} #signal-danger {color:#ff9aa9;border-color:#9c4258;}" \
  "#aether-root #go-button {background-image:linear-gradient(135deg,#493263,#2b2041);border-color:#a283cc;color:#d9fbff;font-weight:bold;} #aether-root #go-button:hover {border-color:#d5b5ff;background-image:linear-gradient(135deg,#684797,#333758);}" \
  "#system-cell {background-image:linear-gradient(135deg,#101f31,#0b1524);border:1px solid #263e53;border-radius:4px;padding:10px 14px;}  #cell-label {font-size:10px;color:#8da9c0;font-weight:bold;} #cell-value {font-size:11px;color:#a0e9f5;font-weight:bold;} #core-display {background-color:transparent;} #hero-index {font-size:10px;color:#84e3ef;font-weight:bold;}" \
- "#aether-root #chatgpt-link {background-image:linear-gradient(135deg,#30264b,#151a35);border:1px solid #a88bd2;border-radius:14px;color:#f0e2ff;padding:12px 18px;font-weight:bold;} #aether-root #chatgpt-link:hover {border-color:#d5b5ff;background-image:linear-gradient(135deg,#6b4b96,#322443);}"
+ "#aether-root #chatgpt-link {background-image:linear-gradient(135deg,#30264b,#151a35);border:1px solid #a88bd2;border-radius:14px;color:#f0e2ff;padding:12px 18px;font-weight:bold;} #aether-root #chatgpt-link:hover {border-color:#d5b5ff;background-image:linear-gradient(135deg,#6b4b96,#322443);}" \
+ "#aether-header button {background-image:none;background-color:transparent;border:1px solid transparent;border-radius:4px;box-shadow:none;min-width:24px;min-height:24px;padding:1px 5px;}" \
+ "#aether-header button:hover {background-image:none;background-color:#38294f;border-color:#655080;} #aether-header button:disabled {background-image:none;color:#787991;border-color:transparent;}" \
+ "#aether-header button.titlebutton {border:0;border-radius:0;background-image:none;box-shadow:none;padding:1px 4px;min-width:24px;min-height:24px;} #aether-header button.titlebutton:hover {background-color:#38294f;} #aether-header button.titlebutton.close:hover {background-color:#a93450;}" \
+ "#aether-header #go-button {color:#d9fbff;} #aether-header #chrome-menu {font-size:18px;}" \
+ "#chrome-popover button {background-image:none;background-color:transparent;color:#e5dcfa;border:1px solid transparent;border-radius:4px;box-shadow:none;padding:5px 8px;min-height:24px;} #chrome-popover button:hover,#chrome-popover button:focus {background-color:#38294f;border-color:#655080;} #chrome-popover button:disabled {color:#787991;}"
 #endif
