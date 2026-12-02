@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 1,
-  "revision": 10,
+  "revision": 11,
   "state": "working",
-  "updated_utc": "2026-12-02T02:16:31.192Z",
+  "updated_utc": "2026-12-02T02:27:54.938Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w1",
   "code_head": "115a54730bc986065779c60c46348aa818ff33ff",
@@ -23,7 +23,8 @@
     "Native GTK panel, project and worker registration, central Prompt Maker registration and open, owner plaintext import and per-worker routing, native exact review, manual clipboard only after live URI and owner readiness. Native 16-row smoke and store 4/16/24/48 test added.",
     "Launchpoint: cumulative 0.3.18 contains all four contributions, compact 46px header and 82px page origin, W2 guarded delivery and native fixture, W3 atomic router and GTK selector, authenticated inbox and Python producer, W4 independent actual UI/scale witness. Worker-number commit and accessible toolbar corrected.",
     "Stable workflow now requires exact same-run tested Linux/Windows artifacts, W4 packaged witness, historical migration on main, SHA256SUMS, draft integrity validation, Latest endpoint and redownload verification. Configurable real Authenticode signing added; no credential access or trust bypass.",
-    "Resume: Windows persistent registry and queue, native WPF panel and exact WebView2 review integrated; standalone store/WPF build green. W2 105 native guard/clipboard/WebView2 checks, W3 61 Windows router assertions and portable directive authoring, W4 exact Linux receipt validator imported. Windows navigation completion now bound to current view and navigation ID. Windows inbox withheld pending ACL validation, not claimed as working."
+    "Resume: Windows persistent registry and queue, native WPF panel and exact WebView2 review integrated; standalone store/WPF build green. W2 105 native guard/clipboard/WebView2 checks, W3 61 Windows router assertions and portable directive authoring, W4 exact Linux receipt validator imported. Windows navigation completion now bound to current view and navigation ID. Windows inbox withheld pending ACL validation, not claimed as working.",
+    "Velocity: integrated W1 two-row 60px chrome, W2 exact scoped compositor fix, W3 calibrated lab, W4 native compact and migration witnesses into cumulative source. Linux-only publication workflow requires all exact Linux jobs green and explicit hash-bound request; no Windows signing bypass."
   ],
   "tests": [
     {
@@ -328,6 +329,12 @@
       "subject": "Reviewed 46793498668 calibration failure; use W2/W4's xdotool search --onlyvisible --pid proc.pid + window geometry, not window title. Browser title is not a reliable page-name signal. Match actual content viewport via fixture receipt before timed samples. W1 final shortcut candidate bde585f pending focused gate.",
       "dependency": "bde585f9daa101b5f1ffdf30432e953208bf1d7d",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": "all",
+      "subject": "Velocity cumulative integration 2e9689ec; CI 46795180328. W3 independent matrix 46794610114 continues; W4 compact, historical, lifecycle branch evidence green. W2 repair scoped to measured engine/software renderer. Stable publication remains gated on exact package and matched geometry/streaming/media/Dispatch/migration. No publication request yet.",
+      "dependency": "2e9689ec4a14e1b4cba03a2df1c21c687105af01",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
@@ -343,23 +350,37 @@
   "integration_head": "40183965ea60f988ed5496cf220b3a3c64ccf085",
   "integration_tree": "be6bb91ff58c25779f6b4cb6e6c617c7ad2d049d",
   "velocity": {
-    "baseline": "40183965ea60f988ed5496cf220b3a3c64ccf085",
-    "chrome_branch": "swarm/aether-compact-chrome/w1",
-    "chrome_head": "de39884cf9278952cc3fc29c0eb2dd8d3ce69bd4",
-    "scope": "Native tabs/titlebar and navigation row; Linux-only stable delivery after acceptance; no Windows trust bypass",
-    "prior_compact_failure": "46779538503: fatal AT-SPI service unavailable; NO_AT_BRIDGE=1 in native test",
-    "release_scope": "Linux only explicitly authorized; no Windows stable assets without trusted signature",
-    "chrome_run": 46793266468,
-    "geometry": {
-      "header": 26,
-      "nav": 29,
-      "page_origin": 60,
-      "scales": [
-        1,
-        2
-      ],
-      "private": true
+    "integration": "2e9689ec4a14e1b4cba03a2df1c21c687105af01",
+    "run": 46795180328,
+    "release_target": "0.3.18 Linux stable only",
+    "published": false,
+    "latest": "v0.3.14-preview.1",
+    "chrome": {
+      "source": "4a863099635e28dcd006a1ca5d309557500b7b62",
+      "run": 46794345703,
+      "logical_pixels": 60,
+      "scale_1_and_2": true,
+      "private_pass": true
     },
-    "state": "native_geometry_green"
+    "streaming": {
+      "source": "9865e03d698c62028b14197acb521e3bf62b155c",
+      "run": 46794064399,
+      "pairs": 5,
+      "median_cpu_reduction_percent": 65.6,
+      "worst_candidate_input_p95_ms": 55.231,
+      "scope": "Hosted software GL WebKitGTK 2.52.6 synthetic fixture only"
+    },
+    "independent": {
+      "matched_matrix_run": 46794610114,
+      "dispatch_run": 46794409733,
+      "legacy13_run": 46793869937,
+      "five_tab_run": 46793506744
+    },
+    "release_gate_run": 46794345551,
+    "blockers": [
+      "Cumulative exact package acceptance incomplete",
+      "Owner device authenticated ChatGPT experience unverified",
+      "Windows trusted signing unavailable; not a Linux release gate"
+    ]
   }
 }
