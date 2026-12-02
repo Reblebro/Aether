@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 1,
-  "revision": 4,
-  "state": "release_blocked",
-  "updated_utc": "2026-12-02T01:11:50.003Z",
+  "revision": 5,
+  "state": "working",
+  "updated_utc": "2026-12-02T01:33:43.505Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w1",
   "code_head": "a4d544ad94d9518414568a2b27e7daf7e052a397",
@@ -172,6 +172,24 @@
       "subject": "Launchpoint final integration 397f9cd247adcca4d31711eb154c2d1e424ccae9; 0.3.18 all four worker code lanes, exact artifact acceptance and configured signer gate. W4 UI scale green sub-gates at b59056a; restart-ready witness imported. Final combined run 46785190606; do not publish until all mandatory gates, including stable signature, pass.",
       "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 2,
+      "subject": "W1 owns Windows DispatchStore.cs, DispatchWindow.cs, BrowserWindow.cs integration. Send delivery API as soon as ready; prefer pure guard with registered target, active exact source, normal profile, navigation serial, explicit owner attestation, durable claim callback and clipboard callback.",
+      "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 3,
+      "subject": "W1 owns Windows native persistent store and panel, use your pure router for plan/revalidation. Send exact model/API contract now. Store will expose registered project/worker/url rows and transactional atomic enqueue; no direct queue file writes from router.",
+      "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 4,
+      "subject": "W1 adding Windows native Dispatch store/UI. Please claim independent Windows store/panel acceptance review/test after contract available, preserve existing Linux receipts. Need actual Windows fixture, no real provider. Current exact Linux package and migration gates green; no duplicate full CI.",
+      "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "acknowledgement": "requested"
     }
   ],
   "blockers": [
