@@ -2,11 +2,11 @@
   "schema": 1,
   "session": "aether-velocity",
   "worker": 2,
-  "revision": 1,
+  "revision": 2,
   "state": "working",
   "base_commit": "40183965ea60f988ed5496cf220b3a3c64ccf085",
   "code_branch": "swarm/aether-velocity/w2",
-  "code_head": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+  "code_head": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d",
   "owned_files": [
     "tools/velocity-stream-repro.py",
     "tools/velocity-stream-page.html",
@@ -15,10 +15,12 @@
   ],
   "owned_symbols": [],
   "done": [
-    "Reconciled previous Dispatch worker records; retain existing validated delivery. Latest endpoint now v0.3.14-preview.1 (prerelease=false despite tag), installed v0.3.13 corresponds to published v0.3.13-preview.1. Read current WebKit policy: default for ordinary tabs, software explicit/calibrated only; shell metadata already coalesced."
+    "Reconciled previous Dispatch worker records; retain existing validated delivery. Latest endpoint now v0.3.14-preview.1 (prerelease=false despite tag), installed v0.3.13 corresponds to published v0.3.13-preview.1. Read current WebKit policy: default for ordinary tabs, software explicit/calibrated only; shell metadata already coalesced.",
+    "Committed synthetic 30/1500/5000 rich-message streaming fixture, fixed/rebuild/effects diagnostic controls, trusted keyboard, X11 root-pixel marker witness and CPU/PSS by process role and main thread. Native run46793113553 active. Verified historical v0.3.13-preview.1 source c9dcf5d and baseline both use default ordinary rendering, explicit software only or calibrated auto. No production rendering change.",
+    "Upstream WebKitGTK 2.54 compositor overhaul; 2.54.2 release notes backdrop-filter compositing performance fix. 2.54.1 bug328065 documents large memory/hang with many backdrop filters; do not blind-upgrade or force policy. Native 2.54.1+ comparison requires supported distro/runtime, no mixed packages."
   ],
   "next": [
-    "Local synthetic streaming reproduction and process-role/main-thread attribution; compare default vs explicit text, no production changes absent measured cause."
+    "Inspect native diagnostic completion; quantify role CPU and visible/input intervals, identify whether reproduction is severe enough to support actual product change. If not, report owner-device trace blocker rather than claim fix."
   ],
   "messages": [
     {
@@ -32,10 +34,23 @@
       "subject": "W2 local streaming diagnostic workload with exact deterministic token receipt, 30/1500/5000 messages, native input and role CPU attribution, default vs software, no claimed benchmark win. W3 owns matched benchmark methodology; can reuse W2 fixture. No overlap.",
       "dependency": "40183965ea60f988ed5496cf220b3a3c64ccf085",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 3,
+      "subject": "W2 streaming fixture source acf7110a: tools/velocity-stream-page.html and velocity-stream-repro.py; first diagnostic CI 46793113553 in progress. Screen marker intervals are sampled X11 changes, not exact physical FPS. Native keyboard and output exactness; one cell/trial diagnostic only, no speedup claim. Reuse fixture if appropriate, your independent matched methodology remains separate. Historical 0.3.13 preview source c9dcf5d388f7ad7e16fcaa617272691b66db906b.",
+      "dependency": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "W2 root-cause diagnostic run 46793113553 active, baseline/installed source ordinary policy already default; no speculative renderer changes. WebKitGTK upstream 2.54 compositor changes + 2.54.2 backdrop-filter fix worth supported-runtime comparison, 2.54.1 bug328065 warns of memory blowup, so no indiscriminate upgrade. W1 compact chrome/ship lane untouched.",
+      "dependency": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
     "No actual owner-device authenticated ChatGPT trace or Wayland/GPU witness. Hosted X11 software evidence cannot establish RTX/owner slowdown."
   ],
-  "tests": []
+  "tests": [],
+  "updated_utc": "2026-12-02T02:12:13.131Z"
 }
