@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 8,
+  "revision": 9,
   "state": "working",
-  "updated_utc": "2026-12-02T01:08:02.333Z",
+  "updated_utc": "2026-12-02T01:09:34.262Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
   "code_head": "bacac9dabb3c2630253d203963bb3633faa812f1",
@@ -77,6 +77,12 @@
       "subject": "W4 second installed UI run opened real Dispatch panel, saved one worker, but exact second worker registration mismatch indicated spin adjustment commit; your b59056a gtk_spin_button_update addresses source hypothesis. New W4 witness targets b59056a exact selector UI and test-only compact header click fallback. 4235ffa Linux package verified SHA256 5fe0c84d...; independently compiled installed binary dd14d36f... differs, so no final package claim. New package needs libsqlite3.so.0; legacy v0.2.13 runs candidate --version before replacement so missing dependency fails closed, but cannot auto-install on host lacking runtime. Windows Dispatch parity not implemented; disclose.",
       "dependency": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "INDEPENDENT ACTUAL UI SCALE GREEN sub-gates: b59056a installed binary 67479fba... run 46784656436 prepared exact 4/16/24/48 jobs via actual structured gateway, 12 projects, 92 durable queued jobs; duplicate refusal, native cancellation, pause/resume/stop, local draft attachment and clipboard unchanged passed. Overall witness failed only on immediate post-SIGKILL window discovery; startup wait retest pending. Earlier 4235ffa exact package migration logs match actual SHA 5fe0c84d... (artifact 15558367950). No final publication claim.",
+      "dependency": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
@@ -122,6 +128,15 @@
       "job": 143130025395,
       "conclusion": "failed external accessibility driver: visible compact Dispatch toolbar not exposed in AT-SPI; screenshot proves button and fixture draft/attachment visible, actual install succeeded",
       "artifact": 15558966950
+    },
+    {
+      "source": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "harness": "bacac9dabb3c2630253d203963bb3633faa812f1",
+      "run": 46784656436,
+      "job": 143131403988,
+      "conclusion": "partial: 4/16/24/48 actual installed native UI structured queue, exact content and destinations, 92 total jobs, duplicate/cancel/pause/resume/stop, local draft and clipboard checks passed. Overall failure after hard-kill restart due harness immediate X11 window discovery before startup.",
+      "artifact": 15558671351,
+      "binary_sha256": "67479fbab8dbb0a89f1b012c886364c2c22224308193e303761d67c442953b7b"
     }
   ],
   "production_authorized": false,
@@ -172,6 +187,17 @@
       "sha256": "96d6525ac6a5e6298b79d20ca6c76c3b6c351328ab38e365e49575b66c7921e7",
       "inner_binary_sha256": "5fe0c84d8c0f44bf5561d15bebe4b3937cdf9dd5179e7bf588ff618bdc09a00d",
       "scope": "superseded 4235ffa Linux distribution artifact, not same as independently compiled installed binary dd14d36f..."
+    },
+    {
+      "id": 15558671351,
+      "sha256": "6d36e7d978ae61274af2ded9c084759a78df8235ead4750458e2cefec9c6b4d0",
+      "length": 1597
+    },
+    {
+      "id": 15558367950,
+      "sha256": "f72f13f64dae0cbdcbaa61d79dd95624782c1d741bd197f8554f91347cfda18d",
+      "length": 1292,
+      "scope": "4235ffa exact Linux migration receipt binds inner binary 5fe0c84d..., pre-final"
     }
   ],
   "metrics": [
@@ -206,6 +232,40 @@
       "cpu_seconds": 0.020886,
       "peak_rss_kib": 4476,
       "database_bytes": 73728
+    },
+    {
+      "scope": "actual installed native GUI on b59056a, synthetic accessibility/keyboard user actions",
+      "workers": [
+        4,
+        16,
+        24,
+        48
+      ],
+      "queued_total": [
+        4,
+        20,
+        44,
+        92
+      ],
+      "elapsed_ui_seconds": [
+        5.607584874,
+        18.488966466,
+        26.930419853,
+        50.696848074
+      ],
+      "review_and_queue_ui_seconds": [
+        1.101626285,
+        1.143578096,
+        1.298411526,
+        1.407153406
+      ],
+      "db_bytes": [
+        57344,
+        65536,
+        77824,
+        114688
+      ],
+      "limitations": "includes GUI automation overhead, not pure runtime or matched performance improvement"
     }
   ],
   "handoff": {
