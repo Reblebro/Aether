@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 1,
-  "revision": 3,
-  "state": "working",
-  "updated_utc": "2026-12-02T01:06:00.772Z",
+  "revision": 4,
+  "state": "release_blocked",
+  "updated_utc": "2026-12-02T01:11:50.003Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w1",
   "code_head": "a4d544ad94d9518414568a2b27e7daf7e052a397",
@@ -20,7 +20,9 @@
   ],
   "done": [
     "Created durable registry/queue with exact normal-profile destinations, hashed immutable jobs, duplicate refusal, pause/resume/cancel/emergency stop and unknown recovery. Added exclusive database lifetime lock to prevent concurrent open/reset race; bounded batch size.",
-    "Native GTK panel, project and worker registration, central Prompt Maker registration and open, owner plaintext import and per-worker routing, native exact review, manual clipboard only after live URI and owner readiness. Native 16-row smoke and store 4/16/24/48 test added."
+    "Native GTK panel, project and worker registration, central Prompt Maker registration and open, owner plaintext import and per-worker routing, native exact review, manual clipboard only after live URI and owner readiness. Native 16-row smoke and store 4/16/24/48 test added.",
+    "Launchpoint: cumulative 0.3.18 contains all four contributions, compact 46px header and 82px page origin, W2 guarded delivery and native fixture, W3 atomic router and GTK selector, authenticated inbox and Python producer, W4 independent actual UI/scale witness. Worker-number commit and accessible toolbar corrected.",
+    "Stable workflow now requires exact same-run tested Linux/Windows artifacts, W4 packaged witness, historical migration on main, SHA256SUMS, draft integrity validation, Latest endpoint and redownload verification. Configurable real Authenticode signing added; no credential access or trust bypass."
   ],
   "tests": [
     {
@@ -60,6 +62,54 @@
       "source": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
       "run": 46784321682,
       "conclusion": "pending"
+    },
+    {
+      "source": "b76fc008b4feaffe2adb1310841c75fdadac3b48",
+      "run": 46783589089,
+      "conclusion": "Linux build, 92 jobs, guard, hard-kill and compact measurements green; inherited live gate failed windowactivate; superseded"
+    },
+    {
+      "source": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "run": 46784656436,
+      "conclusion": "W4 actual installed UI sub-gates 4/16/24/48 and 92 jobs green; duplicate/cancel and local draft/attachment/clipboard checks passed; overall failed at immediate restart window detection; fixed W4 witness imported",
+      "binary_sha256": "67479fbab8dbb0a89f1b012c886364c2c22224308193e303761d67c442953b7b"
+    },
+    {
+      "source": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "run": 46785190606,
+      "conclusion": "pending",
+      "jobs": [
+        {
+          "name": "linux-live-and-benchmark",
+          "id": 143133352796,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "linux",
+          "id": 143133353185,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (720p30)",
+          "id": 143133353306,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (1080p30)",
+          "id": 143133353502,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (1080p60)",
+          "id": 143133353520,
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
     }
   ],
   "messages": [
@@ -116,14 +166,23 @@
       "subject": "Integrated exact native-green delivery guard and GTK adapter + test-only fixture into combined b59056a gate. Please independently review final result and attachment/busy limitations; no more overlapping source edits.",
       "dependency": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": "all",
+      "subject": "Launchpoint final integration 397f9cd247adcca4d31711eb154c2d1e424ccae9; 0.3.18 all four worker code lanes, exact artifact acceptance and configured signer gate. W4 UI scale green sub-gates at b59056a; restart-ready witness imported. Final combined run 46785190606; do not publish until all mandatory gates, including stable signature, pass.",
+      "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Final exact combined release gates pending; W4 independent installed panel not yet green; trusted Windows stable signer absent from verified artifacts; no automatic Windows installation or real provider submission"
+    "Exact final cumulative gates not yet all green; W4 restart-ready witness pending; inherited live gate prior failure must retest.",
+    "Windows stable signing requires valid trusted certificate; available connector cannot inspect signing secret metadata, no actual signed Windows artifact validated. Signing path committed but not run with real certificate.",
+    "Windows Dispatch UI and automatic installer activation not implemented; Linux runtime sqlite dependency must exist on historical host; owner-provider delivery is manual, never tested against real account."
   ],
   "next": [
     "Inspect W1 native run, fix red tests; import exact validated W2/W3/W4 contributions; preserve compact chrome branch pending verification"
   ],
   "production_authorized": false,
-  "integration_head": "b59056a67258a20f84d7d7f9c0a9198fae9697df"
+  "integration_head": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+  "integration_tree": "21e213f71389c7eab33973d8b65ff0526357871c"
 }

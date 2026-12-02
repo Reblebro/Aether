@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "session": "aether-dispatch",
+  "version": "0.3.18",
+  "integration_head": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+  "tree": "21e213f71389c7eab33973d8b65ff0526357871c",
+  "latest_stable_verified": "v0.2.13",
+  "production_authorized": false,
+  "workers": [
+    {
+      "branch": "refs/heads/swarm/aether-dispatch/w1",
+      "head": "a4d544ad94d9518414568a2b27e7daf7e052a397"
+    },
+    {
+      "branch": "refs/heads/swarm/aether-dispatch/w2",
+      "head": "128f69f010a4f9f664d4debaab199fa27e5a3fc9"
+    },
+    {
+      "branch": "refs/heads/swarm/aether-dispatch/w3",
+      "head": "98627ea01d6cbe220511ce5800dae24eaab3a98c"
+    },
+    {
+      "branch": "refs/heads/swarm/aether-dispatch/w4",
+      "head": "b2f96b1196c3930922665425c6bb519dfe3820e0"
+    }
+  ],
+  "tests": [
+    {
+      "source": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+      "run": 46781056036,
+      "conclusion": "success"
+    },
+    {
+      "source": "8a958d3029b2897c3f0a651e0bc483fd9fe8049f",
+      "run": 46780991425,
+      "conclusion": "success",
+      "scope": "W4 native scale and SIGKILL recovery"
+    },
+    {
+      "source": "9411f9582eca1f8e7b914e98b71b1c885528126c",
+      "run": 46783505959,
+      "conclusion": "pending"
+    },
+    {
+      "source": "4235ffa643bcf1ff080a295a3123961b89a3c38e",
+      "run": 46784003948,
+      "conclusion": "Linux native structured router and 16-row panel passed, full run superseded"
+    },
+    {
+      "source": "128f69f010a4f9f664d4debaab199fa27e5a3fc9",
+      "run": 46783763987,
+      "conclusion": "success",
+      "scope": "W2 actual controlled four-conversation WebKit/GTK delivery preparation; no send"
+    },
+    {
+      "source": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
+      "run": 46783991180,
+      "conclusion": "success",
+      "scope": "W3 native atomic router"
+    },
+    {
+      "source": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "run": 46784321682,
+      "conclusion": "pending"
+    },
+    {
+      "source": "b76fc008b4feaffe2adb1310841c75fdadac3b48",
+      "run": 46783589089,
+      "conclusion": "Linux build, 92 jobs, guard, hard-kill and compact measurements green; inherited live gate failed windowactivate; superseded"
+    },
+    {
+      "source": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "run": 46784656436,
+      "conclusion": "W4 actual installed UI sub-gates 4/16/24/48 and 92 jobs green; duplicate/cancel and local draft/attachment/clipboard checks passed; overall failed at immediate restart window detection; fixed W4 witness imported",
+      "binary_sha256": "67479fbab8dbb0a89f1b012c886364c2c22224308193e303761d67c442953b7b"
+    },
+    {
+      "source": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "run": 46785190606,
+      "conclusion": "pending",
+      "jobs": [
+        {
+          "name": "linux-live-and-benchmark",
+          "id": 143133352796,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "linux",
+          "id": 143133353185,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (720p30)",
+          "id": 143133353306,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (1080p30)",
+          "id": 143133353502,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "media-regression / media (1080p60)",
+          "id": 143133353520,
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
+    }
+  ],
+  "blockers": [
+    "Exact final cumulative gates not yet all green; W4 restart-ready witness pending; inherited live gate prior failure must retest.",
+    "Windows stable signing requires valid trusted certificate; available connector cannot inspect signing secret metadata, no actual signed Windows artifact validated. Signing path committed but not run with real certificate.",
+    "Windows Dispatch UI and automatic installer activation not implemented; Linux runtime sqlite dependency must exist on historical host; owner-provider delivery is manual, never tested against real account."
+  ],
+  "publication": "Not published; owner authority conditional on all mandatory gates"
+}
