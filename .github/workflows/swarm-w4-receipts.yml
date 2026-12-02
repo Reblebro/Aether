@@ -1,0 +1,16 @@
+name: Launchpoint W4 receipt contract
+on:
+  push:
+    branches: [swarm/aether-dispatch/w4]
+    paths: ['tools/launchpoint_receipt_gate.py', 'tools/test_launchpoint_receipt_gate.py', '.github/workflows/swarm-w4-receipts.yml']
+permissions:
+  contents: read
+jobs:
+  receipt-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd tools && python3 -m unittest -v test_launchpoint_receipt_gate
