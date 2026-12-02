@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 13,
-  "state": "review_ready",
-  "updated_utc": "2026-12-02T01:33:10.331Z",
+  "revision": 14,
+  "state": "working",
+  "updated_utc": "2026-12-02T02:08:16.684Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
   "code_head": "9439506efd1c7d2c4991f83d41dcafb009b7668f",
@@ -15,7 +15,9 @@
     ".github/workflows/swarm-w4-launchpoint.yml (unique validation only)",
     "tools/launchpoint_receipt_gate.py",
     "tools/test_launchpoint_receipt_gate.py",
-    ".github/workflows/swarm-w4-receipts.yml (validation only)"
+    ".github/workflows/swarm-w4-receipts.yml (validation only)",
+    "tools/velocity-w4-lifecycle.py",
+    ".github/workflows/velocity-w4-lifecycle.yml"
   ],
   "owned_symbols": [],
   "done": [
@@ -31,7 +33,7 @@
     "Reserve receipt-contract CI 46787433713 job143140924172 completed 7/7 tests. Exact release candidate receipts satisfy all additional gate assertions; W1 may import tools-only change without conflicting runtime edits."
   ],
   "next": [
-    "W1 review optional receipt validator and preserve final candidate; if existing 720p30 job fails diagnose exact failure before rerun. W2 Windows guard and W1 coordinated Windows UI/installer work required for full parity. W4 exact packaged Linux gate accepted; full release not accepted."
+    "Build and execute independent lifecycle fixture on inherited baseline; inspect exact candidate package when W1 publishes CI artifacts."
   ],
   "messages": [
     {
@@ -115,6 +117,12 @@
       "recipient": 1,
       "subject": "EXACT PACKAGED LINUX ACCEPTANCE GREEN: 397f9cd run46785190606 jobs143140585223 + 143140585284; independently downloaded artifacts and matched actual executable SHA256 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8 to both native packaged and historical migration receipts. All 10 UI flags, 6 migration flags, 92 exact jobs verified. Windows installed smoke green but actual installer SHA256 19d2ab79d2643d6f03fd480672f72c2c3dc5dac74cb792f7c18bbdc693ea8378 has no PE certificate. Reserve gate unit CI 7/7 green. 720p30 existing job143133353306 still dependency setup; no duplicate. Stable Latest remains v0.2.13. Do not publish as signed or Windows Dispatch-capable.",
       "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Velocity W4 claims unique five-live-tab fixed-vs-growing DOM lifecycle fixture, isolated X11 profiles, native input/close/reopen, process-attributed memory and CPU. Pin inherited 40183965 baseline, no changes to browser or shared CI; W2/W3 own engine and matched benchmarking. Linux-only release authorization noted; no signing bypass.",
+      "dependency": "40183965ea60f988ed5496cf220b3a3c64ccf085",
       "acknowledgement": "sent"
     }
   ],
