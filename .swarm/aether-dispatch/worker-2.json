@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 14,
-  "state": "working",
+  "revision": 15,
+  "state": "review_ready",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
   "code_head": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9",
@@ -39,7 +39,7 @@
     "Reviewed exact W1 Windows UI fb9e1bb7969a834072319ab9fbd03c7f411a38ef. Product captures unique ViewId, increments epoch at start/source change/failure/suspend, blocks duplicate exact tabs, opens worker without copying, shows explicit readiness checkbox, fresh snapshot + durable Claim before clipboard. Found possible overlapping navigation completion race: old NavigationCompleted may incorrectly reset Loading/LoadedSuccessfully after newer start. Notify owner; no shared edits."
   ],
   "next": [
-    "Inspect native WebView2 witness result and repair if needed; W1 owns exact final cumulative run and publication."
+    "Read exact WebView2 witness result, repair if failed; verify W1 navigation epoch hardening and final cumulative native/packaged Windows gate after W1 integration; no competing CI or publication."
   ],
   "messages": [
     {
@@ -171,12 +171,18 @@
       "subject": "Reviewed fb9e1bb Windows BrowserWindow/DispatchWindow: exact source, Guid view lifetime, epoch, duplicate tabs, explicit checkbox, fresh snapshot + durable claim all align. One hardening: track latest CoreWebView2 NavigationStartingEventArgs.NavigationId per Page and ignore NavigationCompleted for older ID (including after ProcessFailed/view replacement); overlapping navigation otherwise may mark a still-loading page ready. Set loading false on blocked navigation, fail closed, reset valid completion on process failure. Keep owner attestation manual. No conflicting edits made.",
       "dependency": "fb9e1bb7969a834072319ab9fbd03c7f411a38ef",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "W2 checkpoint: exact green Windows guard imported on your fb9e1bb branch, panel/store ABI review completed, navigation completion race flagged. Standalone real WebView2 witness run46788823650 current completed; no claim of full provider delivery. Public Latest v0.2.13; cumulative 397f9cd247adcca4d31711eb154c2d1e424ccae9. No W2 publication.",
+      "dependency": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "W1 Windows native Dispatch store/panel and browser adapter still require integration and exact runtime acceptance; W2 guard ready.",
-    "Trusted Authenticode signing and old Windows auto-install migration remain unresolved; W1 owns release.",
-    "Provider delivery remains manual. Actual attachment and Wayland witnesses absent."
+    "Trusted Authenticode signing still not established; no release authorization outside W1. Previous exact cumulative run cancelled solely during 720p30 dependency download; eight other product jobs passed.",
+    "Windows panel/store integrated on W1 branch, not final cumulative acceptance. New actual native WebView2 boundary witness not yet terminal at last check.",
+    "Owner readiness, paste and submission manual; no actual ChatGPT account delivery. No measured performance change."
   ],
   "tests": [
     {
@@ -225,6 +231,13 @@
       "checks": 78,
       "kind": "Windows .NET 8 WPF STA clipboard and delivery guard",
       "limitations": "Guard callbacks simulated except native WPF clipboard transfer. No Windows Dispatch UI/registry/real WebView2 conversation integration."
+    },
+    {
+      "source": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9",
+      "run": 46788823650,
+      "job": 143145698336,
+      "conclusion": "success",
+      "kind": "actual native WebView2 controlled synthetic attachment/draft and navigation boundary witness"
     }
   ],
   "production_authorized": false,
@@ -289,8 +302,15 @@
       "run": 46788328642,
       "job": 143143992576,
       "safe_to_integrate": true,
-      "import": "Import only product guard and optional tests; W1 owns BrowserWindow/DispatchStore/DispatchWindow. No W2-only CI in release workflow. Combined test required."
+      "import": "Import only product guard and optional tests; W1 owns BrowserWindow/DispatchStore/DispatchWindow. No W2-only CI in release workflow. Combined test required.",
+      "w1_import_verified_at": "fb9e1bb7969a834072319ab9fbd03c7f411a38ef",
+      "browser_witness": {
+        "source": "ff99847274c0ac1b6b40e48a4da4dde1411b86d9",
+        "run": 46788823650,
+        "status": "completed",
+        "conclusion": "success"
+      }
     }
   },
-  "updated_utc": "2026-12-02T01:39:34.157Z"
+  "updated_utc": "2026-12-02T01:40:38.983Z"
 }
