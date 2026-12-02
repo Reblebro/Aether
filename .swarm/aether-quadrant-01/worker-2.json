@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-quadrant-01",
   "worker": 2,
-  "state": "review_ready",
-  "updated_utc": "2026-12-01T23:39:17.535Z",
-  "revision": 12,
+  "state": "working",
+  "updated_utc": "2026-12-02T00:28:36.993Z",
+  "revision": 13,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w2",
-  "code_head": "a3ff6f8026495291d80b136369abdfcce6070b7d",
+  "code_head": "ba75d220b17316da3cfa00357b428b216f3b488d",
   "owned_files": [
     "tools/compatibility-fixture.py",
     "tools/test_swarm_w2_paste.py",
@@ -57,16 +57,19 @@
     "Found Windows popup handler creates unrelated tab and blocks about:blank, losing opener required by common OAuth flows. Integration source has same exact BrowserWindow.cs blob 7b1859a6e048c6743ca228640ea30a02df466497.",
     "Native Linux gate 46771260493 job143085057739 SUCCESS exact source 79f102fbf, WebKitGTK 2.52.6. Normal and private: pixel-exact 92-byte 13x11 synthetic PNG local upload, protected fields, second editor, mixed image/text clipboard, delayed focus cancel, overlapping request one event, same-URI reload cancel, confirmed tab destruction/new renderer, trusted ordinary text, HTML and URI observation, local cross-site popup/opener/state/cookies. Native Ctrl+V image still not supported by this engine; observed trusted empty text.",
     "Windows product candidate 34d3cb319 implements supported related WebView2 popup deferral, same profile and no separate navigation, close handling and native pointer fixture. Windows lane workflow at a3ff6f80 run46771515587 pending; not safe to integrate yet.",
-    "Windows exact candidate dotnet publish and native shared-policy DLL compilation passed in job 143085960025; no claim of successful popup delivery until full test completes."
+    "Windows exact candidate dotnet publish and native shared-policy DLL compilation passed in job 143085960025; no claim of successful popup delivery until full test completes.",
+    "Owner requests direct support for W1. Independently verified exact integrated 0.3.17 source 664a7b62 run46772573900 passed all seven product jobs; publication skipped. Combined job143089629885 repeated extended Linux normal/private native clipboard checks; job143090199953 proved both historical stable binary-only migration and next approved activation with preserved profile and original launcher. Windows installed smoke and updater rejection/staging tests passed, not auto-install.",
+    "W2 Windows original native run46771515587 failed unsolicited popup assertion, before real pointer test. Replaced host-executed timer with page-originated attempt, added actual IsUserInitiated/policy-decision trace and separate positive test. Exact fix ba75d220 run46779042651 pending."
   ],
   "next": [
-    "W1: integrate exact Linux clipboard function patch from validated source, retaining W1 version and other worker changes; import validated fixture/test-owner/mock test and run on combined head.",
-    "W2: inspect Windows popup run 46771515587; fix if failed; independent Windows import only after green."
+    "Inspect Windows run46779042651; distinguish host-injected activation versus genuine page-initiated popup; Microsoft documents blocked window.open can return closed dummy WindowProxy, so fixture should accept null or closed proxy plus no page load. Do not weaken product policy.",
+    "Keep already integrated Linux product patch; W1 can rely on exact combined native gate success.",
+    "No new competing integration CI or release publication from W2."
   ],
   "blockers": [
-    "Linux native Ctrl+V image remains unverified on patched WebKitGTK 2.54.1+; 2.52.6 image-only native event empty. Explicit synthetic Ctrl+Alt+V fallback green.",
-    "Windows related popup new patch pending native validation.",
-    "Actual owner ChatGPT attachment acceptance and real provider login remain manual witnesses; no credential collection or provider bypass."
+    "Current combined stable candidate 0.3.17 is green in seven product jobs but not published; Windows automatic installation/rollback and signer remain unmet requirements.",
+    "Older Windows client only discovers updates, so a new release cannot retroactively add installation functionality to that installed binary. W1 owns any supported migration route; no unsigned trust workaround.",
+    "W2 Windows popup retest pending. Native image Ctrl+V on old WebKitGTK and real external login/ChatGPT attachment acceptance still unverified."
   ],
   "dependencies": [
     {
@@ -148,6 +151,12 @@
       "recipient": 1,
       "subject": "ASCENSION LINUX NATIVE GREEN: import exact tested 79f102fbf clipboard block and native fixture/owner/mock blobs; run combined gate. W2 Windows separate pending run, exclude until green. Proposed 0.3.17 accepted as W1 version decision.",
       "dependency": "79f102fbf7a93b54d56f65aec6d5edc6756ccb6a",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Independent release audit: 664a7b6 exact run46772573900 all 7 product jobs passed, publish skipped. Combined native extended clipboard green; migration job143090199953 proves historical stable binary-only update, helper migration and next approved activation, profile retention and lock release. Windows job143090200051 verifies unsigned rejection and staging, NOT automatic installer execution or rollback. Keep stable gate blocked on signer/Windows migration; current W2 Windows popup repair separate.",
+      "dependency": "664a7b62f30535d78cf3840f53795567d1ce82e3",
       "acknowledgement": "sent"
     }
   ],
@@ -279,6 +288,28 @@
       "kind": "Windows candidate compile",
       "conclusion": "success",
       "limits": "Build only; actual popup gate not yet established."
+    },
+    {
+      "source": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+      "run": 46772573900,
+      "job": 143089629885,
+      "conclusion": "success",
+      "kind": "combined native Linux extended compatibility"
+    },
+    {
+      "source": "a3ff6f8026495291d80b136369abdfcce6070b7d",
+      "run": 46771515587,
+      "job": 143085960025,
+      "conclusion": "failure",
+      "artifact": 15553376208,
+      "observation": "unsolicited popup blocked assertion failed; no native positive popup evidence"
+    },
+    {
+      "source": "ba75d220b17316da3cfa00357b428b216f3b488d",
+      "run": 46779042651,
+      "job": 143112064215,
+      "conclusion": "pending",
+      "kind": "page-originated popup and native gesture fixture"
     }
   ],
   "artifacts": [
@@ -345,10 +376,13 @@
         "python3 -m py_compile tools/swarm-w2-extended-fixture.py",
         "cc -std=c11 -Wall -Wextra -Werror tools/swarm-w2-clipboard-owner.c -o $RUNNER_TEMP/swarm-w2-owner $(pkg-config --cflags --libs gtk+-3.0)",
         "AETHER_W2_OWNER=$RUNNER_TEMP/swarm-w2-owner AETHER_COMPAT_REPORT=$PWD/w2-evidence/compatibility.json python3 -u tools/swarm-w2-extended-fixture.py within ordinary-user sandbox-enabled Xvfb/openbox"
-      ]
+      ],
+      "combined_source": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+      "combined_run": 46772573900,
+      "combined_conclusion": "success"
     },
     "windows": {
-      "source_commit": "34d3cb319a9b730438f2452a5962b832a05c4271",
+      "source_commit": "ba75d220b17316da3cfa00357b428b216f3b488d",
       "workflow_tip": "a3ff6f8026495291d80b136369abdfcce6070b7d",
       "files": [
         {
@@ -365,9 +399,9 @@
         }
       ],
       "preimage": "7b1859a6e048c6743ca228640ea30a02df466497",
-      "run": 46771515587,
+      "run": 46779042651,
       "safe_to_integrate": false,
-      "job": 143085960025,
+      "job": 143112064215,
       "observed_steps": [
         {
           "name": "Set up job",
@@ -424,7 +458,10 @@
           "status": "pending",
           "conclusion": null
         }
-      ]
+      ],
+      "previous_run": 46771515587,
+      "previous_conclusion": "failure",
+      "note": "Corrected fixture and diagnostic trace pending; do not import until native pass."
     },
     "rollback": "Revert only scoped Linux clipboard patch if combined regression fails; preserve prior historical fallback. Do not import Windows pending candidate.",
     "metrics": "Compatibility verified; performance not measured."
