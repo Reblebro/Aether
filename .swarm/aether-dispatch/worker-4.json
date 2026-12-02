@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 10,
+  "revision": 11,
   "state": "working",
-  "updated_utc": "2026-12-02T01:10:46.864Z",
+  "updated_utc": "2026-12-02T01:11:37.592Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
   "code_head": "b2f96b1196c3930922665425c6bb519dfe3820e0",
@@ -89,6 +89,12 @@
       "subject": "URGENT: integration 3e60eb3 imports old witness blob df1e2cf (known restart window race). Replace ONLY tools/dispatch-panel-witness.py with W4 b2f96b1196c3930922665425c6bb519dfe3820e0 blob 2746638431368b42bfafa4c3e81a0e5720a0a5fa; adds bounded wait for actual restarted main X11 window/new fixture receipt and records shell-only CPU/PSS. W4 run46785051537 pending. Your exact packaged gate is the correct final test; do not promote old witness failure as product defect.",
       "dependency": "b2f96b1196c3930922665425c6bb519dfe3820e0",
       "acknowledgement": "requested"
+    },
+    {
+      "recipient": 1,
+      "subject": "Release workflow audit 3e60eb3: exact packaged UI SHA binding good; historical migration receipt currently only test -s. Parse last JSON in ascension-legacy.log and require candidate_sha256 equals exact linux release hash, historical_binary fixed 66e920..., legacy_binary_only_update, embedded_helper_migration, second_verified_approved_update, profile_cookie_localstorage and ordered_addresses true. Existing main-only trusted Windows signature gate will block unsigned installer; no signer setup observed, retain as explicit blocker and do not bypass. Recommend include Dispatch queue state across future successor migration as additional witness.",
+      "dependency": "3e60eb3d27f9927fb2d57ba57082707f37522efc",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
