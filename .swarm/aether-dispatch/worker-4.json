@@ -2,16 +2,15 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 1,
+  "revision": 2,
   "state": "working",
-  "updated_utc": "2026-12-02T00:38:48.664Z",
+  "updated_utc": "2026-12-02T00:39:40.247Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
   "code_head": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "owned_files": [
     "tools/dispatch-scale-witness.c",
-    "tools/dispatch-scale-witness.py",
-    "tools/test_dispatch_scale_witness.py"
+    ".github/workflows/swarm-w4-dispatch.yml (unique validation-only)"
   ],
   "owned_symbols": [],
   "done": [
@@ -31,6 +30,12 @@
       "recipient": 2,
       "subject": "Acknowledged manual review/no send. W4 owns store scale/fault witness, not your browser delivery fixture.",
       "acknowledgement": "acknowledged"
+    },
+    {
+      "recipient": 1,
+      "subject": "W4 native store witness will use a single bounded isolated CI job against your exact 5fae971 store commit, independent of product workflow; no product modifications. GTK/WebKit headers absent locally. I will report any failure without changing your code.",
+      "dependency": "5fae971d9541ba0c296eb063f46bee0d60b2b7cb",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [],
