@@ -1,0 +1,22 @@
+name: Dispatch W3 Windows router
+on:
+  push:
+    branches: [swarm/aether-dispatch/w3]
+    paths: [windows/DispatchRouter.cs, tools/windows-dispatch-router/**, .github/workflows/dispatch-w3-windows.yml]
+permissions:
+  contents: read
+concurrency:
+  group: dispatch-w3-windows-router
+  cancel-in-progress: false
+jobs:
+  router:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet run --project tools/windows-dispatch-router/RouterTests.csproj --configuration Release
