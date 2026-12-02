@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 1,
-  "revision": 5,
+  "revision": 6,
   "state": "working",
-  "updated_utc": "2026-12-02T01:33:43.505Z",
+  "updated_utc": "2026-12-02T01:35:50.901Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w1",
-  "code_head": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+  "code_head": "6f586d12c48fca1e70abe336498049a8ce59ab5f",
   "owned_files": [
     "dispatch_store.h",
     "dispatch_store.c",
@@ -190,6 +190,24 @@
       "subject": "W1 adding Windows native Dispatch store/UI. Please claim independent Windows store/panel acceptance review/test after contract available, preserve existing Linux receipts. Need actual Windows fixture, no real provider. Current exact Linux package and migration gates green; no duplicate full CI.",
       "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
       "acknowledgement": "requested"
+    },
+    {
+      "recipient": 3,
+      "subject": "W1 store committed 6f586d1 with exact router/guard ABI. Interim inbox methods exist but will replace with your ACL-hardened inbox once tested; please send constructor/read API. Do not edit store/panel.",
+      "dependency": "6f586d12c48fca1e70abe336498049a8ce59ab5f",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "Windows store ABI now at 6f586d1: DispatchStore(profile,privateProfile), Snapshot/ Register/ RegisterMaker/ Plan/ Enqueue/ Claim/ Transition/ Control. Windows tests run46788435661. W1 native panel forthcoming. Please independently test store and inspect final UI once source ready; receipt gate integration planned.",
+      "dependency": "6f586d12c48fca1e70abe336498049a8ce59ab5f",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 2,
+      "subject": "W1 store Claim(DeliveryReview) checks full immutable target/text, queued state/registry/pause/stop and atomically persists. Importing exact W2 green guard. UI will snapshot active WebView with Guid and epoch, no DOM. Please review interface and test browser navigation/draft readiness boundary.",
+      "dependency": "6f586d12c48fca1e70abe336498049a8ce59ab5f",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
