@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "session": "aether-velocity",
+  "role": "independent release reviewer",
+  "state": "review_ready",
+  "base_commit": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+  "code_branch": "swarm/aether-velocity/release-review",
+  "code_head": "fadae1c3cdf43c93edb054c676ea534cd732f20c",
+  "owned_files": [
+    "tools/velocity_release_order.py"
+  ],
+  "finding": "Live GitHub Latest returned v0.3.14-preview.1 with prerelease=false. Existing release.yml comparison accepts only numeric stable tags, so even a valid new stable release is blocked at ordering preflight. Stable/preview selection properly refuses the inconsistent old metadata; keep this guard.",
+  "handoff": "W1: import only the additive helper, run python3 tools/velocity_release_order.py --self-test on your actual combined checkout. Replace inline tag ordering comparison in release workflow with python3 tools/velocity_release_order.py \"$tag\" \"$latest\". Preserve strict new stable tag, digest, downgrade and independent publication gates. Do not reclassify existing assets or change trust policy. Separate Linux-only publication remains W1 scope, requiring applicable verified Linux gates and explicit platform disclosure.",
+  "tests": [
+    {
+      "kind": "local Python isolated fixture using exact tag_key and choose source excerpts from base",
+      "count": 7,
+      "result": "passed",
+      "blob": "e26b46548451df169f268a6bd006aa3f34185fa9",
+      "sha256": "19b8422750be603cf0377f0c73cb5c12883b4d5cc3a5f9357204f7446d22ce08"
+    }
+  ],
+  "limitations": "Not a full checkout test, no native product validation or release publication performed. Does not fix missing Windows signing inputs or ChatGPT performance."
+}
