@@ -2,7 +2,7 @@ name: Dispatch W1 Windows store
 on:
   push:
     branches: [swarm/aether-dispatch/w1]
-    paths: [windows/DispatchStore.cs, windows/DispatchRouter.cs, windows/DispatchDelivery.cs, 'tools/windows-dispatch-store/**', .github/workflows/dispatch-w1-windows.yml]
+    paths: [windows/DispatchWindow.cs, windows/BrowserWindow.cs, windows/DispatchStore.cs, windows/DispatchRouter.cs, windows/DispatchDelivery.cs, 'tools/windows-dispatch-store/**', .github/workflows/dispatch-w1-windows.yml]
 permissions:
   contents: read
 jobs:
@@ -14,3 +14,4 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet run --project tools/windows-dispatch-store/Tests.csproj -c Release
+      - run: dotnet build windows/Aether.csproj -c Release

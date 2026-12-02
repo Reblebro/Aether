@@ -10,6 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
+using Aether.Dispatch;
 
 internal sealed class BrowserWindow : Window
 {
@@ -25,8 +26,9 @@ internal sealed class BrowserWindow : Window
     private CoreWebView2Environment? environment;
     private Task<CoreWebView2Environment>? environmentTask;
     private bool starting=true,closing,checkingUpdate;
+    private DispatchStore? dispatch;
     private static readonly Dictionary<string,BitmapImage> artworks=new();
-    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Loading;internal bool LoadedSuccessfully;internal int Downloads;internal double Zoom=1;}
+    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Loading;internal bool LoadedSuccessfully;internal int Downloads;internal double Zoom=1;internal Guid ViewId;internal ulong Navigation;}
     private readonly List<Page> pages=[];
     private Page? Active=>pages.FirstOrDefault(x=>x.Tab==tabs.SelectedItem);
     private static Brush Color(string s)=>(Brush)new BrushConverter().ConvertFromString(s)!;
@@ -58,7 +60,7 @@ internal sealed class BrowserWindow : Window
         var tools=new StackPanel{Orientation=Orientation.Horizontal,Background=Color("#151326")};DockPanel.SetDock(tools,Dock.Top);shell.Children.Add(tools);
         tools.Children.Add(Button("+ New tab",()=>AddPage("",true)));
         tools.Children.Add(Button("Suspend",()=>{if(Active is Page p)Suspend(p);}));
-        if(!priv){tools.Children.Add(Button("Bookmark",()=>{if(Active is Page p){session.Bookmark(p.Url);Save();}}));tools.Children.Add(Button("Bookmarks",()=>ShowList(session.Data.Bookmarks)));tools.Children.Add(Button("History",()=>ShowList(session.Data.History)));tools.Children.Add(Button("Check updates",()=>CheckUpdates()));}
+        if(!priv){tools.Children.Add(Button("Bookmark",()=>{if(Active is Page p){session.Bookmark(p.Url);Save();}}));tools.Children.Add(Button("Bookmarks",()=>ShowList(session.Data.Bookmarks)));tools.Children.Add(Button("History",()=>ShowList(session.Data.History)));tools.Children.Add(Button("Check updates",()=>CheckUpdates()));tools.Children.Add(Button("Dispatch",()=>OpenDispatch()));}
         status.Margin=new Thickness(12,8,0,0);status.Foreground=Color("#D5B5FF");tools.Children.Add(status);
         tabs.Background=Color("#100E20");tabs.BorderThickness=new Thickness(0);tabs.SelectionChanged+=(_,e)=>{if(e.Source==tabs&&Active is Page p){if(p.View==null&&p.Host.Children.Count==0)Home(p);address.Text=p.Url;status.Text=p.View is null?(p.Url==""?"Ready to explore":"Suspended tab"):"Page ready";QueueSave();}};shell.Children.Add(tabs);
         PreviewKeyDown+=(_,e)=>{
@@ -71,7 +73,7 @@ internal sealed class BrowserWindow : Window
                 else if(e.Key==Key.W&&Active is Page p){ClosePage(p);e.Handled=true;}
             }
         };
-        Closing+=(_,e)=>{if(!test&&pages.Any(p=>p.Downloads>0)){e.Cancel=true;status.Text="Wait for active downloads";return;}closing=true;checkpoint.Stop();Save();foreach(var p in pages)p.View?.Dispose();};
+        Closing+=(_,e)=>{if(!test&&pages.Any(p=>p.Downloads>0)){e.Cancel=true;status.Text="Wait for active downloads";return;}closing=true;checkpoint.Stop();Save();dispatch?.Dispose();dispatch=null;foreach(var p in pages)p.View?.Dispose();};
         checkpoint.Tick+=(_,_)=>{checkpoint.Stop();Save();};
         Loaded+=async (_,_)=>{
             if(!priv)foreach(var url in session.Data.Tabs)AddPage(url,false);
@@ -129,7 +131,7 @@ internal sealed class BrowserWindow : Window
         p.Url=uri;p.Busy=true;
         try{
             if(p.View==null){
-                var view=new WebView2();p.View=view;p.Host.Children.Clear();p.Host.Children.Add(view);
+                var view=new WebView2();p.View=view;p.ViewId=Guid.NewGuid();p.Navigation++;p.Host.Children.Clear();p.Host.Children.Add(view);
                 var env=await Engine();
                 if(p.Closed||closing)return;
                 var options=env.CreateCoreWebView2ControllerOptions();options.IsInPrivateModeEnabled=priv;
@@ -137,15 +139,15 @@ internal sealed class BrowserWindow : Window
                 if(p.Closed||closing)return;
                 var core=view.CoreWebView2;
                 core.Settings.AreHostObjectsAllowed=false;core.Settings.IsWebMessageEnabled=false;core.Settings.AreDevToolsEnabled=false;core.Settings.IsPasswordAutosaveEnabled=false;core.Settings.IsGeneralAutofillEnabled=false;
-                core.NavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri)){e.Cancel=true;status.Text="Blocked unsupported or insecure navigation";return;}p.Loading=true;p.LoadedSuccessfully=false;};
+                core.NavigationStarting+=(_,e)=>{p.Navigation++;p.LoadedSuccessfully=false;if(!Policy.Allowed(e.Uri)){e.Cancel=true;status.Text="Blocked unsupported or insecure navigation";return;}p.Loading=true;p.LoadedSuccessfully=false;};
                 core.FrameNavigationStarting+=(_,e)=>{if(!Policy.Allowed(e.Uri))e.Cancel=true;};
                 core.NewWindowRequested+=(_,e)=>{e.Handled=true;if(e.IsUserInitiated&&pages.Count<500&&Policy.Persistable(e.Uri)){var next=AddPage("",true);_ = Navigate(next,e.Uri);}};
                 core.PermissionRequested+=(_,e)=>{e.State=CoreWebView2PermissionState.Deny;};
                 core.ServerCertificateErrorDetected+=(_,e)=>e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
-                core.SourceChanged+=(_,_)=>{if(Policy.Persistable(core.Source)){p.Url=core.Source;if(Active==p)address.Text=p.Url;QueueSave();}};
+                core.SourceChanged+=(_,_)=>{p.Navigation++;if(Policy.Persistable(core.Source)){p.Url=core.Source;if(Active==p)address.Text=p.Url;QueueSave();}};
                 core.DocumentTitleChanged+=(_,_)=>Caption(p,core.DocumentTitle);
                 core.NavigationCompleted+=(_,e)=>{p.Loading=false;p.LoadedSuccessfully=e.IsSuccess;if(Active==p)status.Text=e.IsSuccess?"Page ready":"Navigation failed: "+e.WebErrorStatus;if(e.IsSuccess&&!priv){session.Visit(p.Url);QueueSave();}};
-                core.ProcessFailed+=(_,e)=>{p.Loading=false;status.Text="Renderer stopped: "+e.ProcessFailedKind;};
+                core.ProcessFailed+=(_,e)=>{p.Navigation++;p.LoadedSuccessfully=false;p.Loading=false;status.Text="Renderer stopped: "+e.ProcessFailedKind;};
                 // Native download UI remains enabled. Private downloads are blocked.
                 core.DownloadStarting+=(_,e)=>{
                     if(priv||p.Downloads>=8){e.Cancel=true;return;}
@@ -156,7 +158,7 @@ internal sealed class BrowserWindow : Window
                     if(test){e.ResultFilePath=Path.Combine(root,"fixture-download.txt");e.Handled=true;}
                 };
             }
-            p.View.ZoomFactor=p.Zoom;p.Loading=true;p.LoadedSuccessfully=false;p.View.CoreWebView2.Navigate(uri);if(Active==p)address.Text=uri;QueueSave();
+            p.View.ZoomFactor=p.Zoom;p.Navigation++;p.Loading=true;p.LoadedSuccessfully=false;p.View.CoreWebView2.Navigate(uri);if(Active==p)address.Text=uri;QueueSave();
         }catch(Exception e){p.View?.Dispose();p.View=null;p.Loading=false;if(!p.Closed&&!closing)Home(p);status.Text="Engine unavailable: "+e.Message;if(test)throw;}
         finally{p.Busy=false;}
     }
@@ -165,7 +167,7 @@ internal sealed class BrowserWindow : Window
         if(p.Busy||p.Loading||p.Downloads>0||p.View?.CoreWebView2?.IsDocumentPlayingAudio==true){status.Text="Wait for loading, audio or downloads";return false;}
         return p.View==null||test||MessageBox.Show(this,"Live forms, scripts and media state may be lost. Continue?","Aether",MessageBoxButton.OKCancel,MessageBoxImage.Warning)==MessageBoxResult.OK;
     }
-    private void Suspend(Page p){if(!CanRelease(p))return;p.View?.Dispose();p.View=null;Home(p);QueueSave();}
+    private void Suspend(Page p){if(!CanRelease(p))return;p.View?.Dispose();p.View=null;p.Navigation++;p.LoadedSuccessfully=false;Home(p);QueueSave();}
     private void ClosePage(Page p){if(!CanRelease(p))return;p.Closed=true;p.View?.Dispose();pages.Remove(p);tabs.Items.Remove(p.Tab);if(pages.Count==0&&!closing)AddPage("",true);QueueSave();}
     private void QueueSave(){if(starting||closing||priv||checkpoint.IsEnabled)return;checkpoint.Start();}
     private void Save(){if(priv||starting)return;try{session.Save(pages.Select(x=>x.Url),tabs.SelectedIndex);}catch(Exception e){status.Text="Session could not be saved: "+e.Message;}}
@@ -174,12 +176,88 @@ internal sealed class BrowserWindow : Window
         var dialog=new Window{Owner=this,Title="Aether · Saved destinations",Width=660,Height=420,Content=list};
         list.MouseDoubleClick+=(_,_)=>{if(list.SelectedItem is string url){dialog.Close();var p=AddPage("",true);_=Navigate(p,url);}};dialog.ShowDialog();
     }
+    private string? ExactSource(Page? p)
+    {
+        try{return p?.View?.CoreWebView2?.Source;}
+        catch(InvalidOperationException){return null;}
+    }
+    private bool Matching(Page p,string url)=>!p.Closed&&(p.View==null?p.Url==url:ExactSource(p)==url);
+    private async Task OpenExactWorker(string url)
+    {
+        if(priv||!DispatchDelivery.Destination(url))throw new InvalidOperationException("Invalid normal-profile conversation");
+        var matches=pages.Where(p=>Matching(p,url)).ToArray();
+        if(matches.Length>1)throw new InvalidOperationException("Multiple tabs match this conversation");
+        if(matches.Length==1){var p=matches[0];tabs.SelectedItem=p.Tab;if(p.View==null)await Navigate(p,url);return;}
+        if(pages.Count>=500)throw new InvalidOperationException("Tab limit reached");
+        await Navigate(AddPage("",true),url);
+    }
+    private DeliveryView? DispatchSnapshot(string url,bool attested)
+    {
+        var p=Active;
+        if(p==null)return null;
+        return new DeliveryView(ExactSource(p),"normal",p.ViewId,p.Navigation,priv,p.View?.CoreWebView2!=null,
+            p.Loading||p.Busy,!p.LoadedSuccessfully,attested?PageReadiness.Ready:PageReadiness.Unknown,
+            attested,false,(uint)pages.Count(x=>Matching(x,url)));
+    }
+    private async void OpenDispatch()
+    {
+        if(priv||test||closing)return;
+        try{
+            dispatch??=new DispatchStore(root,false);
+            var panel=new DispatchWindow(this,dispatch,ExactSource(Active));panel.ShowDialog();
+            if(panel.RequestedUrl is string maker){await OpenExactWorker(maker);return;}
+            if(panel.RequestedJob is not DispatchStore.Job job)return;
+            if(job.State!="queued")throw new InvalidOperationException("Only queued jobs can be reviewed");
+            if(ExactSource(Active)!=job.Url){
+                await OpenExactWorker(job.Url);
+                status.Text="Inspect the exact worker conversation, then reopen Dispatch to review. Nothing copied.";return;
+            }
+            var initial=DispatchSnapshot(job.Url,false);
+            if(initial==null||!initial.Exists||initial.Loading||initial.Failed||initial.MatchingTabs!=1)throw new InvalidOperationException("Exact conversation is loading, failed or ambiguous");
+            if(!DispatchWindow.ApproveCopy(this,job))return;
+            var current=DispatchSnapshot(job.Url,true);
+            if(current==null||current.Tab!=initial.Tab||current.Navigation!=initial.Navigation)throw new InvalidOperationException("Destination changed during review");
+            var target=new DeliveryTarget(job.Project,(uint)job.Worker,job.Url,"normal",job.Id,current.Tab);
+            var result=DispatchDelivery.Prepare(target,current,job.Text,out var review);
+            if(result==DeliveryResult.Ok)result=DispatchDelivery.CopyReviewed(review,true,()=>DispatchSnapshot(job.Url,true),dispatch.Claim,
+                text=>{Clipboard.SetDataObject(text,false);return true;});
+            if(result==DeliveryResult.CopyUnknown){
+                if(dispatch.Snapshot().Jobs.Any(x=>x.Id==job.Id&&x.State=="reviewing"))dispatch.Transition(job.Id,"unknown");
+                status.Text="Copy outcome uncertain. No automatic retry.";
+            }else status.Text=result==DeliveryResult.CopiedNotSent?"Copied, not sent. Recheck the visible conversation; paste and send manually.":"Dispatch review refused: "+result;
+        }catch(Exception ex){MessageBox.Show(this,ex.Message,"Dispatch",MessageBoxButton.OK,MessageBoxImage.Warning);}
+    }
+    private void DispatchInstalledTest(Action<bool,string> require)
+    {
+        using var store=new DispatchStore(root,false);
+        if(phase=="write"){
+            store.RegisterMaker("https://chatgpt.com/c/test-maker");
+            for(int n=1;n<=48;n++){
+                store.Register(n<=4?"Aether":"Fixture"+((n-1)/4),(n-1)%4+1,"https://chatgpt.com/c/test-worker-"+n);
+                if(n is 4 or 16 or 24 or 48){
+                    var plan=store.Plan(Encoding.UTF8.GetBytes("AETHER-DIRECTIVE/1\nCommand: Run all swarms\nID: native-"+n+"\n\nExact test"));
+                    require(plan.Rows.Count==n,"Dispatch routed "+n+" workers");store.Enqueue(plan);
+                }
+            }
+            var job=store.Snapshot().Jobs[0];var id=Guid.NewGuid();
+            var target=new DeliveryTarget(job.Project,(uint)job.Worker,job.Url,"normal",job.Id,id);
+            var snapshot=new DeliveryView(job.Url,"normal",id,1,false,true,false,false,PageReadiness.Ready,true,false,1);
+            require(DispatchDelivery.Prepare(target,snapshot,job.Text,out var review)==DeliveryResult.Ok&&store.Claim(review!),"Dispatch durable review claim");
+        }else{
+            require(store.Snapshot().Jobs.Count(j=>j.State=="unknown")==1,"Dispatch interrupted review recovery");
+            require(store.Snapshot().PromptMaker=="https://chatgpt.com/c/test-maker","Dispatch Prompt Maker persisted");
+        }
+        require(store.Snapshot().Workers.Length==48&&store.Snapshot().Jobs.Length==92,"Dispatch durable registry and 92 jobs");
+        var panel=new DispatchWindow(this,store,null);panel.Show();panel.UpdateLayout();
+        require(panel.IsVisible&&panel.VisibleJobs==92,"Actual WPF Dispatch panel rendered 92 queue rows");panel.Close();
+    }
     private async void CheckUpdates()=>await CheckUpdatesAsync();
     private async Task CheckUpdatesAsync(){if(checkingUpdate)return;checkingUpdate=true;try{var message=await Updates.Check(Version);if(!closing)status.Text=message;}catch{if(!closing)status.Text="Update check unavailable";}finally{checkingUpdate=false;}}
     private async Task RunTest()
     {
         try{
             void Require(bool b,string m){if(!b)throw new Exception(m);File.AppendAllText(Path.Combine(root,"assertions-"+phase+".txt"),"PASS "+m+Environment.NewLine);}
+            DispatchInstalledTest(Require);
             Require(Policy.Resolve("reble.net")?.StartsWith("https://")==true,"alias");
             Require(Policy.Resolve("? C++ GTK")=="https://duckduckgo.com/?q=C%2B%2B%20GTK","shared search encoding");
             Require(Policy.Resolve("http://example.com")==null&&!Policy.Allowed("file:///C:/Windows/win.ini"),"navigation policy");
