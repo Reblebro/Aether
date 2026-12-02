@@ -8,7 +8,7 @@ permissions:
 jobs:
   guard:
     runs-on: windows-2022
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,4 +16,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Ensure signed WebView2 runtime
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$env:RUNNER_TEMP\WebView2Setup.exe"
+          $sig=Get-AuthenticodeSignature "$env:RUNNER_TEMP\WebView2Setup.exe"
+          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation'){throw 'Runtime signature invalid'}
+          $p=Start-Process "$env:RUNNER_TEMP\WebView2Setup.exe" -ArgumentList '/silent','/install' -PassThru -Wait
+          Write-Host "Bootstrapper result $($p.ExitCode); native initialization still mandatory"
       - run: dotnet run --project tools/windows-dispatch-tests/Tests.csproj -c Release

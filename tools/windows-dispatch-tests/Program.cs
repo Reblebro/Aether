@@ -111,5 +111,7 @@ internal static class Program
         Check(Clipboard.GetText(TextDataFormat.UnicodeText)==message,"native Unicode exact clipboard");
         Clipboard.Clear();
         Console.WriteLine($"PASS {checks} Windows delivery guard and native clipboard checks; zero page sends");
+        NativeBrowserWitness.Run(Check);
+        Console.WriteLine($"PASS {checks} Windows guard and browser-boundary checks");
     }
 }
