@@ -25,6 +25,7 @@ jobs:
           /tmp/dispatch-delivery-fixture
           cc -std=c11 -Wall -Wextra -Werror -I. tools/test_dispatch_router.c dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-router
           /tmp/dispatch-router --atomic
+          python3 -m unittest discover -s tools -p test_naroth_dispatch_inbox.py -v
           cc -std=c11 -Wall -Wextra -Werror -O2 -I. tools/dispatch-scale-witness.c dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-scale
           for n in 4 16 24 48 --faults --crash --concurrent; do /tmp/dispatch-scale "$n"; done
           python3 -m unittest -v test_calibration test_managed_bundle test_photon_diagnostics
@@ -45,6 +46,7 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror tools/export-art.c -o export-art $(pkg-config --cflags --libs cairo)
           ./export-art artwork/scene.png artwork/orb.png
           cp aether aether-linux-x86_64
+          sha256sum aether-linux-x86_64 > linux-candidate.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: shared-celestial-art
@@ -52,7 +54,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linux-candidate
-          path: aether-linux-x86_64
+          path: |
+            aether-linux-x86_64
+            linux-candidate.sha256
   linux-live-and-benchmark:
     # Stock 26.04 passed real WebKit with AppArmor restriction enabled.
     # Probe evidence: https://github.com/Reblebro/Aether/actions/runs/46566592897
@@ -217,10 +221,19 @@ jobs:
           $version=(Get-Content VERSION -Raw).Trim()
           $signature=Get-AuthenticodeSignature "dist/Aether-v$version-Windows-x86_64.exe"
           if($signature.Status -ne 'Valid'){throw 'Stable Windows publication requires configured publisher signing'}
+      - name: Hash the exact installation-tested artifact
+        shell: pwsh
+        run: |
+          $version=(Get-Content VERSION -Raw).Trim()
+          $name="Aether-v$version-Windows-x86_64.exe"
+          $hash=(Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -Encoding ascii dist/windows-candidate.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: windows-candidate
-          path: dist/Aether-v*-Windows-x86_64.exe
+          path: |
+            dist/Aether-v*-Windows-x86_64.exe
+            dist/windows-candidate.sha256
           if-no-files-found: error
 
   vector-migration:
@@ -319,6 +332,42 @@ jobs:
         with:
           name: dispatch-native-receipt
           path: dispatch-native.log
+          if-no-files-found: warn
+  dispatch-packaged-acceptance:
+    if: github.ref == 'refs/heads/swarm/aether-dispatch/integration' || github.ref == 'refs/heads/main'
+    needs: linux
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-candidate
+          path: candidate
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth xclip xdotool imagemagick python3-pyatspi at-spi2-core dbus-x11 openbox
+      - name: Exercise exact packaged Linux executable through independent native interface
+        run: |
+          set -euo pipefail
+          (cd candidate && sha256sum -c linux-candidate.sha256)
+          mkdir -m 700 "$RUNNER_TEMP/dispatch-install"
+          install -m 700 candidate/aether-linux-x86_64 "$RUNNER_TEMP/dispatch-install/aether"
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          xvfb-run -a -s '-screen 0 1440x900x24' dbus-run-session -- bash -ec '
+            openbox >/tmp/dispatch-w4-wm.log 2>&1 &
+            python3 -u tools/dispatch-panel-witness.py "$RUNNER_TEMP/dispatch-install/aether" --output dispatch-panel-witness.json
+          '
+          python3 -c 'import json,hashlib,pathlib; d=json.load(open("dispatch-panel-witness.json")); assert d["status"]=="passed"; assert d["binary_sha256"]==hashlib.sha256(pathlib.Path("candidate/aether-linux-x86_64").read_bytes()).hexdigest(); assert {x["workers"] for x in d["counts"]}=={4,16,24,48}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dispatch-packaged-receipt
+          path: |
+            dispatch-panel-witness.json
+            dispatch-panel-witness.png
           if-no-files-found: warn
   media-regression:
     uses: ./.github/workflows/weightless-media.yml

@@ -1,3 +1,10 @@
+# 0.3.18 Launchpoint candidate
+
+- Compact Linux navigation and window controls.
+- Native Naroth.Dispatch: persistent worker registry, structured directive gateway, owner-reviewed queue, local authenticated inbox and interruption recovery.
+- Destination-bound copy for manual paste/send; no automatic provider submission.
+- Stable release workflow uses exact verified artifacts and requires trusted Windows signing. Windows Dispatch and automatic installer activation remain unavailable.
+
 # 0.3.17 Ascension review candidate
 
 - Embed and migrate exact Linux updater helpers from a historical binary-only update; preserve the installed launcher and previous helper backup.
