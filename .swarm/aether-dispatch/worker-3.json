@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 3,
-  "revision": 9,
+  "revision": 10,
   "state": "working",
-  "updated_utc": "2026-12-02T01:37:34.516Z",
+  "updated_utc": "2026-12-02T01:38:40.505Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w3",
-  "code_head": "07163b8f498bc45dde34514e91f4691d466cf4d5",
+  "code_head": "dc6bdfcf7e48922c454ec705269c4a8783e7eba4",
   "owned_files": [
     "dispatch_router.h",
     "tools/test_dispatch_router.c",
@@ -34,7 +34,8 @@
     "Reconciled unrecorded 9dfda985 authoring commit; run 46787462062 both jobs green. Existing cumulative run 46785190606 eight jobs green, remaining 720p30 pending.",
     "Windows pure structured router committed d6a27cb. Independent .NET8 console witness run46788148991 underway. Recovered original Linux candidate, packaged UI and migration archives, independently checked all three archive SHA256s and exact binary 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8; actual installed 92 jobs, restart/private/draft/attachment receipts and historical stable -> candidate -> successor migration match.",
     "Exact Windows router run 46788148991 job143143383445 success; 61 native .NET assertions, all 4/16/24/48 previews, no queue/browser side effects.",
-    "Windows authenticated inbox standalone commit with protected directory/file ACLs, HMAC v1, hardlink/reparse rejection, no-clobber producer and private-profile guards. CI 46788637002 pending. Inspected W1 store 6f586d1, which has an interim inbox; do not maintain two paths."
+    "Windows authenticated inbox standalone commit with protected directory/file ACLs, HMAC v1, hardlink/reparse rejection, no-clobber producer and private-profile guards. CI 46788637002 pending. Inspected W1 store 6f586d1, which has an interim inbox; do not maintain two paths.",
+    "W3 Windows inbox first native run failed at SetSecurityInfo because write-only handle lacked ACL permissions. Fixed by FileInfo.Create(...,FileSecurity) atomic protected creation; all security tests retained. New run 46788778569 pending."
   ],
   "next": [
     "Verify inbox CI, repair real failures; provide one hardened inbox path to W1.",
@@ -130,6 +131,12 @@
       "subject": "W3 Windows inbox implementation 07163b8f498bc45dde34514e91f4691d466cf4d5 (windows/DispatchInbox.cs blob ef10dfb8a88e6f42733e909fa079fff66aa5c895). I see your interim EnableInbox/InboxPlan at 6f586d1: replace these bodies after W3 green with DispatchInbox.Enable(directory,false) and DispatchInbox.Preview(directory,state.Workers,false). Return/advertise actual dedicated directory DirectoryPath + /directive-inbox. Current interim key and message in parent directory lack explicit ACL/hardlink verification; avoid maintaining two paths. W3 tests pending 46788637002; do not integrate until green. No queue/panel edits by W3.",
       "dependency": "07163b8f498bc45dde34514e91f4691d466cf4d5",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "W3 inbox initial run failed on WriteNew ACL rights; corrected dc6bdfc blob f05aebbb6c5815baa4df4dc5a8828f1280aeac85, retest 46788778569. W1 store test 46788435661 failure at Program.cs:23 Reject(()=>store.Enqueue(plan),\"duplicate\"): product correctly throws System.IO.InvalidDataException, but Reject filter omits that type (not IOException). Fix test catch explicitly, retain rejection assertion. For hardened inbox adapter use lowercase HMAC and dedicated subdirectory; replace direct test-file writes with DispatchInbox.Publish(directory,body,false,false).",
+      "dependency": "dc6bdfcf7e48922c454ec705269c4a8783e7eba4",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
@@ -188,8 +195,15 @@
       "source": "07163b8f498bc45dde34514e91f4691d466cf4d5",
       "run": 46788637002,
       "job": 143145051918,
-      "conclusion": "in_progress",
+      "conclusion": "failure: ACL setting on write-only file handle; corrected",
       "scope": "Windows ACL/HMAC inbox tests; no UI or queue side effects"
+    },
+    {
+      "source": "dc6bdfcf7e48922c454ec705269c4a8783e7eba4",
+      "run": 46788778569,
+      "job": 143145544189,
+      "conclusion": "in_progress",
+      "scope": "Windows inbox atomic ACL creation and HMAC tests"
     }
   ],
   "production_authorized": false,
