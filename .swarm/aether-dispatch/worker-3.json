@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "session": "aether-dispatch",
+  "worker": 3,
+  "revision": 1,
+  "state": "working",
+  "updated_utc": "2026-12-02T00:58:41.816Z",
+  "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+  "code_branch": "swarm/aether-dispatch/w3",
+  "code_head": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+  "owned_files": [
+    "dispatch_router.h",
+    "tools/test_dispatch_router.c",
+    ".github/workflows/dispatch-w3.yml",
+    "docs/dispatch-inbox-contract.md"
+  ],
+  "done": [
+    "Verified exact W1/W2/W4 heads and W1 store ABI; latest stable v0.2.13"
+  ],
+  "next": [
+    "Structured router, preview, authenticated local inbox, native store integration test"
+  ],
+  "messages": [
+    {
+      "recipient": 1,
+      "subject": "W3 owns standalone dispatch_router.h and tests. Will read registry and queue exclusively via dispatch_enqueue; no direct DB writes from inbox. For atomic Run all swarms, please make dispatch_enqueue transaction-aware via SAVEPOINT when sqlite3_get_autocommit(s->db)==0; W3 commit will use an outer transaction, fail closed if unsupported. Header-only integration API follows.",
+      "dependency": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 4,
+      "subject": "W3 router will expose structured directive plan/preview and commit, with exact registry destinations and local HMAC inbox. Please test final integrated native surface and all-swarms atomicity.",
+      "dependency": "dispatch_router.h",
+      "acknowledgement": "requested"
+    }
+  ],
+  "blockers": [],
+  "tests": [],
+  "production_authorized": false
+}
