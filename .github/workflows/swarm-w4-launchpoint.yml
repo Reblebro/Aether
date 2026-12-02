@@ -1,0 +1,46 @@
+name: Launchpoint W4 native installed panel
+on:
+  push:
+    branches: [swarm/aether-dispatch/w4]
+    paths: ['tools/dispatch-panel-witness.py', '.github/workflows/swarm-w4-launchpoint.yml']
+permissions:
+  contents: read
+concurrency:
+  group: aether-w4-launchpoint
+  cancel-in-progress: true
+jobs:
+  native-panel:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a4d544ad94d9518414568a2b27e7daf7e052a397
+          path: product
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth xclip python3-pyatspi at-spi2-core dbus-x11 openbox curl
+      - name: Install actual candidate into isolated home
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/dispatch-install"
+          env -u DISPLAY -u WAYLAND_DISPLAY HOME="$RUNNER_TEMP/dispatch-install" bash product/install-linux.sh
+          sha256sum "$RUNNER_TEMP/dispatch-install/.local/share/aether/aether"
+          cmp product/aether "$RUNNER_TEMP/dispatch-install/.local/share/aether/aether"
+      - name: Independent native installed panel witness
+        run: |
+          set -euo pipefail
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/w4-openbox.log 2>&1 &
+            python3 -u tools/dispatch-panel-witness.py "$RUNNER_TEMP/dispatch-install/.local/share/aether/aether" --output dispatch-panel-witness.json
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dispatch-w4-installed-panel
+          path: dispatch-panel-witness.json
+          if-no-files-found: warn
