@@ -1,0 +1,23 @@
+name: Dispatch W3 portable directive authoring
+on:
+  push:
+    branches: [swarm/aether-dispatch/w3]
+    paths: [tools/naroth_directive_author.py, tools/test_naroth_directive_author.py, .github/workflows/dispatch-w3-author.yml]
+permissions:
+  contents: read
+jobs:
+  author:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_naroth_directive_author
+        working-directory: tools
