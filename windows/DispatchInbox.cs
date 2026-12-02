@@ -140,9 +140,10 @@ internal static class DispatchInbox
         bool created=false;
         try
         {
-            using var stream=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+            using var stream=new FileInfo(path).Create(FileMode.CreateNew,
+                FileSystemRights.Write,FileShare.None,4096,FileOptions.WriteThrough,
+                FileAcl(CurrentSid()));
             created=true;
-            stream.SetAccessControl(FileAcl(CurrentSid()));
             stream.Write(bytes);
             stream.Flush(true);
         }
