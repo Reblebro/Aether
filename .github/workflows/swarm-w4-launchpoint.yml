@@ -31,6 +31,7 @@ jobs:
           env -u DISPLAY -u WAYLAND_DISPLAY HOME="$RUNNER_TEMP/dispatch-install" bash product/install-linux.sh
           sha256sum "$RUNNER_TEMP/dispatch-install/.local/share/aether/aether"
           cmp product/aether "$RUNNER_TEMP/dispatch-install/.local/share/aether/aether"
+          cp "$RUNNER_TEMP/dispatch-install/.local/share/aether/aether" installed-aether-linux-x86_64
       - name: Independent native installed panel witness
         run: |
           set -euo pipefail
@@ -45,4 +46,5 @@ jobs:
           path: |
             dispatch-panel-witness.json
             dispatch-panel-witness.png
+            installed-aether-linux-x86_64
           if-no-files-found: warn

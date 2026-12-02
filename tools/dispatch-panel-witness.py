@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import signal
 import sqlite3
+import statistics
 import subprocess
 import tempfile
 import threading
@@ -243,24 +244,44 @@ def main():
                     if b is not None:
                         return b
             return None
-        def header_click():
-            # Test-only fallback for GTK's client-side titlebar, which may not
-            # appear in the accessibility tree. Exact known compact layout,
-            # isolated fixture window, no product coordinate automation.
+        def main_window():
             x=subprocess.run(["xdotool","search","--onlyvisible","--pid",str(proc.pid)],
                              capture_output=True,text=True,timeout=5)
             windows=[]
             for wid in x.stdout.split():
-                geo=subprocess.check_output(["xdotool","getwindowgeometry","--shell",wid],text=True,timeout=3)
-                data=dict(line.split("=",1) for line in geo.splitlines() if "=" in line)
-                width,height=int(data.get("WIDTH",0)),int(data.get("HEIGHT",0))
-                if width>=800 and height>=400:
-                    windows.append((width*height,wid))
-            require(bool(windows),"no actual main X11 window")
-            wid=max(windows)[1]
+                try:
+                    geo=subprocess.check_output(["xdotool","getwindowgeometry","--shell",wid],
+                                                stderr=subprocess.DEVNULL,text=True,timeout=3)
+                    data=dict(line.split("=",1) for line in geo.splitlines() if "=" in line)
+                    width,height=int(data.get("WIDTH",0)),int(data.get("HEIGHT",0))
+                    if width>=800 and height>=400:
+                        windows.append((width*height,wid))
+                except (subprocess.SubprocessError,ValueError):
+                    continue
+            if proc.poll() is not None:
+                raise RuntimeError("browser exited before main window")
+            return max(windows)[1] if windows else None
+        def header_click():
+            # Test-only fallback for the known compact titlebar layout, never
+            # used by product code or for an actual provider conversation.
+            wid=until(main_window,"actual new main X11 window",30)
             subprocess.run(["xdotool","windowactivate","--sync",wid],check=True,timeout=5)
             subprocess.run(["xdotool","mousemove","--window",wid,"118","26","click","1"],check=True,timeout=5)
             report["test_only_header_click"]=True
+        def shell_idle():
+            # Native browser process only; exclude renderers and test driver.
+            # Short within-process observation, not paired release comparison.
+            samples=[]
+            base=Path("/proc")/str(proc.pid)
+            for i in range(5):
+                tail=(base/"stat").read_text().rsplit(")",1)[1].split()
+                pss=next(int(line.split()[1]) for line in (base/"smaps_rollup").read_text().splitlines() if line.startswith("Pss:"))
+                samples.append((time.monotonic(),int(tail[11])+int(tail[12]),pss,len(list((base/"fd").iterdir()))))
+                if i<4:time.sleep(1)
+            return {"scope":"shell process only, unpaired", "elapsed_seconds":samples[-1][0]-samples[0][0],
+                    "cpu_seconds":(samples[-1][1]-samples[0][1])/os.sysconf("SC_CLK_TCK"),
+                    "median_pss_kib":statistics.median(x[2] for x in samples),
+                    "median_fds":statistics.median(x[3] for x in samples)}
         def open_panel():
             b=toolbar()
             if b is not None:
@@ -275,6 +296,7 @@ def main():
             proc = launch()
             until(receipt_count, "local draft ready", 30)
             inspect_draft()
+            report["shell_before_queue"]=shell_idle()
             # Clipboard sentinel is entirely synthetic and never contains owner information.
             sentinel = b"w4-local-clipboard-unchanged"
             subprocess.run(["xclip", "-selection", "clipboard", "-in"], input=sentinel, check=True, timeout=5,
@@ -376,18 +398,25 @@ def main():
             inspect_draft()
             require(subprocess.check_output(["xclip","-selection","clipboard","-out"],timeout=5)==sentinel,
                     "clipboard overwritten by import/control")
+            report.update(draft_preserved=True,attachment_preserved=True,clipboard_preserved=True,emergency_stop_persisted=True,prompt_maker_persisted=True,structured_preview_cancelled_without_queue=True)
+            report["shell_after_queue"]=shell_idle()
             # Force process interruption after all UI actions. No direct DB writes.
             os.killpg(proc.pid, signal.SIGKILL);proc.wait(5);proc=None
+            old=receipt_count()
             proc=launch()
+            until(main_window,"restarted browser main window",30)
+            until(lambda:receipt_count()>old,"restarted local fixture",30)
             panel=open_panel()
             require(rows(db,"SELECT count(*) FROM workers")==[(48,)] and rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(total-1,)],
                     "restart lost queue")
             require(rows(db,"SELECT value FROM settings WHERE key='stopped'")==[("1",)],"restart lost stop")
+            report["restart_persistence"]=True
             close_panel(panel)
             stop(proc);proc=None
             before=db_digest(db)
             old=receipt_count()
             proc=launch(private=True)
+            until(main_window,"private browser main window",30)
             until(lambda: receipt_count()>old,"private local fixture",30)
             require(toolbar() is None,"Dispatch visible in private mode")
             header_click();time.sleep(.5)
