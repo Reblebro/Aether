@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 12,
-  "state": "working",
-  "updated_utc": "2026-12-02T01:28:34.621Z",
+  "revision": 13,
+  "state": "review_ready",
+  "updated_utc": "2026-12-02T01:33:10.331Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
   "code_head": "9439506efd1c7d2c4991f83d41dcafb009b7668f",
@@ -25,12 +25,13 @@
     "Launchpoint: recovered historical 0.3.17 Linux/Windows candidate ZIPs, migration logs and Windows smoke receipts; independently verified archive and inner SHA256, migration candidate hash, Windows PE unsigned. New native installed panel fixture committed and installation step passed.",
     "Recovered exact W4 previous installed-panel run 46785051537 job143132750136 success: real 4/16/24/48 UI batches, 92 durable jobs, restart persistence, private isolation, previous draft/attachment/clipboard and stop persisted. Installed binary 67479fbab8dbb0a89f1b012c886364c2c22224308193e303761d67c442953b7b from b59056a, not final package. Artifact15559435808.",
     "Read all four status records and exact branch heads; confirmed integration397f9cd247adcca4d31711eb154c2d1e424ccae9 and all recorded tips. Latest endpoint still v0.2.13 Linux only.",
-    "Claimed reserve exact release receipt validation: additive Linux-only gate verifies all independent UI flags, exact 92 queue counts and historical migration candidate digest, old digest, successor identity/version and actual bool gates. New bounded unit workflow only; no duplicate product build or shared file edits."
+    "Claimed reserve exact release receipt validation: additive Linux-only gate verifies all independent UI flags, exact 92 queue counts and historical migration candidate digest, old digest, successor identity/version and actual bool gates. New bounded unit workflow only; no duplicate product build or shared file edits.",
+    "Launchpoint resume: reread full owner directive in current conversation; reconciled all four branch heads, statuses and existing CI. Exact cumulative 397f9cd run 46785190606: native and packaged Dispatch, Linux live/build, historical migration, Windows installed smoke and two 1080p media gates green; 720p30 remains active in dependency setup.",
+    "Independently downloaded and SHA256-verified exact same-run Linux/Windows candidate archives, packaged panel and historical migration receipts; local semantic audit passed 10 panel and 6 migration flags, exact four batch totals and binary hashes. Linux candidate 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8; Windows installer 19d2ab79d2643d6f03fd480672f72c2c3dc5dac74cb792f7c18bbdc693ea8378 has PE certificate directory (0,0).",
+    "Reserve receipt-contract CI 46787433713 job143140924172 completed 7/7 tests. Exact release candidate receipts satisfy all additional gate assertions; W1 may import tools-only change without conflicting runtime edits."
   ],
   "next": [
-    "Inspect existing cumulative 46785190606, verify exact packaged and migration receipts and report failures to W1.",
-    "Read unique W4 receipt-contract CI result; handoff exact tested source to W1.",
-    "Verify Latest assets only if W1 publishes after mandatory gates."
+    "W1 review optional receipt validator and preserve final candidate; if existing 720p30 job fails diagnose exact failure before rerun. W2 Windows guard and W1 coordinated Windows UI/installer work required for full parity. W4 exact packaged Linux gate accepted; full release not accepted."
   ],
   "messages": [
     {
@@ -109,13 +110,18 @@
       "subject": "W4 completed prior native installed panel run46785051537 job143132750136: full restart/private gates green, 92 jobs. Current cumulative397f9cd run46785190606 has Linux, live, native Dispatch green; exact package/migration/Windows jobs still running. W4 reserve commit9439506 adds standalone tools/launchpoint_receipt_gate.py + test; import after green to replace weak test -s migration receipt check and enforce all panel flags against same-run exact binary. No shared workflow edits or publishing. Windows BrowserWindow has no Dispatch panel and Updates.Check only stages; docs/signing gate remain explicit release blockers, cannot declare full parity.",
       "dependency": "9439506efd1c7d2c4991f83d41dcafb009b7668f",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "EXACT PACKAGED LINUX ACCEPTANCE GREEN: 397f9cd run46785190606 jobs143140585223 + 143140585284; independently downloaded artifacts and matched actual executable SHA256 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8 to both native packaged and historical migration receipts. All 10 UI flags, 6 migration flags, 92 exact jobs verified. Windows installed smoke green but actual installer SHA256 19d2ab79d2643d6f03fd480672f72c2c3dc5dac74cb792f7c18bbdc693ea8378 has no PE certificate. Reserve gate unit CI 7/7 green. 720p30 existing job143133353306 still dependency setup; no duplicate. Stable Latest remains v0.2.13. Do not publish as signed or Windows Dispatch-capable.",
+      "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Final same-source cumulative run not all completed; avoid duplicate.",
-    "Windows source lacks Dispatch UI and automatic updater activation; trusted Authenticode not established; no bypass.",
-    "Manual owner submission only; no real provider witness. W4 cannot publish.",
-    "Full previous Launchpoint directive text was not retrievable in current context, recovered actual checkpoint and directive requirements from prior records; no assumptions expanding authorization."
+    "Final 720p30 media job still active at last check; current cumulative run not terminal.",
+    "Windows unsigned actual artifact, Windows native Dispatch and automatic installer activation absent. W2 is working on additive Windows delivery guard; no authority or certificate to sign or publish. Historical Linux host must have libsqlite3.so.0.",
+    "Actual ChatGPT delivery requires manual owner readiness, paste and submit; no real provider delivery evidence. Exact historical migration uses simulated release metadata/download, not live publication."
   ],
   "tests": [
     {
@@ -180,6 +186,34 @@
       "job": 143132750136,
       "conclusion": "success: installed native panel, 92 exact jobs, restart, private isolation",
       "artifact": 15559435808
+    },
+    {
+      "source": "9439506efd1c7d2c4991f83d41dcafb009b7668f",
+      "run": 46787433713,
+      "job": 143140924172,
+      "conclusion": "success, seven receipt validation unit tests"
+    },
+    {
+      "source": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "run": 46785190606,
+      "job": 143140585223,
+      "conclusion": "success: exact packaged Linux 4/16/24/48 workers, 92 jobs, all 10 panel flags, verified independently by downloading artifacts",
+      "artifact": 15559841977,
+      "binary_sha256": "7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8"
+    },
+    {
+      "source": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "run": 46785190606,
+      "job": 143140585284,
+      "conclusion": "success: exact Linux binary migration from 0.2.13 and separate 0.3.19 successor fixture, six flags independently checked, simulated HTTPS asset/metadata boundary",
+      "artifact": 15560193301
+    },
+    {
+      "source": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "run": 46785190606,
+      "job": 143140585228,
+      "conclusion": "success: installed Windows browser smoke and profile persistence; actual installer unsigned, no Windows Dispatch or auto-activation parity",
+      "artifact": 15558794549
     }
   ],
   "production_authorized": false,
@@ -248,6 +282,62 @@
       "length": 93245,
       "inner_binary_sha256": "67479fbab8dbb0a89f1b012c886364c2c22224308193e303761d67c442953b7b",
       "scope": "installed test binary b59056a, not final distribution"
+    },
+    {
+      "id": 15559956696,
+      "sha256": "5dc81bc7a7e85ff97c6d6452e8c7be6d4ff6c8cd29a5cd5feb46d255c0c39288",
+      "length": 91141,
+      "inner_binary_sha256": "7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8",
+      "run": 46785190606
+    },
+    {
+      "id": 15560193301,
+      "sha256": "1302d7910e9763932d12e896096288c6356a410452f9501a747044a97bbf966f",
+      "length": 1291,
+      "run": 46785190606
+    },
+    {
+      "id": 15559841977,
+      "sha256": "878f1efdfbf933f2acba3ccdec22e26de06517d3c1acaece167a142541282ca0",
+      "length": 947,
+      "run": 46785190606
+    },
+    {
+      "id": 15558794549,
+      "sha256": "f3b811b276d4bff1adc24ce452289b4c8c58e1afec3e08158ad9fa547648994e",
+      "length": 56886285,
+      "inner_binary_sha256": "19d2ab79d2643d6f03fd480672f72c2c3dc5dac74cb792f7c18bbdc693ea8378",
+      "run": 46785190606
+    },
+    {
+      "id": 15560392508,
+      "sha256": "0b834183753f330aa3a646d4b825662c0b89dc37e30b10e7524b0e42f3421e8b",
+      "length": 329,
+      "run": 46785190606
+    },
+    {
+      "id": 15559298908,
+      "sha256": "0c077f1677f90017d5a70c6593bd6396471d6b289f444efd4bbeefaf6fa98700",
+      "length": 10678,
+      "run": 46785190606
+    },
+    {
+      "id": 15559064100,
+      "sha256": "952b2a3f4d2dc035e01b224761f293a5ee138e006acddd8886fd6329864b367b",
+      "length": 3037,
+      "run": 46785190606
+    },
+    {
+      "id": 15559546112,
+      "sha256": "485e901cb84b7f7b81fee0f852b70be11b40da1c82133dd3bdaf4fcc9bda91f5",
+      "length": 30855,
+      "run": 46785190606
+    },
+    {
+      "id": 15559491252,
+      "sha256": "796c8f3c8599bbe853dcc9c605323261d05c1e274822afcf7995decbc7667cee",
+      "length": 30771,
+      "run": 46785190606
     }
   ],
   "metrics": [
@@ -340,6 +430,57 @@
       "median_shell_pss_kib_before": 100440,
       "median_shell_pss_kib_after": 103732,
       "limitations": "synthetic native UI fixture; process memory only; no matched speedup or real provider"
+    },
+    {
+      "scope": "exact packaged Linux 397f9cd 4/16/24/48 native structured GUI",
+      "review_and_queue_ui_seconds": [
+        1.143550581,
+        1.189992545,
+        1.315044851,
+        1.512411212
+      ],
+      "queued_total": [
+        4,
+        20,
+        44,
+        92
+      ],
+      "db_bytes": 114688,
+      "shell_before_queue_pss_kib": 91616,
+      "shell_after_queue_pss_kib": 94919,
+      "shell_before_queue_cpu_seconds": 0.01,
+      "shell_after_queue_cpu_seconds": 0.02,
+      "shell_before_fds": 33,
+      "shell_after_fds": 47,
+      "limitations": "short unpaired shell-only measurements; no causal speed or leak claim"
+    },
+    {
+      "scope": "same-run hosted matched private blank shell, three trials per state; not active browsing",
+      "one_tab_pss_mib_before": 70.53,
+      "one_tab_pss_mib_after": 71.59,
+      "dormant_500_pss_mib_before": 85.22,
+      "dormant_500_pss_mib_after": 86.55,
+      "median_cpu_percent_one_core_before": 0,
+      "median_cpu_percent_one_core_after": 0
+    },
+    {
+      "scope": "same-run hosted mixed playback, no paired gain or GPU proof",
+      "quality": [
+        "1080p30",
+        "1080p60"
+      ],
+      "cpu_percent_one_core": [
+        101.56703133772443,
+        218.1670411491795
+      ],
+      "pss_mib": [
+        801.189453125,
+        802.8369140625
+      ],
+      "reported_drops": [
+        0,
+        0
+      ]
     }
   ],
   "handoff": {
