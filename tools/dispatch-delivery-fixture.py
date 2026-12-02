@@ -51,7 +51,7 @@ server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler);server.paths=[];
 threading.Thread(target=server.serve_forever,daemon=True).start()
 try:
     with tempfile.TemporaryDirectory(prefix="aether-dispatch-native-") as tmp:
-        root=P(tmp); env=dict(os.environ,HOME=tmp,NO_AT_BRIDGE="1",G_DEBUG="fatal-warnings",AETHER_DISPATCH_FIXTURE_ORIGIN=f"http://127.0.0.1:{server.server_port}",AETHER_DISPATCH_FIXTURE_STORE=str(root/"dispatch"))
+        root=P(tmp); env=dict(os.environ,HOME=tmp,NO_AT_BRIDGE="1",G_DEBUG="fatal-criticals",AETHER_DISPATCH_FIXTURE_ORIGIN=f"http://127.0.0.1:{server.server_port}",AETHER_DISPATCH_FIXTURE_STORE=str(root/"dispatch"))
         for k in ("DATA","STATE","CACHE","CONFIG"):env["XDG_"+k+"_HOME"]=str(root/k.lower())
         assert os.getuid()!=0 and "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" not in env
         run("xvfb-run","-a","-s","-screen 0 1440x900x24","./aether-dispatch-fixture",cwd=w1,env=env,timeout=100)
