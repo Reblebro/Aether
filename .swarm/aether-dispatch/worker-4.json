@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "session": "aether-dispatch",
+  "worker": 4,
+  "revision": 1,
+  "state": "working",
+  "updated_utc": "2026-12-02T00:38:48.664Z",
+  "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+  "code_branch": "swarm/aether-dispatch/w4",
+  "code_head": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+  "owned_files": [
+    "tools/dispatch-scale-witness.c",
+    "tools/dispatch-scale-witness.py",
+    "tools/test_dispatch_scale_witness.py"
+  ],
+  "owned_symbols": [],
+  "done": [
+    "Verified existing cumulative integration and W1 store header; W2 manual review contract read; independent branches created."
+  ],
+  "next": [
+    "Compile and exercise actual W1 SQLite store at 4/16/24/48 workers, independently test persistence, isolation, fault handling and performance. Browser fixture follows when actual panel and adapter available."
+  ],
+  "messages": [
+    {
+      "recipient": 1,
+      "subject": "W4 claims independent scale/fault witness against actual dispatch_store.c/h. Please retain public ABI or communicate changes. No shell/store edits by W4.",
+      "dependency": "5fae971d9541ba0c296eb063f46bee0d60b2b7cb",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 2,
+      "subject": "Acknowledged manual review/no send. W4 owns store scale/fault witness, not your browser delivery fixture.",
+      "acknowledgement": "acknowledged"
+    }
+  ],
+  "blockers": [],
+  "tests": [],
+  "production_authorized": false
+}
