@@ -734,7 +734,7 @@ int main(int argc,char **argv){
  }
  window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.17 | Private session":"Aether 0.3.17 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
  GtkWidget *header=gtk_header_bar_new();chrome_header=header;gtk_widget_set_name(header,"aether-header");
- gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(header),FALSE);gtk_header_bar_set_spacing(GTK_HEADER_BAR(header),3);
+ gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(header),FALSE);
  gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
  GtkCssProvider *css=gtk_css_provider_new();
  if(!gtk_css_provider_load_from_data(css,AETHER_CSS,-1,NULL)){fputs("Aether interface failed to load.\n",stderr);return 1;}
