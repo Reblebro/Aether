@@ -34,7 +34,7 @@ a.addEventListener('change',()=>changes++);
 document.querySelector('#send').onclick=()=>sends++;
 function emit(){fetch('/receipt',{method:'POST',body:JSON.stringify({
 draft:d.value===expected,attachment:a.files.length===1&&a.files[0].name==='unsent.txt'&&a.files[0].size===13,
-changes,sends})}).catch(()=>{});}
+changes,sends,viewport:[innerWidth,innerHeight],dpr:devicePixelRatio})}).catch(()=>{});}
 emit();setInterval(emit,500);
 </script>"""
 BODY = "Local synthetic directive\nPreserve exact formatting.\nUnicode: \u2603 \U0001f680\n"
@@ -197,7 +197,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("binary", type=Path)
     ap.add_argument("--output", type=Path, default=Path("dispatch-panel-witness.json"))
+    ap.add_argument("--compact", action="store_true", help="require accessible new compact toolbar and <=72 logical pixels")
+    ap.add_argument("--geometry-only", action="store_true", help="independent compact normal/private geometry and trigger test")
     args = ap.parse_args()
+    require(not args.geometry_only or args.compact,"geometry-only requires compact mode")
     require(os.getuid() != 0, "ordinary user required")
     binary = args.binary.resolve(strict=True)
     report = {"schema": 1, "scope": "actual installed GTK browser, local draft fixture, no provider delivery",
@@ -235,11 +238,11 @@ def main():
         def inspect_draft():
             with server.lock:
                 data = list(server.receipts)
-            require(data and all(r == {"draft": True, "attachment": True, "changes": 0, "sends": 0} for r in data),
+            require(data and all(all(r.get(k)==v for k,v in {"draft": True, "attachment": True, "changes": 0, "sends": 0}.items()) for r in data),
                     "local draft/attachment modified or sent")
         def toolbar():
             for w in tops():
-                if visible(w):
+                if visible(w) or args.compact:
                     b = button(w, "Dispatch")
                     if b is not None:
                         return b
@@ -261,6 +264,30 @@ def main():
             if proc.poll() is not None:
                 raise RuntimeError("browser exited before main window")
             return max(windows)[1] if windows else None
+        def geometry():
+            wid=until(main_window,"actual main native window",30)
+            text=subprocess.check_output(["xdotool","getwindowgeometry","--shell",wid],text=True,timeout=5)
+            geo=dict(a.split("=",1) for a in text.splitlines() if "=" in a)
+            with server.lock:r=server.receipts[-1]
+            dpr=r["dpr"];width,height=map(int,(geo["WIDTH"],geo["HEIGHT"]))
+            require(isinstance(dpr,(int,float)) and .5<=dpr<=4,"invalid display scale")
+            vp=r["viewport"]
+            result={"x11_client_pixels":[width,height],"content_css_pixels":vp,"device_pixel_ratio":dpr,
+                    "noncontent_logical_pixels":height/dpr-vp[1],
+                    "horizontal_noncontent_logical_pixels":width/dpr-vp[0]}
+            return result
+        def geometry_gate(label):
+            # Use settled successive page receipts and X11 client geometry,
+            # not internal self-test allocation or a screenshot guess.
+            def measured():
+                g=geometry()
+                return g if 0<=g["noncontent_logical_pixels"]<=72 and 0<=g["horizontal_noncontent_logical_pixels"]<=24 else None
+            try:g=until(measured,label+" <=72 logical pixel client geometry",12)
+            except RuntimeError:
+                report.setdefault("geometry",{})[label]=geometry()
+                raise
+            report.setdefault("geometry",{})[label]=g
+            return g
         def header_click():
             # Test-only fallback for the known compact titlebar layout, never
             # used by product code or for an actual provider conversation.
@@ -283,11 +310,12 @@ def main():
                     "median_pss_kib":statistics.median(x[2] for x in samples),
                     "median_fds":statistics.median(x[3] for x in samples)}
         def open_panel():
-            b=toolbar()
-            if b is not None:
-                click(b)
+            if args.compact:
+                click(until(toolbar,"accessible compact Dispatch trigger",15))
             else:
-                header_click()
+                b=toolbar()
+                if b is not None:click(b)
+                else:header_click()
             return dialog("Naroth.Dispatch")
         def close_panel(panel):
             press(panel, "Close")
@@ -296,137 +324,163 @@ def main():
             proc = launch()
             until(receipt_count, "local draft ready", 30)
             inspect_draft()
+            if args.compact:
+                geometry_gate("normal")
+                wid=until(main_window,"normal window")
+                subprocess.run(["xdotool","windowactivate","--sync",wid,"key","alt+F10"],check=True,timeout=5)
+                time.sleep(1)
+                geometry_gate("maximized")
+                subprocess.run(["xdotool","key","alt+F10"],check=True,timeout=5)
+                time.sleep(1)
+                geometry_gate("restored")
             report["shell_before_queue"]=shell_idle()
-            # Clipboard sentinel is entirely synthetic and never contains owner information.
-            sentinel = b"w4-local-clipboard-unchanged"
-            subprocess.run(["xclip", "-selection", "clipboard", "-in"], input=sentinel, check=True, timeout=5,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            panel = open_panel()
-            require(button(panel,"Structured directive") is not None,"structured router not integrated")
-            press(panel,"Register Prompt Maker")
-            child=dialog("Register Prompt Maker")
-            set_fields(child,["https://chatgpt.com/c/w4-prompt-maker"])
-            press(child,"Save")
-            until(lambda:rows(db,"SELECT value FROM settings WHERE key='prompt_maker'")==[("https://chatgpt.com/c/w4-prompt-maker",)],"prompt maker persisted")
-            until(lambda:not named_window("Register Prompt Maker"),"maker closed")
-            started=time.monotonic()
-            total=0
-            def notice(fragment):
-                def find():
-                    for w in tops():
-                        if w.getRole() not in (pyatspi.ROLE_DIALOG,pyatspi.ROLE_ALERT):
-                            continue
-                        if button(w,"Close") and any(fragment in (n.name or "") for n in walk(w)):
-                            return w
-                    return None
-                w=until(find,"native result notice "+fragment)
-                press(w,"Close")
-                until(lambda:not find(),"result notice closed")
-            def structured(envelope, approve=True, duplicate=False):
-                press(panel,"Structured directive")
-                gateway=dialog("Naroth.Dispatch directive gateway")
-                set_fields(gateway,[envelope])
-                press(gateway,"Preview pasted directive")
-                preview=dialog("Review routed directive")
-                old=rows(db,"SELECT count(*) FROM jobs")
-                require(old==[(total,)],"preview wrote jobs before approval")
-                press(preview,"Queue for review" if approve else "Cancel")
-                until(lambda:not named_window("Review routed directive"),"preview closed")
-                if approve and not duplicate:
-                    notice("Directive queued for individual owner review")
-                    until(lambda:not named_window("Naroth.Dispatch directive gateway"),"gateway closed")
+            if args.geometry_only:
+                panel=open_panel();close_panel(panel)
+                stop(proc);proc=None
+                before=db_digest(db)
+                old=receipt_count()
+                proc=launch(private=True)
+                until(main_window,"private browser window",30)
+                until(lambda:receipt_count()>old,"private local fixture",30)
+                require(toolbar() is None,"Dispatch visible in private mode")
+                geometry_gate("private")
+                require(db_digest(db)==before,"private browser changed Dispatch store")
+                inspect_draft()
+                report.update(status="passed",geometry_only=True,compact_trigger=True,private_isolation=True)
+            else:
+                # Clipboard sentinel is entirely synthetic and never contains owner information.
+                sentinel = b"w4-local-clipboard-unchanged"
+                subprocess.run(["xclip", "-selection", "clipboard", "-in"], input=sentinel, check=True, timeout=5,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                panel = open_panel()
+                require(button(panel,"Structured directive") is not None,"structured router not integrated")
+                press(panel,"Register Prompt Maker")
+                child=dialog("Register Prompt Maker")
+                set_fields(child,["https://chatgpt.com/c/w4-prompt-maker"])
+                press(child,"Save")
+                until(lambda:rows(db,"SELECT value FROM settings WHERE key='prompt_maker'")==[("https://chatgpt.com/c/w4-prompt-maker",)],"prompt maker persisted")
+                until(lambda:not named_window("Register Prompt Maker"),"maker closed")
+                started=time.monotonic()
+                total=0
+                def notice(fragment):
+                    def find():
+                        for w in tops():
+                            if w.getRole() not in (pyatspi.ROLE_DIALOG,pyatspi.ROLE_ALERT):
+                                continue
+                            if button(w,"Close") and any(fragment in (n.name or "") for n in walk(w)):
+                                return w
+                        return None
+                    w=until(find,"native result notice "+fragment)
+                    press(w,"Close")
+                    until(lambda:not find(),"result notice closed")
+                def structured(envelope, approve=True, duplicate=False):
+                    press(panel,"Structured directive")
+                    gateway=dialog("Naroth.Dispatch directive gateway")
+                    set_fields(gateway,[envelope])
+                    press(gateway,"Preview pasted directive")
+                    preview=dialog("Review routed directive")
+                    old=rows(db,"SELECT count(*) FROM jobs")
+                    require(old==[(total,)],"preview wrote jobs before approval")
+                    press(preview,"Queue for review" if approve else "Cancel")
+                    until(lambda:not named_window("Review routed directive"),"preview closed")
+                    if approve and not duplicate:
+                        notice("Directive queued for individual owner review")
+                        until(lambda:not named_window("Naroth.Dispatch directive gateway"),"gateway closed")
+                    else:
+                        if duplicate:
+                            notice("duplicate")
+                        press(gateway,"Close")
+                        until(lambda:not named_window("Naroth.Dispatch directive gateway"),"gateway cancelled")
+                for p,project in enumerate(PROJECTS):
+                    for w in range(1,5):
+                        report["last_registration"]={"project":project,"worker":w}
+                        press(panel,"Register worker")
+                        child=dialog("Register worker")
+                        address=f"https://chatgpt.com/c/w4-fixture-{p}-{w}"
+                        set_fields(child,[project,str(w),address])
+                        press(child,"Save")
+                        until(lambda:rows(db,"SELECT url FROM workers WHERE project=? AND worker=?",(project,w))==[(address,)],"registered worker")
+                        until(lambda:not named_window("Register worker"),"registration closed")
+                    n=(p+1)*4
+                    require(rows(db,"SELECT count(DISTINCT url),count(*) FROM workers")==[(n,n)],"cross-project registration mismatch")
+                    if n not in (4,16,24,48):
+                        continue
+                    directive=f"w4-structured-{n}"
+                    command="Run Naroth Swarm" if n==4 else "Run all swarms"
+                    envelope=f"AETHER-DIRECTIVE/1\nCommand: {command}\nID: {directive}\n\n{BODY}"
+                    if n==4:
+                        structured(envelope,False)
+                        require(rows(db,"SELECT count(*) FROM jobs")==[(0,)],"cancelled preview wrote queue")
+                    prepare=time.monotonic()
+                    structured(envelope)
+                    expected=sorted((pr,w,f"https://chatgpt.com/c/w4-fixture-{idx}-{w}","normal",
+                                     f"Project: {pr}\nWorker {w}\nDirective: {directive}\n\n{BODY}","queued")
+                                    for idx,pr in enumerate(PROJECTS[:p+1]) for w in range(1,5))
+                    sql="SELECT j.project,j.worker,j.url,j.profile,j.body,j.state FROM jobs j JOIN batches b ON j.batch=b.id WHERE b.directive=? ORDER BY j.project,j.worker"
+                    until(lambda:rows(db,sql,(directive,))==expected,"exact structured all-project queue")
+                    total+=n
+                    require(rows(db,"SELECT count(*) FROM jobs")==[(total,)],"unexpected queue count")
+                    report["counts"].append({"workers":n,"queued_this_batch":n,"queued_total":total,
+                                              "elapsed_ui_seconds":time.monotonic()-started,
+                                              "review_and_queue_ui_seconds":time.monotonic()-prepare,
+                                              "db_bytes":db.stat().st_size,"status":"passed"})
+                    print(json.dumps(report["counts"][-1]),flush=True)
+                    if n==4:
+                        structured(envelope,duplicate=True)
+                        require(rows(db,"SELECT count(*) FROM jobs")==[(total,)],"duplicate import wrote queue")
+                        report["duplicate_rejected"]=True
+                report.pop("last_registration",None)
+                press(panel, "Pause all")
+                until(lambda: rows(db,"SELECT value FROM settings WHERE key='paused'")==[("1",)],"pause persisted")
+                press(panel, "Resume all")
+                until(lambda: rows(db,"SELECT value FROM settings WHERE key='paused'")==[("0",)],"resume persisted")
+                # Select the latest actual GTK queue row and cancel it.
+                latest=rows(db,"SELECT id FROM jobs ORDER BY rowid DESC LIMIT 1")[0][0]
+                tree=until(lambda:next((n for n in walk(panel) if n.getRole() in (pyatspi.ROLE_TREE_TABLE,pyatspi.ROLE_TABLE) and visible(n)),None),"native queue tree")
+                first=tree.queryTable().getAccessibleAt(0,0)
+                click(first)
+                press(panel,"Cancel selected")
+                until(lambda:rows(db,"SELECT state FROM jobs WHERE id=?",(latest,))==[("cancelled",)],"native cancellation")
+                report["cancelled_one"]=True
+                press(panel, "Emergency stop")
+                until(lambda: rows(db,"SELECT value FROM settings WHERE key='stopped'")==[("1",)],"stop persisted")
+                require(rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(total-1,)],"unexpected queue transition")
+                close_panel(panel)
+                inspect_draft()
+                require(subprocess.check_output(["xclip","-selection","clipboard","-out"],timeout=5)==sentinel,
+                        "clipboard overwritten by import/control")
+                report.update(draft_preserved=True,attachment_preserved=True,clipboard_preserved=True,emergency_stop_persisted=True,prompt_maker_persisted=True,structured_preview_cancelled_without_queue=True)
+                report["shell_after_queue"]=shell_idle()
+                # Force process interruption after all UI actions. No direct DB writes.
+                os.killpg(proc.pid, signal.SIGKILL);proc.wait(5);proc=None
+                old=receipt_count()
+                proc=launch()
+                until(main_window,"restarted browser main window",30)
+                until(lambda:receipt_count()>old,"restarted local fixture",30)
+                panel=open_panel()
+                require(rows(db,"SELECT count(*) FROM workers")==[(48,)] and rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(total-1,)],
+                        "restart lost queue")
+                require(rows(db,"SELECT value FROM settings WHERE key='stopped'")==[("1",)],"restart lost stop")
+                report["restart_persistence"]=True
+                close_panel(panel)
+                stop(proc);proc=None
+                before=db_digest(db)
+                old=receipt_count()
+                proc=launch(private=True)
+                until(main_window,"private browser main window",30)
+                until(lambda: receipt_count()>old,"private local fixture",30)
+                require(toolbar() is None,"Dispatch visible in private mode")
+                if args.compact:
+                    geometry_gate("private")
                 else:
-                    if duplicate:
-                        notice("duplicate")
-                    press(gateway,"Close")
-                    until(lambda:not named_window("Naroth.Dispatch directive gateway"),"gateway cancelled")
-            for p,project in enumerate(PROJECTS):
-                for w in range(1,5):
-                    report["last_registration"]={"project":project,"worker":w}
-                    press(panel,"Register worker")
-                    child=dialog("Register worker")
-                    address=f"https://chatgpt.com/c/w4-fixture-{p}-{w}"
-                    set_fields(child,[project,str(w),address])
-                    press(child,"Save")
-                    until(lambda:rows(db,"SELECT url FROM workers WHERE project=? AND worker=?",(project,w))==[(address,)],"registered worker")
-                    until(lambda:not named_window("Register worker"),"registration closed")
-                n=(p+1)*4
-                require(rows(db,"SELECT count(DISTINCT url),count(*) FROM workers")==[(n,n)],"cross-project registration mismatch")
-                if n not in (4,16,24,48):
-                    continue
-                directive=f"w4-structured-{n}"
-                command="Run Naroth Swarm" if n==4 else "Run all swarms"
-                envelope=f"AETHER-DIRECTIVE/1\nCommand: {command}\nID: {directive}\n\n{BODY}"
-                if n==4:
-                    structured(envelope,False)
-                    require(rows(db,"SELECT count(*) FROM jobs")==[(0,)],"cancelled preview wrote queue")
-                prepare=time.monotonic()
-                structured(envelope)
-                expected=sorted((pr,w,f"https://chatgpt.com/c/w4-fixture-{idx}-{w}","normal",
-                                 f"Project: {pr}\nWorker {w}\nDirective: {directive}\n\n{BODY}","queued")
-                                for idx,pr in enumerate(PROJECTS[:p+1]) for w in range(1,5))
-                sql="SELECT j.project,j.worker,j.url,j.profile,j.body,j.state FROM jobs j JOIN batches b ON j.batch=b.id WHERE b.directive=? ORDER BY j.project,j.worker"
-                until(lambda:rows(db,sql,(directive,))==expected,"exact structured all-project queue")
-                total+=n
-                require(rows(db,"SELECT count(*) FROM jobs")==[(total,)],"unexpected queue count")
-                report["counts"].append({"workers":n,"queued_this_batch":n,"queued_total":total,
-                                          "elapsed_ui_seconds":time.monotonic()-started,
-                                          "review_and_queue_ui_seconds":time.monotonic()-prepare,
-                                          "db_bytes":db.stat().st_size,"status":"passed"})
-                print(json.dumps(report["counts"][-1]),flush=True)
-                if n==4:
-                    structured(envelope,duplicate=True)
-                    require(rows(db,"SELECT count(*) FROM jobs")==[(total,)],"duplicate import wrote queue")
-                    report["duplicate_rejected"]=True
-            report.pop("last_registration",None)
-            press(panel, "Pause all")
-            until(lambda: rows(db,"SELECT value FROM settings WHERE key='paused'")==[("1",)],"pause persisted")
-            press(panel, "Resume all")
-            until(lambda: rows(db,"SELECT value FROM settings WHERE key='paused'")==[("0",)],"resume persisted")
-            # Select the latest actual GTK queue row and cancel it.
-            latest=rows(db,"SELECT id FROM jobs ORDER BY rowid DESC LIMIT 1")[0][0]
-            tree=until(lambda:next((n for n in walk(panel) if n.getRole() in (pyatspi.ROLE_TREE_TABLE,pyatspi.ROLE_TABLE) and visible(n)),None),"native queue tree")
-            first=tree.queryTable().getAccessibleAt(0,0)
-            click(first)
-            press(panel,"Cancel selected")
-            until(lambda:rows(db,"SELECT state FROM jobs WHERE id=?",(latest,))==[("cancelled",)],"native cancellation")
-            report["cancelled_one"]=True
-            press(panel, "Emergency stop")
-            until(lambda: rows(db,"SELECT value FROM settings WHERE key='stopped'")==[("1",)],"stop persisted")
-            require(rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(total-1,)],"unexpected queue transition")
-            close_panel(panel)
-            inspect_draft()
-            require(subprocess.check_output(["xclip","-selection","clipboard","-out"],timeout=5)==sentinel,
-                    "clipboard overwritten by import/control")
-            report.update(draft_preserved=True,attachment_preserved=True,clipboard_preserved=True,emergency_stop_persisted=True,prompt_maker_persisted=True,structured_preview_cancelled_without_queue=True)
-            report["shell_after_queue"]=shell_idle()
-            # Force process interruption after all UI actions. No direct DB writes.
-            os.killpg(proc.pid, signal.SIGKILL);proc.wait(5);proc=None
-            old=receipt_count()
-            proc=launch()
-            until(main_window,"restarted browser main window",30)
-            until(lambda:receipt_count()>old,"restarted local fixture",30)
-            panel=open_panel()
-            require(rows(db,"SELECT count(*) FROM workers")==[(48,)] and rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(total-1,)],
-                    "restart lost queue")
-            require(rows(db,"SELECT value FROM settings WHERE key='stopped'")==[("1",)],"restart lost stop")
-            report["restart_persistence"]=True
-            close_panel(panel)
-            stop(proc);proc=None
-            before=db_digest(db)
-            old=receipt_count()
-            proc=launch(private=True)
-            until(main_window,"private browser main window",30)
-            until(lambda: receipt_count()>old,"private local fixture",30)
-            require(toolbar() is None,"Dispatch visible in private mode")
-            header_click();time.sleep(.5)
-            require(not named_window("Naroth.Dispatch"),"private header opened Dispatch")
-            require(db_digest(db)==before,"private browser changed Dispatch store")
-            inspect_draft()
-            report.update(status="passed", draft_preserved=True, attachment_preserved=True, clipboard_preserved=True,
-                          restart_persistence=True, private_isolation=True, emergency_stop_persisted=True,
-                          prompt_maker_persisted=True, structured_preview_cancelled_without_queue=True,
-                          limitations="No provider page opened, no delivery or review claim exercised; busy/unknown delivery and exact destination adapter require separate native fixture.")
+                    header_click();time.sleep(.5)
+                    require(not named_window("Naroth.Dispatch"),"private header opened Dispatch")
+                require(db_digest(db)==before,"private browser changed Dispatch store")
+                inspect_draft()
+                report.update(status="passed", draft_preserved=True, attachment_preserved=True, clipboard_preserved=True,
+                              restart_persistence=True, private_isolation=True, emergency_stop_persisted=True,
+                              prompt_maker_persisted=True, structured_preview_cancelled_without_queue=True,
+                              limitations="No provider page opened, no delivery or review claim exercised; busy/unknown delivery and exact destination adapter require separate native fixture.")
         except Exception as exc:
             report["error"]=str(exc)
             report["browser_exit_code"] = proc.poll() if proc is not None else None
