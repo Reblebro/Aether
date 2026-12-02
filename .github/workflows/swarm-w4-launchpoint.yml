@@ -1,8 +1,6 @@
 name: Launchpoint W4 native installed panel
 on:
-  push:
-    branches: [swarm/aether-dispatch/w4]
-    paths: ['tools/dispatch-panel-witness.py', '.github/workflows/swarm-w4-launchpoint.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:

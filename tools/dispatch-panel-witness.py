@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import secrets
 import sqlite3
 import statistics
 import subprocess
@@ -208,7 +209,8 @@ def main():
               "counts": [], "status": "failed"}
     with tempfile.TemporaryDirectory(prefix="dispatch-panel-w4-") as tmp:
         root = Path(tmp)
-        env = dict(os.environ, HOME=str(root), NO_AT_BRIDGE="0", GTK_A11Y="1")
+        token=secrets.token_hex(16)
+        env = dict(os.environ, HOME=str(root), NO_AT_BRIDGE="0", GTK_A11Y="1", AETHER_W4_TOKEN=token)
         for key in ("DATA", "STATE", "CACHE", "CONFIG"):
             env["XDG_" + key + "_HOME"] = str(root / key.lower())
         # No real personal profile or account. Launch executable directly (no network updater).
@@ -264,6 +266,69 @@ def main():
             if proc.poll() is not None:
                 raise RuntimeError("browser exited before main window")
             return max(windows)[1] if windows else None
+        def native_control(name):
+            for w in tops():
+                for n in walk(w):
+                    if n.name==name and visible(n) and n.getRole() in (pyatspi.ROLE_PUSH_BUTTON,pyatspi.ROLE_TOGGLE_BUTTON,pyatspi.ROLE_MENU_ITEM):
+                        return n
+            return None
+        def shortcut():
+            wid=until(main_window,"compact browser main window",30)
+            subprocess.run(["xdotool","windowactivate","--sync",wid,"key","ctrl+shift+d"],check=True,timeout=5)
+        def menu_panel():
+            click(until(lambda:native_control("Browser tools and session menu"),"accessible tools menu"))
+            click(until(lambda:native_control("Dispatch"),"Dispatch in compact menu"))
+            return dialog("Naroth.Dispatch")
+        def inventory():
+            # Identity-aware role counts, include detached same-UID helpers
+            # inheriting this unique fixture marker. No private process data logged.
+            entries={}
+            marker=("AETHER_W4_TOKEN="+token).encode()
+            for q in Path("/proc").iterdir():
+                if not q.name.isdigit():continue
+                try:
+                    if q.stat().st_uid!=os.getuid():continue
+                    t=(q/"stat").read_text().rsplit(")",1)[1].split()
+                    entries[int(q.name)]=(int(t[1]),int(t[3]),int(t[19]),(q/"comm").read_text().strip())
+                except (OSError,ValueError,IndexError):continue
+            chosen={p for p,v in entries.items() if v[1]==proc.pid}
+            for p in entries.keys()-chosen:
+                try:
+                    if marker in (Path("/proc")/str(p)/"environ").read_bytes().split(b"\0"):chosen.add(p)
+                except OSError:pass
+            while True:
+                more={p for p,v in entries.items() if v[0] in chosen}
+                if more<=chosen:break
+                chosen|=more
+            counts={}
+            for p in chosen:
+                q=Path("/proc")/str(p)
+                try:
+                    t=(q/"stat").read_text().rsplit(")",1)[1].split()
+                    if int(t[19])!=entries[p][2]:continue
+                except (OSError,ValueError,IndexError):continue
+                role=entries[p][3]
+                counts[role]=counts.get(role,0)+1
+            return counts
+        def web_count(counts):
+            return sum(v for k,v in counts.items() if k.startswith("WebKitWebProces"))
+        def wmstate():
+            wid=until(main_window,"actual main window")
+            return subprocess.check_output(["xprop","-id",wid,"_NET_WM_STATE"],text=True,timeout=5)
+        def change_window(mode):
+            wid=until(main_window,"actual window")
+            old=receipt_count()
+            if mode=="maximized":
+                subprocess.run(["wmctrl","-ir",hex(int(wid)),"-b","add,maximized_vert,maximized_horz"],check=True,timeout=5)
+                until(lambda:all(x in wmstate() for x in ("_NET_WM_STATE_MAXIMIZED_VERT","_NET_WM_STATE_MAXIMIZED_HORZ")),"actual EWMH maximized",12)
+            elif mode=="restored":
+                subprocess.run(["wmctrl","-ir",hex(int(wid)),"-b","remove,maximized_vert,maximized_horz"],check=True,timeout=5)
+                until(lambda:"_NET_WM_STATE_MAXIMIZED_" not in wmstate(),"actual EWMH restored",12)
+            elif mode in ("fullscreen","unfullscreen"):
+                subprocess.run(["xdotool","windowactivate","--sync",wid,"key","F11"],check=True,timeout=5)
+                until(lambda:("_NET_WM_STATE_FULLSCREEN" in wmstate())==(mode=="fullscreen"),"actual EWMH "+mode,12)
+            until(lambda:receipt_count()>old,"fresh page geometry after "+mode)
+            return geometry_gate(mode)
         def geometry():
             wid=until(main_window,"actual main native window",30)
             text=subprocess.check_output(["xdotool","getwindowgeometry","--shell",wid],text=True,timeout=5)
@@ -311,14 +376,21 @@ def main():
                     "median_fds":statistics.median(x[3] for x in samples)}
         def open_panel():
             if args.compact:
-                click(until(toolbar,"accessible compact Dispatch trigger",15))
+                shortcut()
             else:
                 b=toolbar()
                 if b is not None:click(b)
                 else:header_click()
             return dialog("Naroth.Dispatch")
         def close_panel(panel):
-            press(panel, "Close")
+            if args.geometry_only:
+                subprocess.run(["xdotool","key","Escape"],check=True,timeout=5)
+                # GTK modal close via native Escape; if unavailable use explicit accessible action.
+                time.sleep(.4)
+                if named_window("Naroth.Dispatch"):
+                    b=until(lambda:button(panel,"Close"),"native Close")
+                    action=b.queryAction();require(action.nActions>0 and action.doAction(0),"native Close action refused")
+            else:press(panel, "Close")
             until(lambda: not named_window("Naroth.Dispatch"), "panel closed")
         try:
             proc = launch()
@@ -326,14 +398,15 @@ def main():
             inspect_draft()
             if args.compact:
                 geometry_gate("normal")
-                wid=until(main_window,"normal window")
-                subprocess.run(["xdotool","windowactivate","--sync",wid,"key","alt+F10"],check=True,timeout=5)
-                time.sleep(1)
-                geometry_gate("maximized")
-                subprocess.run(["xdotool","key","alt+F10"],check=True,timeout=5)
-                time.sleep(1)
-                geometry_gate("restored")
+                change_window("maximized")
+                change_window("restored")
+                change_window("fullscreen")
+                change_window("unfullscreen")
+                report["actual_window_state_transitions"]=True
             report["shell_before_queue"]=shell_idle()
+            if args.compact:
+                report["process_roles_before_queue"]=inventory()
+                require(web_count(report["process_roles_before_queue"])>=1,"web renderer count unavailable")
             if args.geometry_only:
                 panel=open_panel();close_panel(panel)
                 stop(proc);proc=None
@@ -342,6 +415,8 @@ def main():
                 proc=launch(private=True)
                 until(main_window,"private browser window",30)
                 until(lambda:receipt_count()>old,"private local fixture",30)
+                shortcut();time.sleep(.6)
+                require(not named_window("Naroth.Dispatch"),"private shortcut opened Dispatch")
                 require(toolbar() is None,"Dispatch visible in private mode")
                 geometry_gate("private")
                 require(db_digest(db)==before,"private browser changed Dispatch store")
@@ -352,6 +427,9 @@ def main():
                 sentinel = b"w4-local-clipboard-unchanged"
                 subprocess.run(["xclip", "-selection", "clipboard", "-in"], input=sentinel, check=True, timeout=5,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if args.compact:
+                    panel=menu_panel();close_panel(panel)
+                    report["compact_menu_verified"]=True
                 panel = open_panel()
                 require(button(panel,"Structured directive") is not None,"structured router not integrated")
                 press(panel,"Register Prompt Maker")
@@ -451,6 +529,12 @@ def main():
                         "clipboard overwritten by import/control")
                 report.update(draft_preserved=True,attachment_preserved=True,clipboard_preserved=True,emergency_stop_persisted=True,prompt_maker_persisted=True,structured_preview_cancelled_without_queue=True)
                 report["shell_after_queue"]=shell_idle()
+                if args.compact:
+                    checkpoint=root/"state/seth-browser-v0.2/open-tabs-v2.txt"
+                    until(lambda:checkpoint.is_file() and checkpoint.read_text().splitlines()[1:]==[url],"only original local tab after 48 registrations")
+                    report["process_roles_after_queue"]=inventory()
+                    require(0<web_count(report["process_roles_after_queue"])<=web_count(report["process_roles_before_queue"]),"Dispatch unexpectedly added web renderers")
+                    report["no_additional_worker_tabs_or_web_renderers"]=True
                 # Force process interruption after all UI actions. No direct DB writes.
                 os.killpg(proc.pid, signal.SIGKILL);proc.wait(5);proc=None
                 old=receipt_count()
@@ -471,6 +555,8 @@ def main():
                 until(lambda: receipt_count()>old,"private local fixture",30)
                 require(toolbar() is None,"Dispatch visible in private mode")
                 if args.compact:
+                    shortcut();time.sleep(.6)
+                    require(not named_window("Naroth.Dispatch"),"private shortcut opened Dispatch")
                     geometry_gate("private")
                 else:
                     header_click();time.sleep(.5)
