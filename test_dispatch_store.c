@@ -7,6 +7,7 @@ static gchar *first(DispatchStore *s){sqlite3_stmt *q=NULL;g_assert_cmpint(sqlit
 static void test_queue(void){
  GError *e=NULL;gchar *dir=g_dir_make_tmp("dispatch-test-XXXXXX",&e);g_assert_no_error(e);DispatchStore s={0};g_assert_true(dispatch_open(&s,dir,&e));g_assert_no_error(e);
  g_assert_cmpint(count(&s,"SELECT count(*) FROM projects"),==,7);
+ DispatchStore rival={0};g_assert_false(dispatch_open(&rival,dir,&e));g_clear_error(&e);
  const char *bad[]={"http://chatgpt.com/c/a","https://chatgpt.com.evil.example/c/a","https://chatgpt.com/c/a?x=1","https://chatgpt.com/c/a#x","https://x@chatgpt.com/c/a","https://chatgpt.com/g/g-foo/c/a/","https://chatgpt.com/c/%2e%2e"};
  for(unsigned i=0;i<G_N_ELEMENTS(bad);i++)g_assert_false(dispatch_destination(bad[i]));
  g_assert_true(dispatch_destination("https://chatgpt.com/g/g-project-abc/c/conversation-1"));

@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "dispatch_store.h"
 #include <sys/stat.h>
+#include <sys/file.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <string.h>
@@ -27,21 +28,22 @@ static gboolean done(DispatchStore *s,sqlite3_stmt *q,gboolean changed,GError **
  int rc=sqlite3_step(q),n=sqlite3_changes(s->db);sqlite3_finalize(q);
  return (rc==SQLITE_DONE&&(!changed||n==1))||fail(e,"Dispatch operation rejected; duplicate, invalid state or unavailable destination");
 }
-void dispatch_close(DispatchStore *s){if(s->db){sqlite3_close(s->db);s->db=NULL;}}
+void dispatch_close(DispatchStore *s){if(s->db){sqlite3_close(s->db);s->db=NULL;close(s->lock_fd);s->lock_fd=-1;}}
 gboolean dispatch_open(DispatchStore *s,const char *directory,GError **e){
  if(s->db)return TRUE;
  if(g_mkdir_with_parents(directory,0700)||!safe(directory,TRUE))return fail(e,"Unsafe Dispatch directory");
  gchar *path=g_build_filename(directory,"dispatch.sqlite3",NULL);
  int fd=open(path,O_CREAT|O_RDWR|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK,0600);
  if(fd<0||!safe(path,FALSE)){if(fd>=0)close(fd);g_free(path);return fail(e,"Unsafe Dispatch database");}
- close(fd);
+ if(flock(fd,LOCK_EX|LOCK_NB)){close(fd);g_free(path);return fail(e,"Dispatch store already open");}
  for(const char **suffix=(const char*[]){"-journal","-wal","-shm",NULL};*suffix;suffix++){
   gchar *p=g_strconcat(path,*suffix,NULL);struct stat st;
   int rc=lstat(p,&st);gboolean ok=rc==0?safe(p,FALSE):errno==ENOENT;g_free(p);
-  if(!ok){g_free(path);return fail(e,"Unsafe Dispatch journal");}
+  if(!ok){close(fd);g_free(path);return fail(e,"Unsafe Dispatch journal");}
  }
  int rc=sqlite3_open_v2(path,&s->db,SQLITE_OPEN_READWRITE|SQLITE_OPEN_FULLMUTEX,NULL);g_free(path);
- if(rc!=SQLITE_OK){dispatch_close(s);return fail(e,"Cannot open Dispatch database");}
+ s->lock_fd=fd;
+ if(rc!=SQLITE_OK){if(s->db)dispatch_close(s);else close(fd);return fail(e,"Cannot open Dispatch database");}
  sqlite3_busy_timeout(s->db,1500);
  if(!exec(s,"PRAGMA foreign_keys=ON;PRAGMA trusted_schema=OFF;PRAGMA synchronous=FULL;PRAGMA journal_mode=DELETE;",e))goto bad;
  sqlite3_stmt *q=NULL;if(!stmt(s,&q,"PRAGMA user_version",e))goto bad;
@@ -82,6 +84,7 @@ gboolean dispatch_enqueue(DispatchStore *s,const DispatchMessage *m,gsize count,
  if(!m||!count||count>1000||!label(m[0].project,80)||!label(m[0].directive,128))return fail(e,"Invalid batch");
  GChecksum *sum=g_checksum_new(G_CHECKSUM_SHA256);hash_field(sum,m[0].project);hash_field(sum,m[0].directive);
  gchar *batch=g_strdup(g_checksum_get_string(sum));g_checksum_free(sum);
+ gsize total=0;for(gsize i=0;i<count;i++){if(!m[i].text||strlen(m[i].text)>LIMIT||total>16*1024*1024-strlen(m[i].text)){g_free(batch);return fail(e,"Batch exceeds local size limit");}total+=strlen(m[i].text);}
  if(!exec(s,"BEGIN IMMEDIATE",e)){g_free(batch);return FALSE;}
  sqlite3_stmt *q=NULL;gboolean ok=stmt(s,&q,"INSERT INTO batches VALUES(?,?,?)",e);
  if(ok){bind(q,1,batch);bind(q,2,m[0].project);bind(q,3,m[0].directive);ok=done(s,q,TRUE,e);}
@@ -100,7 +103,11 @@ gboolean dispatch_enqueue(DispatchStore *s,const DispatchMessage *m,gsize count,
 }
 gboolean dispatch_control(DispatchStore *s,const char *action,const char *project,GError **e){
  if(!action)return fail(e,"Invalid control");
- if(!strcmp(action,"stop"))return exec(s,"BEGIN IMMEDIATE;UPDATE settings SET value='1' WHERE key='stopped';UPDATE jobs SET state='unknown' WHERE state='reviewing';COMMIT;",e);
+ if(!strcmp(action,"stop")){
+  gboolean ok=exec(s,"BEGIN IMMEDIATE;UPDATE settings SET value='1' WHERE key='stopped';UPDATE jobs SET state='unknown' WHERE state='reviewing';COMMIT;",e);
+  if(!ok)sqlite3_exec(s->db,"ROLLBACK",NULL,NULL,NULL);
+  return ok;
+ }
  if(!strcmp(action,"reset-stop"))return exec(s,"UPDATE settings SET value='0' WHERE key='stopped'",e);
  if(strcmp(action,"pause")&&strcmp(action,"resume"))return fail(e,"Invalid control");
  if(!project)return exec(s,!strcmp(action,"pause")?"UPDATE settings SET value='1' WHERE key='paused'":"UPDATE settings SET value='0' WHERE key='paused'",e);

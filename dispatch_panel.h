@@ -93,6 +93,9 @@ static void dispatch_review(GtkWindow *parent,const char *id){
  }
 end:g_free(url);g_free(body);
 }
+static void dispatch_panel_response(GtkButton *button,gpointer data){
+ gtk_dialog_response(GTK_DIALOG(data),GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button),"dispatch-response")));
+}
 static void dispatch_panel(GtkWidget *widget,gpointer data){
  (void)widget;(void)data;if(private_mode||test_mode)return;
  gchar *root=g_build_filename(g_get_user_state_dir(),"seth-browser-v0.2","dispatch",NULL);GError *error=NULL;
@@ -107,8 +110,13 @@ static void dispatch_panel(GtkWidget *widget,gpointer data){
  gtk_container_add(GTK_CONTAINER(sc),tree);gtk_box_pack_start(GTK_BOX(box),sc,TRUE,TRUE,4);
  enum {REGISTER=10,MAKER,OPEN_MAKER,IMPORT,REVIEW,CONFIRM,CANCEL,PAUSE,RESUME,STOP,RESET,PAUSE_PROJECT,RESUME_PROJECT};
  const char *names[]={"Register worker","Register Prompt Maker","Open Prompt Maker","Import directive","Review / copy / open","Mark manually sent","Cancel selected","Pause all","Resume all","Emergency stop","Reset stop","Pause project","Resume project"};
- for(unsigned i=0;i<G_N_ELEMENTS(names);i++)gtk_dialog_add_button(GTK_DIALOG(d),names[i],REGISTER+(int)i);
- gtk_window_set_default_size(GTK_WINDOW(d),1120,600);gtk_widget_show_all(box);
+ GtkWidget *controls=gtk_grid_new();gtk_grid_set_column_spacing(GTK_GRID(controls),6);gtk_grid_set_row_spacing(GTK_GRID(controls),4);gtk_grid_set_column_homogeneous(GTK_GRID(controls),TRUE);
+ for(unsigned i=0;i<G_N_ELEMENTS(names);i++){
+  GtkWidget *button=gtk_button_new_with_label(names[i]);g_object_set_data(G_OBJECT(button),"dispatch-response",GINT_TO_POINTER(REGISTER+(int)i));
+  g_signal_connect(button,"clicked",G_CALLBACK(dispatch_panel_response),d);gtk_grid_attach(GTK_GRID(controls),button,(int)(i%4),(int)(i/4),1,1);
+ }
+ gtk_box_pack_start(GTK_BOX(box),controls,FALSE,FALSE,6);
+ gtk_window_set_default_size(GTK_WINDOW(d),850,620);gtk_widget_show_all(box);
  for(;;){
   dispatch_refresh(list,GTK_LABEL(summary));int response=gtk_dialog_run(GTK_DIALOG(d));if(response<REGISTER)break;
   GtkTreeModel *model;GtkTreeIter it;gchar *id=NULL,*project=NULL;

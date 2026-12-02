@@ -2,7 +2,7 @@
 #define AETHER_DISPATCH_STORE_H
 #include <glib.h>
 #include <sqlite3.h>
-typedef struct {sqlite3 *db;} DispatchStore;
+typedef struct {sqlite3 *db;int lock_fd;} DispatchStore;
 typedef struct {const char *project,*directive;unsigned worker;const char *text;} DispatchMessage;
 gboolean dispatch_open(DispatchStore *s,const char *directory,GError **error);
 void dispatch_close(DispatchStore *s);
