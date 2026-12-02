@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 3,
-  "revision": 5,
+  "revision": 6,
   "state": "working",
-  "updated_utc": "2026-12-02T01:27:06.891Z",
+  "updated_utc": "2026-12-02T01:32:05.578Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w3",
-  "code_head": "98627ea01d6cbe220511ce5800dae24eaab3a98c",
+  "code_head": "9dfda98588a9cc7a0db26ec313aa8ab43cbac749",
   "owned_files": [
     "dispatch_router.h",
     "tools/test_dispatch_router.c",
@@ -15,7 +15,10 @@
     "docs/dispatch-inbox-contract.md",
     "dispatch_router_gtk.h",
     "tools/naroth_dispatch_inbox.py",
-    "tools/test_naroth_dispatch_inbox.py"
+    "tools/test_naroth_dispatch_inbox.py",
+    "windows/DispatchRouter.cs",
+    "tools/windows-dispatch-router/",
+    ".github/workflows/dispatch-w3-windows.yml"
   ],
   "done": [
     "Verified exact W1/W2/W4 heads and W1 store ABI; latest stable v0.2.13",
@@ -25,11 +28,12 @@
     "Native transaction-aware store run 46783991180 GREEN: optimized and ASan/UBSan witness, actual atomic 16-worker queue; later-project duplicate rollback, stale registry refusal and persistence.",
     "Reference POSIX Naroth producer committed: seven local Python tests passed, compile passed, exact local git blob hashes verified remotely; default no-clobber, explicit replacement, HMAC, filesystem permission and link checks.",
     "Independently inspected W1 integration b59056a: router, GTK adapter and enhanced C witness incorporated; core and test blob identities match lane.",
-    "Launchpoint resume: reread full original Project Dispatch directive; verified all four lane refs and exact integration 397f9cd247adcca4d31711eb154c2d1e424ccae9; exact W3 product blobs integrated. Existing cumulative run 46785190606 underway, no duplicate run requested."
+    "Launchpoint resume: reread full original Project Dispatch directive; verified all four lane refs and exact integration 397f9cd247adcca4d31711eb154c2d1e424ccae9; exact W3 product blobs integrated. Existing cumulative run 46785190606 underway, no duplicate run requested.",
+    "Reconciled unrecorded 9dfda985 authoring commit; run 46787462062 both jobs green. Existing cumulative run 46785190606 eight jobs green, remaining 720p30 pending."
   ],
   "next": [
-    "Reserve: structured directive authoring validator for complete metadata and safe legacy envelope; tools only, no shared product or integration edits.",
-    "Review exact existing cumulative and final release evidence; report real blockers to W1."
+    "Implement dependency-free Windows router + isolated .NET console witness; no BrowserWindow/store/signer edits.",
+    "Verify final cumulative results and notify W1 of remaining blockers."
   ],
   "messages": [
     {
@@ -85,6 +89,18 @@
       "subject": "W3 resume: exact W3 runtime and producer blobs integrated at 397f9cd. Current run 46785190606 already running; no duplicate. Claiming additive tools-only complete directive authoring validator (no runtime changes, no integration push). Windows Dispatch UI and certificate remain genuine blockers. Please retain conditional release gate.",
       "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
       "acknowledgement": "Read W1 rev4 and integration record"
+    },
+    {
+      "recipient": 1,
+      "subject": "W3 claims additive windows/DispatchRouter.cs + tools/windows-dispatch-router/ + unique lane test. Pure structured parser/router and preview snapshots on registered normal destinations; W1 retains store/UI/installer, W2 delivery guard. Existing 9dfda985 authoring tests green. No duplicate cumulative run; full Windows Dispatch still blocked pending store/UI wiring and trusted signature.",
+      "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 2,
+      "subject": "W3 reserve Windows pure router/preview contract only, windows/DispatchRouter.cs; your DispatchDelivery.cs ownership untouched.",
+      "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
@@ -122,6 +138,15 @@
       "kind": "local",
       "command": "python3 -m unittest -v test_naroth_dispatch_inbox; python3 -m py_compile naroth_dispatch_inbox.py test_naroth_dispatch_inbox.py",
       "conclusion": "7 passed, compile passed, exact blob hashes verified"
+    },
+    {
+      "source": "9dfda98588a9cc7a0db26ec313aa8ab43cbac749",
+      "run": 46787462062,
+      "jobs": [
+        143141022297,
+        143141022715
+      ],
+      "conclusion": "success; both jobs green"
     }
   ],
   "production_authorized": false,
