@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 5fae971d9541ba0c296eb063f46bee0d60b2b7cb
+          ref: 8a958d3029b2897c3f0a651e0bc483fd9fe8049f
           path: store-under-test
       - run: |
           sudo apt-get update
@@ -30,6 +30,7 @@ jobs:
           set -o pipefail
           for n in 4 16 24 48; do /tmp/dispatch-scale "$n" | tee "dispatch-${n}.json"; done
           /tmp/dispatch-scale --faults | tee dispatch-faults.json
+          /tmp/dispatch-scale --crash | tee dispatch-crash.json
       - name: Concurrent review guard (must fail closed)
         run: |
           set -o pipefail

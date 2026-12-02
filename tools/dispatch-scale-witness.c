@@ -6,6 +6,7 @@
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <signal.h>
 #include <unistd.h>
 #include <string.h>
 #include <stdio.h>
@@ -145,8 +146,31 @@ static int concurrent_review(void) {
     printf("{\"concurrent_open\":%s,\"active_review_preserved\":%s,\"state\":\"%s\"}\n",opened?"true":"false",good?"true":"false",got);
     g_clear_error(&e);g_free(got);g_free(id);dispatch_close(&b);dispatch_close(&a);cleanup(dir);return good?0:1;
 }
+/* Hard process exit, not a graceful close: persisted review becomes unknown;
+ * queued sibling remains queued; reopening does not replay either job. */
+static void crash_recovery(void) {
+    char *dir=directory();int ready[2];g_assert_cmpint(pipe(ready),==,0);
+    pid_t pid=fork();g_assert_cmpint(pid,>=,0);
+    if(pid==0){
+        close(ready[0]);DispatchStore s={0};OK(dispatch_open(&s,dir,&e));
+        OK(dispatch_register(&s,"Aether",1,"https://chatgpt.com/c/crash-1",&e));
+        OK(dispatch_register(&s,"Aether",2,"https://chatgpt.com/c/crash-2",&e));
+        DispatchMessage m[2]={{"Aether","crash",1,body},{"Aether","crash",2,body}};
+        OK(dispatch_enqueue(&s,m,2,&e));char *id=field(&s,"SELECT id FROM jobs WHERE worker=1",NULL);
+        OK(dispatch_transition(&s,id,"review",&e));g_free(id);
+        g_assert_cmpint(write(ready[1],"x",1),==,1);close(ready[1]);for(;;)pause();
+    }
+    close(ready[1]);char byte;alarm(10);g_assert_cmpint(read(ready[0],&byte,1),==,1);alarm(0);close(ready[0]);
+    g_assert_cmpint(kill(pid,SIGKILL),==,0);int status=0;g_assert_cmpint(waitpid(pid,&status,0),==,pid);g_assert_true(WIFSIGNALED(status));g_assert_cmpint(WTERMSIG(status),==,SIGKILL);
+    DispatchStore s={0};OK(dispatch_open(&s,dir,&e));
+    char *one=field(&s,"SELECT id FROM jobs WHERE worker=1",NULL),*two=field(&s,"SELECT id FROM jobs WHERE worker=2",NULL);
+    state(&s,one,"unknown");state(&s,two,"queued");NO(dispatch_transition(&s,one,"review",&e));OK(dispatch_transition(&s,two,"review",&e));OK(dispatch_transition(&s,two,"confirm",&e));state(&s,two,"confirmed");
+    g_free(one);g_free(two);dispatch_close(&s);cleanup(dir);
+    puts("{\"hard_kill_recovery\":\"passed\",\"unknown_replay_refused\":true,\"queued_sibling_preserved\":true}");
+}
 int main(int argc,char **argv) {
     if(argc==2&&!strcmp(argv[1],"--concurrent"))return concurrent_review();
+    if(argc==2&&!strcmp(argv[1],"--crash")){crash_recovery();return 0;}
     if(argc==2&&!strcmp(argv[1],"--faults")){faults();return 0;}
     if(argc!=2)return 2;
     int n=atoi(argv[1]);if(n!=4&&n!=16&&n!=24&&n!=48)return 2;
