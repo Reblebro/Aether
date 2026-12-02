@@ -58,6 +58,7 @@ static inline int ad_gtk_copy(const char *text,size_t n,void *opaque){
  /* No gtk_clipboard_store: do not request persistent clipboard history. */
  return ok;
 }
+static inline unsigned ad_gtk_matches(const char *url);
 static inline int ad_gtk_claim(const char *id,void *opaque){
  ADGtk *c=opaque;ADReview *r=c->review;sqlite3_stmt *q=NULL;
  if(!r||strcmp(id,r->delivery_id))return 0;
@@ -69,7 +70,7 @@ static inline int ad_gtk_claim(const char *id,void *opaque){
    &&!strcmp(ad_gtk_column(q,3),r->profile)&&sqlite3_column_bytes(q,4)==(int)r->length
    &&!memcmp(ad_gtk_column(q,4),r->prompt,r->length)&&!strcmp(ad_gtk_column(q,5),"queued");
  sqlite3_finalize(q);
- if(!ok)return 0;
+ if(!ok||ad_gtk_matches(r->uri)!=1)return 0;
  /* The existing transition verifies current registry, global/project pauses,
   * emergency stop, and queued state. It persists before clipboard ownership. */
  return dispatch_transition(c->store,id,"review",NULL);
@@ -78,6 +79,16 @@ static inline int ad_gtk_matching(Tab *t,const char *url){
  if(!t)return 0;
  if(t->view){const char *u=wk.uri(t->view);return u&&!strcmp(u,url);}
  return t->dormant&&!strcmp(t->url,url);
+}
+static inline unsigned ad_gtk_matches(const char *url){
+ unsigned matches=0;
+ int count=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook));
+ for(int i=0;i<count;i++){
+  GtkWidget *page=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i);
+  Tab *t=page?g_object_get_data(G_OBJECT(page),"tab"):NULL;
+  if(ad_gtk_matching(t,url))matches++;
+ }
+ return matches;
 }
 static inline int ad_gtk_open_exact(const char *url){
  if(private_mode||!ad_uri(url)||!dispatch_destination(url))return 0;
@@ -124,6 +135,7 @@ static inline int dispatch_delivery_review(GtkWindow *parent,DispatchStore *stor
  if(!queued||!body||!ad_project(project)||!worker||worker>1000||strcmp(profile,"normal")||!ad_uri(url)||!dispatch_destination(url)){
   ad_gtk_notice(parent,"Invalid or non-queued job. Nothing copied.");goto done;
  }
+ if(ad_gtk_matches(url)>1){ad_gtk_notice(parent,"Multiple tabs match the registered conversation. Close the duplicates before reviewing. No copy attempted.");goto done;}
  Tab *t=active();
  if(!t||!t->view||!ad_gtk_matching(t,url)){
   GtkWidget *ask=gtk_message_dialog_new(parent,GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,GTK_MESSAGE_QUESTION,GTK_BUTTONS_NONE,
@@ -165,7 +177,7 @@ static inline int dispatch_delivery_review(GtkWindow *parent,DispatchStore *stor
   ADView snapshot={0};ADTarget target={project,url,profile,id,worker,0};
   ADResult result=AD_UNAVAILABLE;
   if(ad_gtk_snapshot(&snapshot,&ctx)){
-   if(snapshot.navigation!=ctx.initial_navigation)result=AD_NAV_CHANGED;
+   if(snapshot.navigation!=ctx.initial_navigation||ad_gtk_matches(url)!=1)result=AD_NAV_CHANGED;
    else result=ad_prepare(&target,&snapshot,body,(size_t)bytes,&ctx.review);
   }
   if(result==AD_OK)result=ad_copy_reviewed(ctx.review,1,ad_gtk_snapshot,ad_gtk_claim,ad_gtk_copy,&ctx);
