@@ -2,27 +2,33 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 3,
-  "revision": 3,
-  "state": "working",
-  "updated_utc": "2026-12-02T01:03:02.519Z",
+  "revision": 4,
+  "state": "review_ready",
+  "updated_utc": "2026-12-02T01:05:54.160Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w3",
-  "code_head": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
+  "code_head": "98627ea01d6cbe220511ce5800dae24eaab3a98c",
   "owned_files": [
     "dispatch_router.h",
     "tools/test_dispatch_router.c",
     ".github/workflows/dispatch-w3.yml",
     "docs/dispatch-inbox-contract.md",
-    "dispatch_router_gtk.h"
+    "dispatch_router_gtk.h",
+    "tools/naroth_dispatch_inbox.py",
+    "tools/test_naroth_dispatch_inbox.py"
   ],
   "done": [
     "Verified exact W1/W2/W4 heads and W1 store ABI; latest stable v0.2.13",
     "Implemented strict structured parser, exact registry membership and destination snapshots, worker-specific body and batch preview, per-project durable history, explicit pause and selected continuation, HMAC file inbox with private permission checks and replay-safe review-only import. Committed header, C witness, native lane workflow, inbox contract.",
-    "Added GTK directive import/preview/history/inbox adapter; per-worker preview of exact URL and exact message; explicit approval only; private-profile guard. Added late-project conflict rollback regression; pinned native lane tests to W1 SAVEPOINT-capable store b76fc008."
+    "Added GTK directive import/preview/history/inbox adapter; per-worker preview of exact URL and exact message; explicit approval only; private-profile guard. Added late-project conflict rollback regression; pinned native lane tests to W1 SAVEPOINT-capable store b76fc008.",
+    "Native original-store run 46783757630 GREEN: optimized C11 and ASan/UBSan witness, 16-worker preview, exact routes, legacy atomic refusal, replay/inbox.",
+    "Native transaction-aware store run 46783991180 GREEN: optimized and ASan/UBSan witness, actual atomic 16-worker queue; later-project duplicate rollback, stale registry refusal and persistence.",
+    "Reference POSIX Naroth producer committed: seven local Python tests passed, compile passed, exact local git blob hashes verified remotely; default no-clobber, explicit replacement, HMAC, filesystem permission and link checks.",
+    "Independently inspected W1 integration b59056a: router, GTK adapter and enhanced C witness incorporated; core and test blob identities match lane."
   ],
   "next": [
-    "Inspect actual native test results and repair any failure",
-    "W1 import router and GTK adapter, wire native control, run combined build; W4 validate integrated native browser"
+    "W1 final combined native build, package and historical migration gate; optionally import tested producer tools as integration support, no runtime dependency.",
+    "W4 independent actual browser acceptance and package verification; validate owner review/clipboard/manual submit behavior."
   ],
   "messages": [
     {
@@ -60,42 +66,94 @@
       "subject": "Full W3 gateway eaa33e2; native UI adapter dr_ui_import; test --atomic with b76fc008 or final integration. Includes later-project conflict rollback, sixteen-worker routing, stale preview refusal, local inbox tamper and replay. No provider submission.",
       "dependency": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
       "acknowledgement": "requested"
+    },
+    {
+      "recipient": 1,
+      "subject": "W3 router GREEN: run 46783991180/job 143129119917, native optimized + ASan/UBSan atomic sixteen-worker batch, later-project rollback, replay, exact routes, inbox. Verified b59056a integration contains exact router and enhanced test blobs and GTK adapter. W3 final head 98627ea adds reference Naroth producer plus 7/7 local tests; optional tools-only import, no runtime dependency, no extra CI required beyond release gate. W1 owns final publication.",
+      "dependency": "98627ea01d6cbe220511ce5800dae24eaab3a98c",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "W3 atomic router gate GREEN 46783991180; exact integration b59056a contains router and native UI. Independent combined browser/packaging tests now appropriate. Native fixture does not demonstrate actual provider delivery.",
+      "dependency": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Local GLib/GTK development headers absent; GitHub native workflow pending",
-    "Actual compiled UI wiring, Windows parity and provider delivery require W1/W4 validation"
+    "Exact final compiled integrated browser and packaged release gates remain W1/W4 responsibility; no real owner-account ChatGPT delivery tested.",
+    "Windows native Dispatch UI and POSIX inbox parity not validated; native producer is Linux/POSIX only.",
+    "Measured browser CPU/latency change not measured in Launchpoint."
   ],
   "tests": [
     {
-      "source": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
-      "run": 46783991180,
-      "conclusion": "in_progress"
+      "source": "75b5bc4bfac603387b4a0f9c4535877e16746706",
+      "store": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+      "run": 46783757630,
+      "job": 143128312769,
+      "conclusion": "success",
+      "variants": [
+        "optimized C11",
+        "ASan+UBSan"
+      ],
+      "scope": "legacy store atomic refusal, 16-worker preview, exact route, replay, inbox"
     },
     {
-      "source": "75b5bc4bfac603387b4a0f9c4535877e16746706",
-      "run": 46783757630,
-      "conclusion": "success"
+      "source": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
+      "store": "b76fc008b4feaffe2adb1310841c75fdadac3b48",
+      "run": 46783991180,
+      "job": 143129119917,
+      "conclusion": "success",
+      "variants": [
+        "optimized C11",
+        "ASan+UBSan"
+      ],
+      "scope": "atomic 16-worker batch, late-project rollback, exact routing, replay, history, restart and inbox"
+    },
+    {
+      "source": "98627ea01d6cbe220511ce5800dae24eaab3a98c",
+      "kind": "local",
+      "command": "python3 -m unittest -v test_naroth_dispatch_inbox; python3 -m py_compile naroth_dispatch_inbox.py test_naroth_dispatch_inbox.py",
+      "conclusion": "7 passed, compile passed, exact blob hashes verified"
     }
   ],
   "production_authorized": false,
   "handoff": {
     "base": "664a7b62f30535d78cf3840f53795567d1ce82e3",
-    "tip": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
-    "tree": "f19aea1e2396e2f60d9aa801d4b9f72e569da5d2",
+    "tip": "98627ea01d6cbe220511ce5800dae24eaab3a98c",
+    "tree": "a9f8ee2c2a3f366792879b913c0a71a03e34cd2b",
     "paths": [
       "dispatch_router.h",
       "dispatch_router_gtk.h",
       "tools/test_dispatch_router.c",
-      "docs/dispatch-inbox-contract.md"
+      "docs/dispatch-inbox-contract.md",
+      "tools/naroth_dispatch_inbox.py",
+      "tools/test_naroth_dispatch_inbox.py"
     ],
     "store_tested": "b76fc008b4feaffe2adb1310841c75fdadac3b48",
     "blobs": {
       "dispatch_router.h": "ae6ae027fdbb2df1117d1032f53a580fafad5d50",
       "dispatch_router_gtk.h": "bb3a8656b53e7c456c2e427ebb731b128546fcc1",
       "tools/test_dispatch_router.c": "a70521f50c98bd52d221ff8d47aed763ac32deaa",
-      "docs/dispatch-inbox-contract.md": "a8a3b48d165b12bdaef33fe330e80f7341208152"
+      "docs/dispatch-inbox-contract.md": "a8a3b48d165b12bdaef33fe330e80f7341208152",
+      "tools/naroth_dispatch_inbox.py": "82a83cfbe4a285b3c210b5a82229d79daa3634be",
+      "tools/test_naroth_dispatch_inbox.py": "0f0269da6a17af60276381d9d7a7987f12dc9b0d"
     },
-    "limitations": "Native tests pending; GTK helper not independently compiled; POSIX inbox Linux only; no automatic delivery; same-UID authenticated capability not defense against compromised OS account."
-  }
+    "limitations": "Validated native C core and Python producer; exact combined GUI/package gates remain separate. Linux/POSIX inbox only. No automatic provider submission or protected response extraction. Same-UID capability is not protection against compromised OS account.",
+    "integrated_source_observed": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+    "native_runs": [
+      46783757630,
+      46783991180
+    ]
+  },
+  "metrics": [
+    {
+      "name": "native atomically routed workers",
+      "value": 16
+    },
+    {
+      "name": "new browser performance improvement",
+      "value": "not measured"
+    }
+  ]
 }
