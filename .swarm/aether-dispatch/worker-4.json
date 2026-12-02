@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 14,
+  "revision": 15,
   "state": "working",
-  "updated_utc": "2026-12-02T02:08:16.684Z",
+  "updated_utc": "2026-12-02T02:19:24.343Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
-  "code_head": "9439506efd1c7d2c4991f83d41dcafb009b7668f",
+  "code_head": "971e3b9c46310fabd36f762b2f8597113c161266",
   "owned_files": [
     "tools/dispatch-scale-witness.c",
     ".github/workflows/swarm-w4-dispatch.yml (unique validation-only)",
@@ -17,7 +17,10 @@
     "tools/test_launchpoint_receipt_gate.py",
     ".github/workflows/swarm-w4-receipts.yml (validation only)",
     "tools/velocity-w4-lifecycle.py",
-    ".github/workflows/velocity-w4-lifecycle.yml"
+    ".github/workflows/velocity-w4-lifecycle.yml",
+    "tools/velocity-w4-legacy13.py",
+    ".github/workflows/velocity-w4-legacy13.yml",
+    ".github/workflows/velocity-w4-compact.yml"
   ],
   "owned_symbols": [],
   "done": [
@@ -30,10 +33,13 @@
     "Claimed reserve exact release receipt validation: additive Linux-only gate verifies all independent UI flags, exact 92 queue counts and historical migration candidate digest, old digest, successor identity/version and actual bool gates. New bounded unit workflow only; no duplicate product build or shared file edits.",
     "Launchpoint resume: reread full owner directive in current conversation; reconciled all four branch heads, statuses and existing CI. Exact cumulative 397f9cd run 46785190606: native and packaged Dispatch, Linux live/build, historical migration, Windows installed smoke and two 1080p media gates green; 720p30 remains active in dependency setup.",
     "Independently downloaded and SHA256-verified exact same-run Linux/Windows candidate archives, packaged panel and historical migration receipts; local semantic audit passed 10 panel and 6 migration flags, exact four batch totals and binary hashes. Linux candidate 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8; Windows installer 19d2ab79d2643d6f03fd480672f72c2c3dc5dac74cb792f7c18bbdc693ea8378 has PE certificate directory (0,0).",
-    "Reserve receipt-contract CI 46787433713 job143140924172 completed 7/7 tests. Exact release candidate receipts satisfy all additional gate assertions; W1 may import tools-only change without conflicting runtime edits."
+    "Reserve receipt-contract CI 46787433713 job143140924172 completed 7/7 tests. Exact release candidate receipts satisfy all additional gate assertions; W1 may import tools-only change without conflicting runtime edits.",
+    "Velocity: baseline 40183965 cumulative run46789417110 had nine green jobs, native Dispatch cancelled; seven artifact SHA256 checks passed, exact Linux 7646ee34 matches Dispatch and migration, six media trials zero reported drops.",
+    "First five-tab fixed/growing streams both completed 200 exact chunks and 14 trusted inputs, overall failed because test driver omitted live-tab close confirmation. Corrected 05b9800. Exact v0.3.13 historical stable/preview updater test rejected inconsistent Latest and corrupt bytes, installed exact candidate, preserved rollback copies; test incorrectly required eager load of dormant second tab, corrected 971e3b9.",
+    "Compact candidate independent scale1/2 geometry and full 48-worker acceptance started on de39884; W1 newer bde585f moved trigger to menu and shortcut."
   ],
   "next": [
-    "Build and execute independent lifecycle fixture on inherited baseline; inspect exact candidate package when W1 publishes CI artifacts."
+    "Inspect active jobs, adapt to W1 compact shortcut and exact final package."
   ],
   "messages": [
     {
@@ -124,12 +130,17 @@
       "subject": "Velocity W4 claims unique five-live-tab fixed-vs-growing DOM lifecycle fixture, isolated X11 profiles, native input/close/reopen, process-attributed memory and CPU. Pin inherited 40183965 baseline, no changes to browser or shared CI; W2/W3 own engine and matched benchmarking. Linux-only release authorization noted; no signing bypass.",
       "dependency": "40183965ea60f988ed5496cf220b3a3c64ccf085",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Velocity W4: two exact first five-tab streams; memory +53–55 MiB primarily web processes. Closure confirmation corrected 05b9800 run46793506744. Exact .13 stable/preview both installed candidate and retained rollback; inconsistent Latest tag and bad digest refused; dormant restore corrected 971e3b9 run46793869937. Compact de39884 test run46793758531, bde585f shortcut acknowledged. No owner 1FPS reproduction in simple fixture; W2 heavy compositor diagnostic distinct.",
+      "dependency": "971e3b9c46310fabd36f762b2f8597113c161266",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Final 720p30 media job still active at last check; current cumulative run not terminal.",
-    "Windows unsigned actual artifact, Windows native Dispatch and automatic installer activation absent. W2 is working on additive Windows delivery guard; no authority or certificate to sign or publish. Historical Linux host must have libsqlite3.so.0.",
-    "Actual ChatGPT delivery requires manual owner readiness, paste and submit; no real provider delivery evidence. Exact historical migration uses simulated release metadata/download, not live publication."
+    "Owner authenticated ChatGPT/Wayland/physical GPU unavailable. Three native W4 tests pending. Editing shared witness also auto-triggered legacy Launchpoint run46793758480, unintended redundant workflow; restrict future legacy trigger.",
+    "Latest v0.3.14-preview.1 is prerelease=false; historical updater rejects mismatch. Linux-first stable publication now authorized to W1 only; Windows signing/inbox security unchanged."
   ],
   "tests": [
     {
@@ -222,6 +233,35 @@
       "job": 143140585228,
       "conclusion": "success: installed Windows browser smoke and profile persistence; actual installer unsigned, no Windows Dispatch or auto-activation parity",
       "artifact": 15558794549
+    },
+    {
+      "source": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+      "harness": "b5b655ef52f208c305a65a8aa638427d26fd2a7e",
+      "run": 46792946205,
+      "conclusion": "partial: two exact streams; missing native close confirmation",
+      "artifact": 15562503427
+    },
+    {
+      "run": 46793506744,
+      "harness": "05b9800c758d5fc47133761a2db7ed96c8dfe245",
+      "conclusion": "in progress corrected lifecycle"
+    },
+    {
+      "run": 46793359840,
+      "harness": "f13ae920c2f5f4aed9ae715bfd8a5cdae139c1ed",
+      "conclusion": "partial both updater paths installed exact candidate and rollback; dormant tab expectation failed",
+      "artifact": 15563071088
+    },
+    {
+      "run": 46793869937,
+      "harness": "971e3b9c46310fabd36f762b2f8597113c161266",
+      "conclusion": "in progress corrected owner migration"
+    },
+    {
+      "run": 46793758531,
+      "source": "de39884cf9278952cc3fc29c0eb2dd8d3ce69bd4",
+      "harness": "2480a3a4758a6669a1f3822f8134b3adc3516fa7",
+      "conclusion": "in progress compact DPI/Dispatch"
     }
   ],
   "production_authorized": false,
@@ -346,6 +386,16 @@
       "sha256": "796c8f3c8599bbe853dcc9c605323261d05c1e274822afcf7995decbc7667cee",
       "length": 30771,
       "run": 46785190606
+    },
+    {
+      "id": 15562503427,
+      "sha256": "8fdc74d974e2124ed8fbeb9d5b38b0bef9d7245f09f1a72d7dff73b67ab5fd3e",
+      "length": 13774
+    },
+    {
+      "id": 15563071088,
+      "sha256": "8ffbee62d54191212c40099a334165b70128dd4848a7ff503b232770bb7f0ca9",
+      "length": 534
     }
   ],
   "metrics": [
@@ -489,6 +539,64 @@
         0,
         0
       ]
+    },
+    {
+      "scope": "Velocity baseline 40183965, two first cycles only, WebKitGTK 2.52.6 X11",
+      "mode": [
+        "fixed",
+        "growing"
+      ],
+      "history_messages": 1500,
+      "initial_elements": 16513,
+      "final_elements": [
+        16513,
+        16713
+      ],
+      "exact_chunks": [
+        200,
+        200
+      ],
+      "trusted_inputs": [
+        14,
+        14
+      ],
+      "elapsed_ms": [
+        15202,
+        15202
+      ],
+      "median_pss_mib": {
+        "idle": [
+          693.49,
+          687.35
+        ],
+        "stream": [
+          746.15,
+          742.06
+        ],
+        "post": [
+          747.08,
+          740.79
+        ]
+      },
+      "web_pss_mib": {
+        "idle": [
+          576.95,
+          572.45
+        ],
+        "stream": [
+          630.69,
+          627.26
+        ],
+        "post": [
+          631.86,
+          626.17
+        ]
+      },
+      "max_raf_interval_ms": [
+        50,
+        78
+      ],
+      "caveat": "not presented FPS or matched speed improvement"
     }
   ],
   "handoff": {
