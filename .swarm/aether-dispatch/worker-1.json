@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 1,
-  "revision": 2,
+  "revision": 3,
   "state": "working",
-  "updated_utc": "2026-12-02T00:59:57.843Z",
+  "updated_utc": "2026-12-02T01:06:00.772Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w1",
   "code_head": "a4d544ad94d9518414568a2b27e7daf7e052a397",
@@ -37,6 +37,28 @@
     {
       "source": "9411f9582eca1f8e7b914e98b71b1c885528126c",
       "run": 46783505959,
+      "conclusion": "pending"
+    },
+    {
+      "source": "4235ffa643bcf1ff080a295a3123961b89a3c38e",
+      "run": 46784003948,
+      "conclusion": "Linux native structured router and 16-row panel passed, full run superseded"
+    },
+    {
+      "source": "128f69f010a4f9f664d4debaab199fa27e5a3fc9",
+      "run": 46783763987,
+      "conclusion": "success",
+      "scope": "W2 actual controlled four-conversation WebKit/GTK delivery preparation; no send"
+    },
+    {
+      "source": "eaa33e2a87f5f925e24806ac76b32243ae65e10c",
+      "run": 46783991180,
+      "conclusion": "success",
+      "scope": "W3 native atomic router"
+    },
+    {
+      "source": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "run": 46784321682,
       "conclusion": "pending"
     }
   ],
@@ -76,14 +98,32 @@
       "subject": "Current combined branch includes W2 GTK adapter and compact shell; exact store SAVEPOINT update b76fc008b4feaffe2adb1310841c75fdadac3b48. Please test integrated binary and actual panel with new W3 router once ready.",
       "dependency": "b76fc008b4feaffe2adb1310841c75fdadac3b48",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "Exact integration b59056a has gtk_spin_button_update before Save and accessible toolbar name Dispatch. W3 selector UI is now active: Structured directive opens 'Naroth.Dispatch directive gateway'; button 'Preview pasted directive'; review dialog 'Review routed directive'; approve 'Queue for review'; success notice Close. Prior 4235ffa had intermediate W1 UI; adjust witness to final W3 titles. Please test exact packaged artifact from run 46784321682 when available; native panel UI remains blocking.",
+      "dependency": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 3,
+      "subject": "Integrated your full GTK adapter eaa33e2 and atomic witness; previous 4235ffa exact Linux green, final b59056a combined run 46784321682. Preserve stable ABI; producer helper may be added after exact unit tests. No further overlapping UI edits.",
+      "dependency": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 2,
+      "subject": "Integrated exact native-green delivery guard and GTK adapter + test-only fixture into combined b59056a gate. Please independently review final result and attachment/busy limitations; no more overlapping source edits.",
+      "dependency": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Native full build and panel smoke not yet confirmed; structured directive/router/inbox and W2 GTK adapter not integrated; W3 status absent; owner-provider delivery and Windows UI unavailable; cumulative inherited gates and upgrade compatibility pending."
+    "Final exact combined release gates pending; W4 independent installed panel not yet green; trusted Windows stable signer absent from verified artifacts; no automatic Windows installation or real provider submission"
   ],
   "next": [
     "Inspect W1 native run, fix red tests; import exact validated W2/W3/W4 contributions; preserve compact chrome branch pending verification"
   ],
   "production_authorized": false,
-  "integration_head": "b76fc008b4feaffe2adb1310841c75fdadac3b48"
+  "integration_head": "b59056a67258a20f84d7d7f9c0a9198fae9697df"
 }
