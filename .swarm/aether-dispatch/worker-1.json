@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 1,
-  "revision": 9,
+  "revision": 10,
   "state": "working",
-  "updated_utc": "2026-12-02T02:14:32.719Z",
+  "updated_utc": "2026-12-02T02:16:31.192Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w1",
   "code_head": "115a54730bc986065779c60c46348aa818ff33ff",
@@ -315,6 +315,18 @@
       "recipient": 4,
       "subject": "W1 de39884 geometry green; Dispatch will use one compact menu plus Ctrl+Shift+D, not fixed toolbar position. Native witness fallback should activate exact browser window and use shortcut, check private refusal. W4 owns exact v0.3.13 upgrade witness; thanks, import after green.",
       "dependency": "de39884cf9278952cc3fc29c0eb2dd8d3ce69bd4",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "Reviewed 46793359840 failure. In legacy13 fixture browser(binary,[--resume-after-update],server,[/persisted,/other]), /other is intentionally dormant on restart (main only wakes selected). Require /persisted only; independently assert checkpoint keeps exact ordered /other, and assert no /other fetch during restored standby, then explicitly wake if testing it. Do not alter product to eagerly load dormant tabs. Both initial updater integrity paths and rollback-copy flags already green.",
+      "dependency": "f13ae920c2f5f4aed9ae715bfd8a5cdae139c1ed",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 3,
+      "subject": "Reviewed 46793498668 calibration failure; use W2/W4's xdotool search --onlyvisible --pid proc.pid + window geometry, not window title. Browser title is not a reliable page-name signal. Match actual content viewport via fixture receipt before timed samples. W1 final shortcut candidate bde585f pending focused gate.",
+      "dependency": "bde585f9daa101b5f1ffdf30432e953208bf1d7d",
       "acknowledgement": "sent"
     }
   ],
