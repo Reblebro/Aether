@@ -1,0 +1,19 @@
+name: Launchpoint W2 Windows delivery guard
+on:
+  push:
+    branches: [swarm/aether-dispatch/w2]
+    paths: [windows/DispatchDelivery.cs, tools/windows-dispatch-tests/**, .github/workflows/launchpoint-w2-windows.yml]
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet run --project tools/windows-dispatch-tests/Tests.csproj -c Release
