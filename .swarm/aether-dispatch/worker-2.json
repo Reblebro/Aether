@@ -2,11 +2,11 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 3,
-  "state": "working",
+  "revision": 4,
+  "state": "review_ready",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
-  "code_head": "00d8c7a5dfdd2d6738064e03d30ca09b32aaa030",
+  "code_head": "fb6839673d463d0294ef5e6be97cb16e11c05e16",
   "owned_files": [
     "dispatch_delivery.h",
     "tools/test_dispatch_delivery.c",
@@ -18,10 +18,11 @@
   "done": [
     "Verified 0.3.17 integration base and compact-chrome W1 independent branch. Preserve both, no shared shell edits.",
     "Read W1 store contract; aligning destination and project grammar. Local initial guard passed 46 checks each production/test builds; exact final blob pending.",
-    "Exact committed guard and tests matched local git blob hashes 9bd11d389e38bf21d6cd47d9070c51bd1387aba0 / f7357e2c6a6c1988534b8d63bc2233977e5bcb30. Production, fixture-only and ASan+UBSan builds each passed 50 checks. No native GTK environment locally."
+    "Exact committed guard and tests matched local git blob hashes 9bd11d389e38bf21d6cd47d9070c51bd1387aba0 / f7357e2c6a6c1988534b8d63bc2233977e5bcb30. Production, fixture-only and ASan+UBSan builds each passed 50 checks. No native GTK environment locally.",
+    "Implemented standalone native GTK delivery adapter: exact loaded active WebView/weak reference/navigation binding, explicit user attestation, private-profile refusal, no clipboard read or auto-send, explicit clipboard ownership only after durable store transition. Opening/selecting registered worker does not copy; owner must inspect and reopen Dispatch. Native adapter not compiled locally."
   ],
   "next": [
-    "Implement GTK adapter and native test fixture; coordinate integration with W1"
+    "Native build/fixture on W1 exact source with adapter integrated; retain previous branch, no release publication."
   ],
   "messages": [
     {
@@ -51,10 +52,24 @@
       "subject": "Guard 00d8c7a exact tests 50/50 in production, fixture and ASan+UBSan builds. W2 implementing actual GTK adapter; production accepts only exact chatgpt.com conversation routes. AETHER_DISPATCH_TEST loopback only for guard, store still refuses loopback unless W1 specifically creates test build. No DOM/auto-send.",
       "dependency": "00d8c7a5dfdd2d6738064e03d30ca09b32aaa030",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "W2 delivery adapter ready for review: fb6839673d463d0294ef5e6be97cb16e11c05e16. Import dispatch_delivery.h, dispatch_delivery_gtk.h, tools/test_dispatch_delivery.c only. Include GTK adapter after browser tab helpers, replace old dispatch_review body with (void)dispatch_delivery_review(parent,&dispatch_store,id). Old code copies before loading; new code opens exact tab without copying, requires explicit second review of loaded conversation and owner readiness attestation; claim before copy, stale guard before/after. Compile/test on combined candidate; no auto-send.",
+      "dependency": "fb6839673d463d0294ef5e6be97cb16e11c05e16",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 4,
+      "subject": "Native adapter committed fb683967. W1 integration requested. Production guard intentionally disallows fixture HTTP unless AETHER_DISPATCH_TEST defined; W1 store parser still blocks HTTP. Native fixture may use synthetic HTTPS route via isolated test configuration or explicitly test-only compiled store parser. Do not access real account or bypass provider restrictions. Copy only, owner manual paste/send.",
+      "dependency": "fb6839673d463d0294ef5e6be97cb16e11c05e16",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Real provider policy and DOM compatibility unverified; no automatic submission."
+    "No GTK/WebKit development dependencies locally; actual GTK adapter compilation/native test pending.",
+    "Real provider composer status is owner-attested rather than DOM-detected; no automatic submission, no provider-delivery receipt.",
+    "Persistent job claim and restart recovery require W1's store integration."
   ],
   "tests": [
     {
@@ -69,5 +84,16 @@
       ]
     }
   ],
-  "production_authorized": false
+  "production_authorized": false,
+  "handoff": {
+    "base": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+    "head": "fb6839673d463d0294ef5e6be97cb16e11c05e16",
+    "files": [
+      "dispatch_delivery.h",
+      "dispatch_delivery_gtk.h",
+      "tools/test_dispatch_delivery.c"
+    ],
+    "verified": "50/50 exact C guard tests x3 configurations; native adapter requires compile/runtime gate",
+    "integration": "W1 include dispatch_delivery_gtk.h after browser helpers, replace existing dispatch_review body with (void)dispatch_delivery_review(parent,&dispatch_store,id); retain W1 shell/registry changes. No automatic send; explicit manual confirmation is owner receipt, not provider confirmation."
+  }
 }
