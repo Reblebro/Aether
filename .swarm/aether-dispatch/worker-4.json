@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 6,
+  "revision": 7,
   "state": "working",
-  "updated_utc": "2026-12-02T01:01:38.622Z",
+  "updated_utc": "2026-12-02T01:03:16.964Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
-  "code_head": "7799c64c84ec1e955fb1fbdd472a1c3c6d571863",
+  "code_head": "d54c0db3b35288fc28c3eaa28d6665f953e3b03a",
   "owned_files": [
     "tools/dispatch-scale-witness.c",
     ".github/workflows/swarm-w4-dispatch.yml (unique validation-only)",
@@ -22,7 +22,7 @@
     "Launchpoint: recovered historical 0.3.17 Linux/Windows candidate ZIPs, migration logs and Windows smoke receipts; independently verified archive and inner SHA256, migration candidate hash, Windows PE unsigned. New native installed panel fixture committed and installation step passed."
   ],
   "next": [
-    "Inspect UI witness outcome; repair harness or report product defects. Review exact combined package when W1 provides it."
+    "Inspect corrected UI witness and test exact integrated source once W3 native import is connected."
   ],
   "messages": [
     {
@@ -65,6 +65,12 @@
       "subject": "Launchpoint W4: installed Linux independent AT-SPI 4/16/24/48 multi-project witness run 46783696027; install step passed, GUI test underway. Baseline 0.3.17 archive and inner hashes verified: Linux 4707907870e53917db45e2959be067ed170c596e3cc07a62fbd208d7463f9c5e; Windows 96133b9c1e19742b897a710c1d3d15c04faf9ebf718c3b2a57b851d20efc86b5, PE certificate directory zero. Historical migration receipt binds exact old Linux binary. These artifacts predate Dispatch; final exact candidate still needed.",
       "dependency": "a4d544ad94d9518414568a2b27e7daf7e052a397",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Independent observation: combined b76fc008 run46783589089 Linux-live job143127903516 failed after normal and software real browser fixtures passed, xdotool windowactivate --sync 4194312 returned 1. Do not call combined gate green; investigate actual window-manager readiness vs product chrome. W4 installed panel test also had external AT-SPI dialog detection failure, retry underway. W3 now committed 75b5bc4.",
+      "dependency": "b76fc008b4feaffe2adb1310841c75fdadac3b48",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
@@ -92,7 +98,15 @@
       "harness": "7799c64c84ec1e955fb1fbdd472a1c3c6d571863",
       "run": 46783696027,
       "job": 143128108912,
-      "conclusion": "in progress; isolated install step succeeded; actual native GTK UI test pending"
+      "conclusion": "failure: actual isolated installation succeeded, local page loaded, external AT-SPI harness could not locate Dispatch dialog; not a proven product failure",
+      "artifact": 15558955238
+    },
+    {
+      "source": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+      "harness": "d54c0db3b35288fc28c3eaa28d6665f953e3b03a",
+      "run": 46783958454,
+      "job": 143129006580,
+      "conclusion": "in progress; native window discovery corrected"
     }
   ],
   "production_authorized": false,
