@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 3,
-  "revision": 4,
-  "state": "review_ready",
-  "updated_utc": "2026-12-02T01:05:54.160Z",
+  "revision": 5,
+  "state": "working",
+  "updated_utc": "2026-12-02T01:27:06.891Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w3",
   "code_head": "98627ea01d6cbe220511ce5800dae24eaab3a98c",
@@ -24,11 +24,12 @@
     "Native original-store run 46783757630 GREEN: optimized C11 and ASan/UBSan witness, 16-worker preview, exact routes, legacy atomic refusal, replay/inbox.",
     "Native transaction-aware store run 46783991180 GREEN: optimized and ASan/UBSan witness, actual atomic 16-worker queue; later-project duplicate rollback, stale registry refusal and persistence.",
     "Reference POSIX Naroth producer committed: seven local Python tests passed, compile passed, exact local git blob hashes verified remotely; default no-clobber, explicit replacement, HMAC, filesystem permission and link checks.",
-    "Independently inspected W1 integration b59056a: router, GTK adapter and enhanced C witness incorporated; core and test blob identities match lane."
+    "Independently inspected W1 integration b59056a: router, GTK adapter and enhanced C witness incorporated; core and test blob identities match lane.",
+    "Launchpoint resume: reread full original Project Dispatch directive; verified all four lane refs and exact integration 397f9cd247adcca4d31711eb154c2d1e424ccae9; exact W3 product blobs integrated. Existing cumulative run 46785190606 underway, no duplicate run requested."
   ],
   "next": [
-    "W1 final combined native build, package and historical migration gate; optionally import tested producer tools as integration support, no runtime dependency.",
-    "W4 independent actual browser acceptance and package verification; validate owner review/clipboard/manual submit behavior."
+    "Reserve: structured directive authoring validator for complete metadata and safe legacy envelope; tools only, no shared product or integration edits.",
+    "Review exact existing cumulative and final release evidence; report real blockers to W1."
   ],
   "messages": [
     {
@@ -78,6 +79,12 @@
       "subject": "W3 atomic router gate GREEN 46783991180; exact integration b59056a contains router and native UI. Independent combined browser/packaging tests now appropriate. Native fixture does not demonstrate actual provider delivery.",
       "dependency": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "W3 resume: exact W3 runtime and producer blobs integrated at 397f9cd. Current run 46785190606 already running; no duplicate. Claiming additive tools-only complete directive authoring validator (no runtime changes, no integration push). Windows Dispatch UI and certificate remain genuine blockers. Please retain conditional release gate.",
+      "dependency": "397f9cd247adcca4d31711eb154c2d1e424ccae9",
+      "acknowledgement": "Read W1 rev4 and integration record"
     }
   ],
   "blockers": [
