@@ -243,8 +243,30 @@ def main():
                     if b is not None:
                         return b
             return None
+        def header_click():
+            # Test-only fallback for GTK's client-side titlebar, which may not
+            # appear in the accessibility tree. Exact known compact layout,
+            # isolated fixture window, no product coordinate automation.
+            x=subprocess.run(["xdotool","search","--onlyvisible","--pid",str(proc.pid)],
+                             capture_output=True,text=True,timeout=5)
+            windows=[]
+            for wid in x.stdout.split():
+                geo=subprocess.check_output(["xdotool","getwindowgeometry","--shell",wid],text=True,timeout=3)
+                data=dict(line.split("=",1) for line in geo.splitlines() if "=" in line)
+                width,height=int(data.get("WIDTH",0)),int(data.get("HEIGHT",0))
+                if width>=800 and height>=400:
+                    windows.append((width*height,wid))
+            require(bool(windows),"no actual main X11 window")
+            wid=max(windows)[1]
+            subprocess.run(["xdotool","windowactivate","--sync",wid],check=True,timeout=5)
+            subprocess.run(["xdotool","mousemove","--window",wid,"118","26","click","1"],check=True,timeout=5)
+            report["test_only_header_click"]=True
         def open_panel():
-            click(until(toolbar, "Dispatch toolbar"))
+            b=toolbar()
+            if b is not None:
+                click(b)
+            else:
+                header_click()
             return dialog("Naroth.Dispatch")
         def close_panel(panel):
             press(panel, "Close")
@@ -267,16 +289,35 @@ def main():
             until(lambda:not named_window("Register Prompt Maker"),"maker closed")
             started=time.monotonic()
             total=0
-            def structured(envelope, approve=True):
+            def notice(fragment):
+                def find():
+                    for w in tops():
+                        if w.getRole() not in (pyatspi.ROLE_DIALOG,pyatspi.ROLE_ALERT):
+                            continue
+                        if button(w,"Close") and any(fragment in (n.name or "") for n in walk(w)):
+                            return w
+                    return None
+                w=until(find,"native result notice "+fragment)
+                press(w,"Close")
+                until(lambda:not find(),"result notice closed")
+            def structured(envelope, approve=True, duplicate=False):
                 press(panel,"Structured directive")
-                child=dialog("Import structured directive")
-                set_fields(child,[envelope])
-                press(child,"Preview batch")
-                preview=dialog("Review swarm batch")
+                gateway=dialog("Naroth.Dispatch directive gateway")
+                set_fields(gateway,[envelope])
+                press(gateway,"Preview pasted directive")
+                preview=dialog("Review routed directive")
                 old=rows(db,"SELECT count(*) FROM jobs")
                 require(old==[(total,)],"preview wrote jobs before approval")
-                press(preview,"Approve queue" if approve else "Cancel")
-                until(lambda:not named_window("Review swarm batch"),"preview closed")
+                press(preview,"Queue for review" if approve else "Cancel")
+                until(lambda:not named_window("Review routed directive"),"preview closed")
+                if approve and not duplicate:
+                    notice("Directive queued for individual owner review")
+                    until(lambda:not named_window("Naroth.Dispatch directive gateway"),"gateway closed")
+                else:
+                    if duplicate:
+                        notice("duplicate")
+                    press(gateway,"Close")
+                    until(lambda:not named_window("Naroth.Dispatch directive gateway"),"gateway cancelled")
             for p,project in enumerate(PROJECTS):
                 for w in range(1,5):
                     report["last_registration"]={"project":project,"worker":w}
@@ -311,14 +352,26 @@ def main():
                                           "review_and_queue_ui_seconds":time.monotonic()-prepare,
                                           "db_bytes":db.stat().st_size,"status":"passed"})
                 print(json.dumps(report["counts"][-1]),flush=True)
+                if n==4:
+                    structured(envelope,duplicate=True)
+                    require(rows(db,"SELECT count(*) FROM jobs")==[(total,)],"duplicate import wrote queue")
+                    report["duplicate_rejected"]=True
             report.pop("last_registration",None)
             press(panel, "Pause all")
             until(lambda: rows(db,"SELECT value FROM settings WHERE key='paused'")==[("1",)],"pause persisted")
             press(panel, "Resume all")
             until(lambda: rows(db,"SELECT value FROM settings WHERE key='paused'")==[("0",)],"resume persisted")
+            # Select the latest actual GTK queue row and cancel it.
+            latest=rows(db,"SELECT id FROM jobs ORDER BY rowid DESC LIMIT 1")[0][0]
+            tree=until(lambda:next((n for n in walk(panel) if n.getRole() in (pyatspi.ROLE_TREE_TABLE,pyatspi.ROLE_TABLE) and visible(n)),None),"native queue tree")
+            first=tree.queryTable().getAccessibleAt(0,0)
+            click(first)
+            press(panel,"Cancel selected")
+            until(lambda:rows(db,"SELECT state FROM jobs WHERE id=?",(latest,))==[("cancelled",)],"native cancellation")
+            report["cancelled_one"]=True
             press(panel, "Emergency stop")
             until(lambda: rows(db,"SELECT value FROM settings WHERE key='stopped'")==[("1",)],"stop persisted")
-            require(rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(total,)],"unexpected queue transition")
+            require(rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(total-1,)],"unexpected queue transition")
             close_panel(panel)
             inspect_draft()
             require(subprocess.check_output(["xclip","-selection","clipboard","-out"],timeout=5)==sentinel,
@@ -327,7 +380,7 @@ def main():
             os.killpg(proc.pid, signal.SIGKILL);proc.wait(5);proc=None
             proc=launch()
             panel=open_panel()
-            require(rows(db,"SELECT count(*) FROM workers")==[(48,)] and rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(total,)],
+            require(rows(db,"SELECT count(*) FROM workers")==[(48,)] and rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(total-1,)],
                     "restart lost queue")
             require(rows(db,"SELECT value FROM settings WHERE key='stopped'")==[("1",)],"restart lost stop")
             close_panel(panel)
@@ -337,6 +390,8 @@ def main():
             proc=launch(private=True)
             until(lambda: receipt_count()>old,"private local fixture",30)
             require(toolbar() is None,"Dispatch visible in private mode")
+            header_click();time.sleep(.5)
+            require(not named_window("Naroth.Dispatch"),"private header opened Dispatch")
             require(db_digest(db)==before,"private browser changed Dispatch store")
             inspect_draft()
             report.update(status="passed", draft_preserved=True, attachment_preserved=True, clipboard_preserved=True,
