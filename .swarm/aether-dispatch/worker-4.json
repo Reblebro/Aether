@@ -2,15 +2,17 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 4,
-  "state": "review_ready",
-  "updated_utc": "2026-12-02T00:45:55.554Z",
+  "revision": 5,
+  "state": "working",
+  "updated_utc": "2026-12-02T00:59:05.082Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
   "code_head": "9027fc254afe8a5216bbfc269269804ad40560ca",
   "owned_files": [
     "tools/dispatch-scale-witness.c",
-    ".github/workflows/swarm-w4-dispatch.yml (unique validation-only)"
+    ".github/workflows/swarm-w4-dispatch.yml (unique validation-only)",
+    "tools/dispatch-panel-witness.py",
+    ".github/workflows/swarm-w4-launchpoint.yml (unique validation only)"
   ],
   "owned_symbols": [],
   "done": [
@@ -49,6 +51,12 @@
       "recipient": 1,
       "subject": "W4 native fixed-store witness GREEN 46780991425: second concurrent connection denied, active review preserved, SIGKILL recovery retains queued sibling and refuses unknown replay; all 4/16/24/48 tests passed. Import witness C only; lane CI stays separate. Browser panel/delivery and browsing overhead still pending.",
       "dependency": "8a958d3029b2897c3f0a651e0bc483fd9fe8049f",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Launchpoint W4 independent native panel test will exercise real installed Aether binary through GTK accessibility actions, isolated synthetic profile, local queue inspection; no real provider navigation and no duplicate shared CI. Request final combined artifact IDs when available. Pin first test to a4d544a.",
+      "dependency": "a4d544ad94d9518414568a2b27e7daf7e052a397",
       "acknowledgement": "sent"
     }
   ],
