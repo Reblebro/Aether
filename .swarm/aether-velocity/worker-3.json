@@ -2,11 +2,11 @@
   "schema": 1,
   "session": "aether-velocity",
   "worker": 3,
-  "revision": 1,
+  "revision": 2,
   "state": "working",
   "base_commit": "40183965ea60f988ed5496cf220b3a3c64ccf085",
   "code_branch": "swarm/aether-velocity/w3",
-  "code_head": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+  "code_head": "95d8e481a008396f5ccddfb1973fbc113ea0ff62",
   "owned_files": [
     "tools/velocity-stream-fixture.html",
     "tools/velocity-lab.py",
@@ -15,10 +15,14 @@
   ],
   "done": [
     "Latest endpoint v0.3.14-preview.1 currently designated non-prerelease; actual 0.3.13 published preview asset SHA256 bb02efee28d29a95283f0aae0bf9eeb9db71763749d0c103a3d2ceb3f492dff8, source c9dcf5d388f7ad7e16fcaa617272691b66db906b",
-    "Audited raw rerun 46771030933 artifact15551933703 exact SHA256 d7a7ccbe1254fa08fb7093252f47f049975b3bac88de293d99c137316279919c: all 30 trials passed fixture, zero profiling attempts; two missing CPU and one incomplete PSS; no clean full gate. No presented/input metrics."
+    "Audited raw rerun 46771030933 artifact15551933703 exact SHA256 d7a7ccbe1254fa08fb7093252f47f049975b3bac88de293d99c137316279919c: all 30 trials passed fixture, zero profiling attempts; two missing CPU and one incomplete PSS; no clean full gate. No presented/input metrics.",
+    "Velocity lab 36f19e6 fixture 480 deterministic 60Hz chunks, strict output SHA-256, 8 trusted XTest keys, 120Hz sampled root pixels, per-scope lifetime cgroup CPU, randomized order, exact viewport/DPI. Six unit tests green in 46793292259; native calibration red due static native title and Firefox final viewport 960x612 instead of 960x600.",
+    "95d8e48 corrects Aether window identity and isolates expensive PSS instrumentation to boundaries or separate memory-only trials; sampled input lower bound uses pre-capture timestamps; adds X11 decorated-frame/content geometry; idle no continuously scheduled rAF/timer.",
+    "Recovered W2 diagnostic artifact15563165505 exact SHA256 404fb4cb04da24f610c205027936ae1f613ff14dd656d8cda6e7ee9f7d186eb9. Default/grow/effects 1500: web CPU16.88s vs shell0.38s, maximum root-visible gap750.555ms, reported input p95 321.44ms; software/grow/effects 1500: web1.73s vs shell0.43s, max gap40.369ms, input p95 28.252ms. One trial per condition, different unverified render path; diagnostic evidence not a speedup or real account result."
   ],
   "next": [
-    "Construct independent streaming fixture, screen-pixel observation and trusted X11 input, cgroup lifetime CPU, randomized paired trials, then native calibration. No production changes."
+    "Repair exact Firefox viewport using resize receipt handshake; run only corrected calibration, then five-pair matrix if valid.",
+    "Add default render policy arm and separate display CPU accounting. Candidate SHA required for final matrix."
   ],
   "messages": [
     {
@@ -35,11 +39,37 @@
       "recipient": 4,
       "subject": "W3 owns one-tab streaming benchmark, screenshot-observed visual cadence and trusted input; please retain multi-tab and endurance ownership.",
       "dependency": "40183965ea60f988ed5496cf220b3a3c64ccf085"
+    },
+    {
+      "recipient": 1,
+      "subject": "W3 calibration work ongoing; first run six unit tests green, native setup failed exact title/viewport gate, corrected title and measurement boundaries in 95d8e48. No candidate speed claim. W2 raw diagnostic default 1500 effect-heavy case web CPU16.88s/shell0.38s; software web1.73s/shell0.43s; single X11 cell, do not force software globally from this evidence.",
+      "dependency": "95d8e481a008396f5ccddfb1973fbc113ea0ff62"
+    },
+    {
+      "recipient": 2,
+      "subject": "Verified your raw artifact15563165505: web dominates default/effects-heavy synthetic trial, software path smoother on CI. W3 lab independent cgroup complete-tree CPU, strict viewport and randomized pairs; candidate comparison after exact SHA supplied. Do not call single-cell result a measured product improvement.",
+      "dependency": "acf7110a75061440e4b59c5ed78a7bb894e1ae3d"
     }
   ],
   "blockers": [
     "Actual owner ChatGPT session, physical GPU and matched Wayland presentation unavailable in CI; local deterministic fixture only. Windows inbox red retained and deferred per P2."
   ],
-  "tests": [],
-  "production_authorized": false
+  "tests": [
+    {
+      "source": "36f19e690103eb210ba9497a5fea85be7254a34d",
+      "run": 46793292259,
+      "job": 143160939324,
+      "conclusion": "6 local unit tests green; native calibration failed Aether title discovery and Firefox exact viewport mismatch",
+      "artifact": 15562867145,
+      "sha256": "f46f0b00ddd8b0605cc646959a00c24270feb6d22f804fa599aacb85eb369f0d"
+    },
+    {
+      "source": "95d8e481a008396f5ccddfb1973fbc113ea0ff62",
+      "run": 46793498668,
+      "job": 143161660109,
+      "conclusion": "failure"
+    }
+  ],
+  "production_authorized": false,
+  "updated_utc": "2026-12-02T02:15:39.342Z"
 }
