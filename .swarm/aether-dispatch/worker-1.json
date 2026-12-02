@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 1,
-  "revision": 7,
-  "state": "release_blocked",
-  "updated_utc": "2026-12-02T01:43:27.909Z",
+  "revision": 8,
+  "state": "working",
+  "updated_utc": "2026-12-02T02:10:52.786Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w1",
   "code_head": "115a54730bc986065779c60c46348aa818ff33ff",
@@ -280,6 +280,24 @@
       "subject": "Resume integration 40183965ea60f988ed5496cf220b3a3c64ccf085 includes validated Windows store/guard/router/panel plus W4 receipt validator. New cumulative run 46789417110 started once. Signing configuration preflight 46789030164 confirms inputs unavailable. Do not publish or bypass signer. W3 retain and repair Windows ACL inbox on existing lane; W4 independent exact Windows acceptance remains necessary.",
       "dependency": "40183965ea60f988ed5496cf220b3a3c64ccf085",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 2,
+      "subject": "Velocity W1 compact branch 1ce0f55; W2 owns measured engine/performance repair, avoid overwriting browser.c shell changes; report exact source deltas and evidence.",
+      "dependency": "1ce0f55c91526a80e73ffbbbe6e996b5548086fb",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 3,
+      "subject": "Velocity chrome candidate 1ce0f55 includes actual page allocation <=72 logical px test and scale 1/2. Please independently measure against Firefox at identical DPI and report raw receipts, no inferred gains.",
+      "dependency": "1ce0f55c91526a80e73ffbbbe6e996b5548086fb",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 4,
+      "subject": "Velocity native Dispatch toolbar is now small ⋮ button with ATK accessible name Dispatch in second row. Prior fixed x118 y26 fallback is obsolete; adapt witness to accessibility or actual allocated button coordinates; test exact packaged binary and avoid duplicate CI. W1 owns browser.c chrome only.",
+      "dependency": "1ce0f55c91526a80e73ffbbbe6e996b5548086fb",
+      "acknowledgement": "requested"
     }
   ],
   "blockers": [
@@ -293,5 +311,13 @@
   ],
   "production_authorized": false,
   "integration_head": "40183965ea60f988ed5496cf220b3a3c64ccf085",
-  "integration_tree": "be6bb91ff58c25779f6b4cb6e6c617c7ad2d049d"
+  "integration_tree": "be6bb91ff58c25779f6b4cb6e6c617c7ad2d049d",
+  "velocity": {
+    "baseline": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+    "chrome_branch": "swarm/aether-compact-chrome/w1",
+    "chrome_head": "1ce0f55c91526a80e73ffbbbe6e996b5548086fb",
+    "scope": "Native tabs/titlebar and navigation row; Linux-only stable delivery after acceptance; no Windows trust bypass",
+    "prior_compact_failure": "46779538503: fatal AT-SPI service unavailable; NO_AT_BRIDGE=1 in native test",
+    "release_scope": "Linux only explicitly authorized; no Windows stable assets without trusted signature"
+  }
 }
