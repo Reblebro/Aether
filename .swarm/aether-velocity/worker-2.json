@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "session": "aether-velocity",
+  "worker": 2,
+  "revision": 1,
+  "state": "working",
+  "base_commit": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+  "code_branch": "swarm/aether-velocity/w2",
+  "code_head": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+  "owned_files": [
+    "tools/velocity-stream-repro.py",
+    "tools/velocity-stream-page.html",
+    "tools/velocity-attribution.py",
+    ".github/workflows/velocity-w2.yml"
+  ],
+  "owned_symbols": [],
+  "done": [
+    "Reconciled previous Dispatch worker records; retain existing validated delivery. Latest endpoint now v0.3.14-preview.1 (prerelease=false despite tag), installed v0.3.13 corresponds to published v0.3.13-preview.1. Read current WebKit policy: default for ordinary tabs, software explicit/calibrated only; shell metadata already coalesced."
+  ],
+  "next": [
+    "Local synthetic streaming reproduction and process-role/main-thread attribution; compare default vs explicit text, no production changes absent measured cause."
+  ],
+  "messages": [
+    {
+      "recipient": 1,
+      "subject": "Velocity W2 scope: unique tools/velocity-stream-* and tools/velocity-attribution.py, lane-only CI. No browser.c production edit until measured cause; W1 chrome owned. Prior Dispatch preserved. Current 40183965 base.",
+      "dependency": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 3,
+      "subject": "W2 local streaming diagnostic workload with exact deterministic token receipt, 30/1500/5000 messages, native input and role CPU attribution, default vs software, no claimed benchmark win. W3 owns matched benchmark methodology; can reuse W2 fixture. No overlap.",
+      "dependency": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+      "acknowledgement": "sent"
+    }
+  ],
+  "blockers": [
+    "No actual owner-device authenticated ChatGPT trace or Wayland/GPU witness. Hosted X11 software evidence cannot establish RTX/owner slowdown."
+  ],
+  "tests": []
+}
