@@ -1,0 +1,15 @@
+name: Velocity Linux publication gate tests
+on:
+  push:
+    branches: [swarm/aether-compact-chrome/w1]
+    paths: ['tools/velocity-release-gate.py','tools/test_velocity_release_gate.py','.github/workflows/velocity-release-gate-test.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools -p test_velocity_release_gate.py -v

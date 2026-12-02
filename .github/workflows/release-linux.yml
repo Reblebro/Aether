@@ -1,0 +1,85 @@
+name: Publish verified Linux stable Aether
+on:
+  push:
+    branches: [swarm/aether-dispatch/integration]
+    paths: [release/linux-request.json]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: aether-stable-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate immutable release request and every Linux acceptance job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export GH_REPO="$GITHUB_REPOSITORY"
+          request=release/linux-request.json
+          python3 tools/velocity-release-gate.py --request "$request"
+          source="$(jq -er .source_sha "$request")"
+          run="$(jq -er .run_id "$request")"
+          version="$(jq -er .version "$request")"
+          test "$(git rev-parse HEAD^)" = "$source"
+          test "$(git diff --name-only HEAD^ HEAD)" = "$request"
+          test "$(git show "$source:VERSION")" = "$version"
+          mkdir -p receipts dist
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > receipts/run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?filter=latest&per_page=100" --paginate --slurp > receipts/jobs.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --paginate --slurp > receipts/artifacts.json
+          python3 tools/velocity-release-gate.py --request "$request" --run receipts/run.json --jobs receipts/jobs.json --artifacts receipts/artifacts.json
+          gh run download "$run" --name linux-candidate --dir dist
+          gh run download "$run" --name dispatch-packaged-receipt --dir receipts/panel
+          gh run download "$run" --name vector-migration-receipt --dir receipts/migration
+          gh run download "$run" --name velocity-legacy13-receipt --dir receipts/legacy13
+          python3 tools/velocity-release-gate.py --request "$request" --binary dist/aether-linux-x86_64 --legacy13 receipts/legacy13/legacy13.json
+          python3 tools/launchpoint_receipt_gate.py --binary dist/aether-linux-x86_64 --panel receipts/panel/dispatch-panel-witness.json --migration receipts/migration/ascension-legacy.log --version "$version"
+          (cd dist && sha256sum -c linux-candidate.sha256 && sha256sum aether-linux-x86_64 > SHA256SUMS.txt)
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          python3 tools/velocity-release-gate.py --request "$request" --latest "$latest"
+      - name: Publish exact tested Linux asset as normal Latest and verify downloaded bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export GH_REPO="$GITHUB_REPOSITORY"
+          source="$(jq -er .source_sha release/linux-request.json)"
+          version="$(jq -er .version release/linux-request.json)"
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Release or tag already exists; refusing overwrite"; exit 1
+          fi
+          gh release create "$tag" --draft --latest=false --target "$source" --title "Aether $version | Velocity (Linux)" --notes "Linux stable update: compact two-row browser interface, validated streaming responsiveness improvements and native Naroth.Dispatch with owner-reviewed manual paste/send. Existing profiles and launcher retained; verified updates may require restart approval. No new Windows installer is included; trusted Windows signing and update activation remain incomplete. Hosted fixture evidence does not guarantee performance on every machine or authenticated ChatGPT session."
+          gh release upload "$tag" dist/aether-linux-x86_64 dist/SHA256SUMS.txt
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp | jq --arg tag "$tag" '[.[][] | select(.tag_name==$tag)] | if length==1 then .[0] else error("ambiguous draft") end' > receipts/draft.json
+          python3 - "$source" <<'PY'
+          import hashlib,json,pathlib,sys
+          r=json.load(open("receipts/draft.json"))
+          assert r["draft"] and not r["prerelease"] and r["target_commitish"]==sys.argv[1]
+          assert {a["name"] for a in r["assets"]}=={"aether-linux-x86_64","SHA256SUMS.txt"} and len(r["assets"])==2
+          for a in r["assets"]:
+              p=pathlib.Path("dist")/a["name"]
+              assert a["state"]=="uploaded" and a["size"]==p.stat().st_size and a["digest"]=="sha256:"+hashlib.sha256(p.read_bytes()).hexdigest()
+          PY
+          gh release edit "$tag" --draft=false --prerelease=false --latest=true
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > receipts/latest.json
+          python3 - "$tag" "$source" <<'PY'
+          import json,sys
+          r=json.load(open("receipts/latest.json"))
+          assert r["tag_name"]==sys.argv[1] and r["target_commitish"]==sys.argv[2] and not r["draft"] and not r["prerelease"]
+          PY
+          mkdir published
+          gh release download "$tag" --dir published
+          cmp dist/SHA256SUMS.txt published/SHA256SUMS.txt
+          (cd published && sha256sum -c SHA256SUMS.txt)
