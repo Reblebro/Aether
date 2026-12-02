@@ -294,6 +294,51 @@ static void attach_view(Tab *t,GtkWidget *v){
  g_signal_connect(v,"key-press-event",G_CALLBACK(image_key),t);
  g_signal_connect(v,"notify::uri",G_CALLBACK(uri_changed),t);g_signal_connect(v,"notify::title",G_CALLBACK(info_changed),t);g_signal_connect(v,"notify::can-go-back",G_CALLBACK(info_changed),t);g_signal_connect(v,"notify::can-go-forward",G_CALLBACK(info_changed),t);g_signal_connect(v,"load-failed",G_CALLBACK(load_failed),t);g_signal_connect(v,"create",G_CALLBACK(create_popup),t);g_signal_connect(v,"decide-policy",G_CALLBACK(decide_policy),t);g_signal_connect(v,"permission-request",G_CALLBACK(permission_request),t);g_signal_connect(v,"load-failed-with-tls-errors",G_CALLBACK(tls_failed),t);g_signal_connect(v,"load-changed",G_CALLBACK(load_changed),t);if(g_object_class_find_property(G_OBJECT_GET_CLASS(v),"is-playing-audio"))g_signal_connect(v,"notify::is-playing-audio",G_CALLBACK(audio_changed),t);
 }
+/* This is a conservative capability probe, not a WebKit GPU utilisation
+ * measurement. Ask GDK for a context on our actual display and accept only
+ * known software GL_RENDERER strings. Never force an environment variable,
+ * alter GL flags, or report a hardware result as software. Cache per process.
+ * Unknown/failed probe retains the system compositor. */
+static int velocity_software_gl(void){
+#ifndef TEST_GTK_ABI
+ static int cached=-1;
+ if(cached>=0)return cached;
+ cached=0;
+ GdkWindow *gw=gtk_widget_get_window(window);
+ if(!gw)return 0;
+ GError *error=NULL;
+ GdkGLContext *probe=gdk_window_create_gl_context(gw,&error);
+ GdkGLContext *old=gdk_gl_context_get_current();
+ if(old)g_object_ref(old);
+ const char *verdict="unknown";
+ void *lib=dlopen("libGL.so.1",RTLD_LAZY|RTLD_LOCAL);
+ const unsigned char *(*get_string)(unsigned)=NULL;
+ if(lib)*(void**)(&get_string)=dlsym(lib,"glGetString");
+ if(probe&&get_string&&gdk_gl_context_realize(probe,&error)){
+  gdk_gl_context_make_current(probe);
+  if(gdk_gl_context_get_current()==probe){
+   const char *name=(const char*)get_string(0x1F01u); /* GL_RENDERER */
+   if(name&&*name){cached=aether_software_gl_name(name);verdict=cached?"software":"other";}
+  }
+ }
+ if(old){gdk_gl_context_make_current(old);g_object_unref(old);}
+ else if(gdk_gl_context_get_current()==probe&&probe)gdk_gl_context_clear_current();
+ if(probe)g_object_unref(probe);
+ if(lib)dlclose(lib);
+ g_clear_error(&error);
+ if(renderer_report)fprintf(stderr,"AETHER_VELOCITY gl_probe=%s\n",verdict);
+ return cached;
+#else
+ return 0;
+#endif
+}
+static int velocity_view_eligible(Tab *t,int supported){
+ if(!t||t->session||t->popup||!supported||t->media_observed||!aether_chat_origin(t->url)||(t->intent!=AETHER_GENERAL&&t->intent!=AETHER_AUTO_TEXT))return 0;
+ unsigned (*major)(void)=dlsym(wk.handle,"webkit_get_major_version");
+ unsigned (*minor)(void)=dlsym(wk.handle,"webkit_get_minor_version");
+ unsigned (*micro)(void)=dlsym(wk.handle,"webkit_get_micro_version");
+ return major&&minor&&micro&&aether_velocity_eligible((enum AetherIntent)t->intent,t->media_observed,supported,t->url,major(),minor(),micro());
+}
 static int wake(Tab *t){
  if(t->view)return 1;
  if(!engine())return 0;
@@ -305,7 +350,9 @@ static int wake(Tab *t){
  int supported=accel&&G_IS_PARAM_SPEC_ENUM(accel);
  GEnumClass *accel_enum=supported?G_ENUM_CLASS(g_type_class_ref(G_PARAM_SPEC_VALUE_TYPE(accel))):NULL;
  GEnumValue *never=accel_enum?g_enum_get_value_by_nick(accel_enum,"never"):NULL;
- t->software=aether_policy((enum AetherIntent)t->intent,calibrated_text,t->media_observed,never!=NULL)==AETHER_SOFTWARE;
+ enum AetherPolicy ordinary=aether_policy((enum AetherIntent)t->intent,calibrated_text,t->media_observed,never!=NULL);
+ int velocity_auto=ordinary==AETHER_DEFAULT&&velocity_view_eligible(t,never!=NULL)&&velocity_software_gl();
+ t->software=aether_velocity_policy(ordinary,velocity_auto,velocity_auto)==AETHER_SOFTWARE;
  if(t->intent==AETHER_EXPLICIT_TEXT&&!never){if(accel_enum)g_type_class_unref(accel_enum);g_object_unref(g_object_ref_sink(v));say("Software policy unavailable");return 0;}
  if(t->software)g_object_set(G_OBJECT(settings),"hardware-acceleration-policy",never->value,NULL);
  int actual=-1;
@@ -321,7 +368,7 @@ static int wake(Tab *t){
    unsigned (*major)(void)=dlsym(wk.handle,"webkit_get_major_version");
    unsigned (*minor)(void)=dlsym(wk.handle,"webkit_get_minor_version");
    unsigned (*micro)(void)=dlsym(wk.handle,"webkit_get_micro_version");
-   fprintf(stderr,"AETHER_RENDER intent=%d calibrated=%d selected=%s effective=%s engine=%u.%u.%u decoder=unknown gpu_work=unknown\n",t->intent,calibrated_text,t->software?"software":"default",t->effective,major?major():0,minor?minor():0,micro?micro():0);
+   fprintf(stderr,"AETHER_RENDER intent=%d calibrated=%d selected=%s effective=%s engine=%u.%u.%u decoder=unknown gpu_work=unknown velocity_auto=%d\n",t->intent,calibrated_text,t->software?"software":"default",t->effective,major?major():0,minor?minor():0,micro?micro():0,velocity_auto);
  }
  /* All properties are from WebKitGTK 4.1; preserve web origin isolation. */
  g_object_set(G_OBJECT(settings),"disable-web-security",FALSE,"allow-file-access-from-file-urls",FALSE,
