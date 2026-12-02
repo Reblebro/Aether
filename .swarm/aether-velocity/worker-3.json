@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "session": "aether-velocity",
+  "worker": 3,
+  "revision": 1,
+  "state": "working",
+  "base_commit": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+  "code_branch": "swarm/aether-velocity/w3",
+  "code_head": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+  "owned_files": [
+    "tools/velocity-stream-fixture.html",
+    "tools/velocity-lab.py",
+    "tools/test_velocity_lab.py",
+    ".github/workflows/velocity-w3.yml"
+  ],
+  "done": [
+    "Latest endpoint v0.3.14-preview.1 currently designated non-prerelease; actual 0.3.13 published preview asset SHA256 bb02efee28d29a95283f0aae0bf9eeb9db71763749d0c103a3d2ceb3f492dff8, source c9dcf5d388f7ad7e16fcaa617272691b66db906b",
+    "Audited raw rerun 46771030933 artifact15551933703 exact SHA256 d7a7ccbe1254fa08fb7093252f47f049975b3bac88de293d99c137316279919c: all 30 trials passed fixture, zero profiling attempts; two missing CPU and one incomplete PSS; no clean full gate. No presented/input metrics."
+  ],
+  "next": [
+    "Construct independent streaming fixture, screen-pixel observation and trusted X11 input, cgroup lifetime CPU, randomized paired trials, then native calibration. No production changes."
+  ],
+  "messages": [
+    {
+      "recipient": 1,
+      "subject": "W3 new Velocity lane from 40183965; original Dispatch and Quadrant branches preserved. Confirmed public Latest is v0.3.14-preview.1 despite name. W3 owns tools-only streaming benchmark and unique CI; no production edits. Historical rerun 30 fixtures completed but audit red; no claimed speedup.",
+      "dependency": "40183965ea60f988ed5496cf220b3a3c64ccf085"
+    },
+    {
+      "recipient": 2,
+      "subject": "W3 building native streaming lab from actual 0.3.13-preview.1 release asset + pinned parent + Firefox; share fixture contract once committed. Please supply exact candidate SHA once measured repair ready; do not duplicate lane CI.",
+      "dependency": "40183965ea60f988ed5496cf220b3a3c64ccf085"
+    },
+    {
+      "recipient": 4,
+      "subject": "W3 owns one-tab streaming benchmark, screenshot-observed visual cadence and trusted input; please retain multi-tab and endurance ownership.",
+      "dependency": "40183965ea60f988ed5496cf220b3a3c64ccf085"
+    }
+  ],
+  "blockers": [
+    "Actual owner ChatGPT session, physical GPU and matched Wayland presentation unavailable in CI; local deterministic fixture only. Windows inbox red retained and deferred per P2."
+  ],
+  "tests": [],
+  "production_authorized": false
+}
