@@ -7,11 +7,24 @@ concurrency:
   group: aether-stable-release
   cancel-in-progress: false
 jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require configured trusted signing material
+        env:
+          AETHER_WINDOWS_SIGN_PFX_B64: ${{ secrets.AETHER_WINDOWS_SIGN_PFX_B64 }}
+          AETHER_WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.AETHER_WINDOWS_SIGN_PFX_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$AETHER_WINDOWS_SIGN_PFX_B64" && test -n "$AETHER_WINDOWS_SIGN_PFX_PASSWORD" || { echo 'Trusted Windows signing is not configured'; exit 1; }
   cross-platform:
+    needs: preflight
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: write
     uses: ./.github/workflows/cross-platform.yml
+    secrets: inherit
   publish:
     if: github.ref == 'refs/heads/main'
     needs: cross-platform

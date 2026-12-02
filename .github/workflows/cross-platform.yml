@@ -6,6 +6,11 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_call:
+    secrets:
+      AETHER_WINDOWS_SIGN_PFX_B64:
+        required: false
+      AETHER_WINDOWS_SIGN_PFX_PASSWORD:
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -170,6 +175,15 @@ jobs:
           if($version -notmatch '^\d+\.\d+\.\d+$'){throw 'Invalid VERSION'}
           dotnet publish windows/Aether.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -o windows/publish
           if($LASTEXITCODE -ne 0){throw 'Windows compilation failed'}
+      - name: Sign the application with the configured trusted publisher
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          AETHER_WINDOWS_SIGN_PFX_B64: ${{ secrets.AETHER_WINDOWS_SIGN_PFX_B64 }}
+          AETHER_WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.AETHER_WINDOWS_SIGN_PFX_PASSWORD }}
+        run: |
+          $target=(Resolve-Path "windows/publish/Aether.exe").Path
+          ./tools/sign-windows-release.ps1 -Target $target
       - name: Obtain Microsoft signed runtime bootstrapper
         shell: pwsh
         run: |
@@ -184,6 +198,15 @@ jobs:
           $version=(Get-Content VERSION -Raw).Trim()
           & $iscc /DAppVersion=$version windows/installer.iss
           if($LASTEXITCODE -ne 0){throw 'Installer build failed'}
+      - name: Sign the installer before the actual install smoke
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          AETHER_WINDOWS_SIGN_PFX_B64: ${{ secrets.AETHER_WINDOWS_SIGN_PFX_B64 }}
+          AETHER_WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.AETHER_WINDOWS_SIGN_PFX_PASSWORD }}
+        run: |
+          $version=(Get-Content VERSION -Raw).Trim(); $target=(Resolve-Path "dist/Aether-v$version-Windows-x86_64.exe").Path
+          ./tools/sign-windows-release.ps1 -Target $target
       - name: Install and exercise real WebView2 workloads
         shell: pwsh
         run: |
@@ -192,6 +215,11 @@ jobs:
           $p=Start-Process $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -PassThru -Wait
           if($p.ExitCode -ne 0){throw "Installation failed: $($p.ExitCode)"}
           $exe=Join-Path $env:LOCALAPPDATA 'Programs\Aether\Aether.exe'
+          if($env:GITHUB_REF -eq 'refs/heads/main' -and $env:GITHUB_EVENT_NAME -ne 'pull_request'){
+            $appSignature=Get-AuthenticodeSignature $exe
+            $installerSignature=Get-AuthenticodeSignature $installer
+            if($appSignature.Status -ne 'Valid' -or $installerSignature.Status -ne 'Valid' -or $appSignature.SignerCertificate.Thumbprint -ne $installerSignature.SignerCertificate.Thumbprint){throw 'Installed application and installer must have the same verified publisher'}
+          }
           $env:AETHER_TEST_PROFILE=Join-Path $env:RUNNER_TEMP 'AetherSmoke'
           foreach($phase in @('write','read')){
             $p=Start-Process $exe -ArgumentList "--self-test=$phase" -PassThru
