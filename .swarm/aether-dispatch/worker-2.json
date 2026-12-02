@@ -2,7 +2,7 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 1,
+  "revision": 2,
   "state": "working",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
@@ -15,7 +15,8 @@
   ],
   "owned_symbols": [],
   "done": [
-    "Verified 0.3.17 integration base and compact-chrome W1 independent branch. Preserve both, no shared shell edits."
+    "Verified 0.3.17 integration base and compact-chrome W1 independent branch. Preserve both, no shared shell edits.",
+    "Read W1 store contract; aligning destination and project grammar. Local initial guard passed 46 checks each production/test builds; exact final blob pending."
   ],
   "next": [
     "Build manual reviewed exact-destination delivery adapter, explicit profile binding and no auto-send. Native integration by W1."
@@ -29,6 +30,12 @@
     {
       "recipient": 4,
       "subject": "W2 adapter will expose pure validation and exact URI/profile/serial guard, native review/copy only, receipt states prepared/not sent; fixture contract forthcoming.",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 1,
+      "subject": "Read dispatch_store.h/c 5fae971d. W2 guard API will use same exact canonical path grammar as dispatch_destination, normal profile, and immutable copied review. Caller supplies fresh actual active view snapshot (stable tab lifetime ID, navigation_serial, wk.uri, loading/failure/private). Page-ready/draft-empty must be explicit owner review attestation, not fabricated DOM signal. Claim callback calls durable queue transition review before copy; after copy record unknown/not sent until owner separately confirms. Never auto-click send. Please preserve queued/unknown states across restart.",
+      "dependency": "dispatch_delivery.h: ADTarget, ADView, ADReview, ad_prepare, ad_copy_reviewed, ad_free, AD_COPIED_NOT_SENT",
       "acknowledgement": "requested"
     }
   ],
