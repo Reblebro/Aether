@@ -142,7 +142,15 @@ def set_fields(window, values):
     fields = until(lambda: editables(window) if len(editables(window)) == len(values) else None,
                    "editable field count " + str(len(values)))
     for n, value in zip(fields, values):
-        require(n.queryEditableText().setTextContents(value), "field edit refused")
+        if n.getRole() == pyatspi.ROLE_SPIN_BUTTON:
+            # EditableText changes the displayed string, not necessarily GTK's
+            # GtkAdjustment value. Actual keyboard entry and focus-out commit it.
+            click(n)
+            subprocess.run(["xdotool", "key", "ctrl+a", "BackSpace"], check=True, timeout=5)
+            subprocess.run(["xdotool", "type", value], check=True, timeout=5)
+            subprocess.run(["xdotool", "key", "Tab"], check=True, timeout=5)
+        else:
+            require(n.queryEditableText().setTextContents(value), "field edit refused")
         require(n.queryText().getText(0, -1) == value, "field content changed")
 
 
@@ -250,49 +258,76 @@ def main():
             subprocess.run(["xclip", "-selection", "clipboard", "-in"], input=sentinel, check=True, timeout=5,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             panel = open_panel()
-            started = time.monotonic()
-            for p, project in enumerate(PROJECTS):
-                for w in range(1, 5):
-                    press(panel, "Register worker")
-                    child = dialog("Register worker")
-                    address = f"https://chatgpt.com/c/w4-fixture-{p}-{w}"
-                    set_fields(child, [project, str(w), address])
-                    press(child, "Save")
-                    until(lambda: rows(db, "SELECT url FROM workers WHERE project=? AND worker=?", (project, w)) == [(address,)],
-                          "registered worker")
-                    until(lambda: not named_window("Register worker"), "registration closed")
-                press(panel, "Import directive")
-                child = dialog("Import owner-supplied directive")
-                set_fields(child, [project, "w4-ui-d1", BODY])
-                press(child, "Queue for review")
-                expected = [(w, f"https://chatgpt.com/c/w4-fixture-{p}-{w}", "normal",
-                             f"Project: {project}\nWorker {w}\nDirective: w4-ui-d1\n\n{BODY}", "queued") for w in range(1,5)]
-                until(lambda: rows(db, "SELECT worker,url,profile,body,state FROM jobs WHERE project=? ORDER BY worker", (project,)) == expected,
-                      "exact four-worker import")
-                until(lambda: not named_window("Import owner-supplied directive"), "import closed")
-                n = (p+1)*4
-                require(rows(db, "SELECT count(DISTINCT url),count(*) FROM jobs") == [(n,n)], "cross-project duplicate")
-                if n in (4,16,24,48):
-                    report["counts"].append({"workers":n,"elapsed_ui_seconds":time.monotonic()-started,
-                                             "db_bytes":db.stat().st_size,"status":"passed"})
-                    print(json.dumps(report["counts"][-1]), flush=True)
+            require(button(panel,"Structured directive") is not None,"structured router not integrated")
+            press(panel,"Register Prompt Maker")
+            child=dialog("Register Prompt Maker")
+            set_fields(child,["https://chatgpt.com/c/w4-prompt-maker"])
+            press(child,"Save")
+            until(lambda:rows(db,"SELECT value FROM settings WHERE key='prompt_maker'")==[("https://chatgpt.com/c/w4-prompt-maker",)],"prompt maker persisted")
+            until(lambda:not named_window("Register Prompt Maker"),"maker closed")
+            started=time.monotonic()
+            total=0
+            def structured(envelope, approve=True):
+                press(panel,"Structured directive")
+                child=dialog("Import structured directive")
+                set_fields(child,[envelope])
+                press(child,"Preview batch")
+                preview=dialog("Review swarm batch")
+                old=rows(db,"SELECT count(*) FROM jobs")
+                require(old==[(total,)],"preview wrote jobs before approval")
+                press(preview,"Approve queue" if approve else "Cancel")
+                until(lambda:not named_window("Review swarm batch"),"preview closed")
+            for p,project in enumerate(PROJECTS):
+                for w in range(1,5):
+                    report["last_registration"]={"project":project,"worker":w}
+                    press(panel,"Register worker")
+                    child=dialog("Register worker")
+                    address=f"https://chatgpt.com/c/w4-fixture-{p}-{w}"
+                    set_fields(child,[project,str(w),address])
+                    press(child,"Save")
+                    until(lambda:rows(db,"SELECT url FROM workers WHERE project=? AND worker=?",(project,w))==[(address,)],"registered worker")
+                    until(lambda:not named_window("Register worker"),"registration closed")
+                n=(p+1)*4
+                require(rows(db,"SELECT count(DISTINCT url),count(*) FROM workers")==[(n,n)],"cross-project registration mismatch")
+                if n not in (4,16,24,48):
+                    continue
+                directive=f"w4-structured-{n}"
+                command="Run Naroth Swarm" if n==4 else "Run all swarms"
+                envelope=f"AETHER-DIRECTIVE/1\nCommand: {command}\nID: {directive}\n\n{BODY}"
+                if n==4:
+                    structured(envelope,False)
+                    require(rows(db,"SELECT count(*) FROM jobs")==[(0,)],"cancelled preview wrote queue")
+                prepare=time.monotonic()
+                structured(envelope)
+                expected=sorted((pr,w,f"https://chatgpt.com/c/w4-fixture-{idx}-{w}","normal",
+                                 f"Project: {pr}\nWorker {w}\nDirective: {directive}\n\n{BODY}","queued")
+                                for idx,pr in enumerate(PROJECTS[:p+1]) for w in range(1,5))
+                sql="SELECT j.project,j.worker,j.url,j.profile,j.body,j.state FROM jobs j JOIN batches b ON j.batch=b.id WHERE b.directive=? ORDER BY j.project,j.worker"
+                until(lambda:rows(db,sql,(directive,))==expected,"exact structured all-project queue")
+                total+=n
+                require(rows(db,"SELECT count(*) FROM jobs")==[(total,)],"unexpected queue count")
+                report["counts"].append({"workers":n,"queued_this_batch":n,"queued_total":total,
+                                          "elapsed_ui_seconds":time.monotonic()-started,
+                                          "review_and_queue_ui_seconds":time.monotonic()-prepare,
+                                          "db_bytes":db.stat().st_size,"status":"passed"})
+                print(json.dumps(report["counts"][-1]),flush=True)
+            report.pop("last_registration",None)
             press(panel, "Pause all")
             until(lambda: rows(db,"SELECT value FROM settings WHERE key='paused'")==[("1",)],"pause persisted")
             press(panel, "Resume all")
             until(lambda: rows(db,"SELECT value FROM settings WHERE key='paused'")==[("0",)],"resume persisted")
             press(panel, "Emergency stop")
             until(lambda: rows(db,"SELECT value FROM settings WHERE key='stopped'")==[("1",)],"stop persisted")
-            require(rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(48,)],"unexpected queue transition")
+            require(rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(total,)],"unexpected queue transition")
             close_panel(panel)
             inspect_draft()
             require(subprocess.check_output(["xclip","-selection","clipboard","-out"],timeout=5)==sentinel,
                     "clipboard overwritten by import/control")
             # Force process interruption after all UI actions. No direct DB writes.
             os.killpg(proc.pid, signal.SIGKILL);proc.wait(5);proc=None
-            before = db_digest(db)
             proc=launch()
             panel=open_panel()
-            require(rows(db,"SELECT count(*) FROM workers")==[(48,)] and rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(48,)],
+            require(rows(db,"SELECT count(*) FROM workers")==[(48,)] and rows(db,"SELECT count(*) FROM jobs WHERE state='queued'")==[(total,)],
                     "restart lost queue")
             require(rows(db,"SELECT value FROM settings WHERE key='stopped'")==[("1",)],"restart lost stop")
             close_panel(panel)
@@ -306,6 +341,7 @@ def main():
             inspect_draft()
             report.update(status="passed", draft_preserved=True, attachment_preserved=True, clipboard_preserved=True,
                           restart_persistence=True, private_isolation=True, emergency_stop_persisted=True,
+                          prompt_maker_persisted=True, structured_preview_cancelled_without_queue=True,
                           limitations="No provider page opened, no delivery or review claim exercised; busy/unknown delivery and exact destination adapter require separate native fixture.")
         except Exception as exc:
             report["error"]=str(exc)
@@ -315,7 +351,7 @@ def main():
             report["x11_windows"] = [subprocess.run(["xdotool","getwindowname",wid], capture_output=True,text=True,timeout=3).stdout.strip() for wid in x.stdout.split()]
             if db.is_file():
                 report["db_exists"] = True
-                report["persisted_workers"] = rows(db,"SELECT count(*) FROM workers")
+                report["persisted_workers"] = rows(db,"SELECT project,worker,url FROM workers ORDER BY project,worker")
             subprocess.run(["import","-window","root",str(args.output.with_suffix(".png"))],timeout=5,check=False)
             # Only synthetic fixture data and GTK titles; no webpage contents.
             report["browser_log_tail"]=(root/"browser.log").read_text(errors="replace")[-2000:]
