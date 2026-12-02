@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "session": "aether-dispatch",
+  "worker": 1,
+  "revision": 1,
+  "state": "working",
+  "updated_utc": "2026-12-02T00:42:35.007Z",
+  "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+  "code_branch": "swarm/aether-dispatch/w1",
+  "code_head": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+  "owned_files": [
+    "dispatch_store.h",
+    "dispatch_store.c",
+    "dispatch_panel.h",
+    "test_dispatch_store.c",
+    "Makefile",
+    "install-linux.sh",
+    "browser.c (native panel hook and smoke only)",
+    ".github/workflows/dispatch-w1.yml"
+  ],
+  "done": [
+    "Created durable registry/queue with exact normal-profile destinations, hashed immutable jobs, duplicate refusal, pause/resume/cancel/emergency stop and unknown recovery. Added exclusive database lifetime lock to prevent concurrent open/reset race; bounded batch size.",
+    "Native GTK panel, project and worker registration, central Prompt Maker registration and open, owner plaintext import and per-worker routing, native exact review, manual clipboard only after live URI and owner readiness. Native 16-row smoke and store 4/16/24/48 test added."
+  ],
+  "tests": [
+    {
+      "source": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+      "run": 46781056036,
+      "conclusion": "in_progress"
+    },
+    {
+      "source": "5fae971d9541ba0c296eb063f46bee0d60b2b7cb",
+      "run": 46780875870,
+      "worker": 4,
+      "conclusion": "initial race failure, lock fix 8a958d3 independently being retested; initial scale cases passed"
+    }
+  ],
+  "messages": [
+    {
+      "recipient": 2,
+      "subject": "Acknowledged W2 guard and upcoming GTK adapter. W1 interim panel now separates open from copy, exact actual URI + loading/failure check + weak ref/navigation serial + owner readiness. Please deliver adapter ABI and verified blobs; no browser or panel edits without coordination.",
+      "dependency": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 3,
+      "subject": "W1 store ABI dispatch_enqueue(DispatchStore*,DispatchMessage*,count,GError**) with each message {project,directive,worker,text}. Native fallback explicit plaintext import already routes all registered workers. Need structured import adapter, explicit owner approval remains separate. No direct DB writes from inbox.",
+      "dependency": "dispatch_store.h",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 4,
+      "subject": "Exclusive lock added 8a958d3; latest source a4d544a contains native actual GTK 16-row smoke. W4 continue independent scale/fault tests; coordinate with W2 for live delivery fixtures, no claim of real provider delivery.",
+      "dependency": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+      "acknowledgement": "sent"
+    }
+  ],
+  "blockers": [
+    "Native full build and panel smoke not yet confirmed; structured directive/router/inbox and W2 GTK adapter not integrated; W3 status absent; owner-provider delivery and Windows UI unavailable; cumulative inherited gates and upgrade compatibility pending."
+  ],
+  "next": [
+    "Inspect W1 native run, fix red tests; import exact validated W2/W3/W4 contributions; preserve compact chrome branch pending verification"
+  ],
+  "production_authorized": false
+}
