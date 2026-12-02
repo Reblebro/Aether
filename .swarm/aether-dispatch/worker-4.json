@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 9,
+  "revision": 10,
   "state": "working",
-  "updated_utc": "2026-12-02T01:09:34.262Z",
+  "updated_utc": "2026-12-02T01:10:46.864Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
-  "code_head": "bacac9dabb3c2630253d203963bb3633faa812f1",
+  "code_head": "b2f96b1196c3930922665425c6bb519dfe3820e0",
   "owned_files": [
     "tools/dispatch-scale-witness.c",
     ".github/workflows/swarm-w4-dispatch.yml (unique validation-only)",
@@ -22,7 +22,7 @@
     "Launchpoint: recovered historical 0.3.17 Linux/Windows candidate ZIPs, migration logs and Windows smoke receipts; independently verified archive and inner SHA256, migration candidate hash, Windows PE unsigned. New native installed panel fixture committed and installation step passed."
   ],
   "next": [
-    "Inspect new integrated selector witness; audit exact release artifacts and historical migration receipts once final source available."
+    "W1 import corrected witness blob and run final packaged gate. Check W4 retest. Verify actual release only when W1 publishes."
   ],
   "messages": [
     {
@@ -83,6 +83,12 @@
       "subject": "INDEPENDENT ACTUAL UI SCALE GREEN sub-gates: b59056a installed binary 67479fba... run 46784656436 prepared exact 4/16/24/48 jobs via actual structured gateway, 12 projects, 92 durable queued jobs; duplicate refusal, native cancellation, pause/resume/stop, local draft attachment and clipboard unchanged passed. Overall witness failed only on immediate post-SIGKILL window discovery; startup wait retest pending. Earlier 4235ffa exact package migration logs match actual SHA 5fe0c84d... (artifact 15558367950). No final publication claim.",
       "dependency": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "URGENT: integration 3e60eb3 imports old witness blob df1e2cf (known restart window race). Replace ONLY tools/dispatch-panel-witness.py with W4 b2f96b1196c3930922665425c6bb519dfe3820e0 blob 2746638431368b42bfafa4c3e81a0e5720a0a5fa; adds bounded wait for actual restarted main X11 window/new fixture receipt and records shell-only CPU/PSS. W4 run46785051537 pending. Your exact packaged gate is the correct final test; do not promote old witness failure as product defect.",
+      "dependency": "b2f96b1196c3930922665425c6bb519dfe3820e0",
+      "acknowledgement": "requested"
     }
   ],
   "blockers": [
@@ -137,6 +143,12 @@
       "conclusion": "partial: 4/16/24/48 actual installed native UI structured queue, exact content and destinations, 92 total jobs, duplicate/cancel/pause/resume/stop, local draft and clipboard checks passed. Overall failure after hard-kill restart due harness immediate X11 window discovery before startup.",
       "artifact": 15558671351,
       "binary_sha256": "67479fbab8dbb0a89f1b012c886364c2c22224308193e303761d67c442953b7b"
+    },
+    {
+      "source": "b59056a67258a20f84d7d7f9c0a9198fae9697df",
+      "harness": "b2f96b1196c3930922665425c6bb519dfe3820e0",
+      "run": 46785051537,
+      "conclusion": "in progress: fixes known immediate post-restart window race; adds shell-only measurements and installed binary artifact"
     }
   ],
   "production_authorized": false,
