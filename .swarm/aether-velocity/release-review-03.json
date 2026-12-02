@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "session": "aether-velocity",
+  "role": "temporary independent release reviewer",
+  "state": "review_ready",
+  "base_commit": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+  "code_head": "9ea9b1fc49e4fe47b200f59a74f04ac63bb3ba00",
+  "files": [
+    {
+      "path": ".github/workflows/velocity-linux-release-preflight.yml",
+      "blob": "9805971d75ed6b3726e761d2704ac552be4733e3"
+    },
+    {
+      "path": "tools/velocity-linux-artifact-plan.mjs",
+      "blob": "c86088fdfc7cf5830024c947ce64d9aca6feb475"
+    }
+  ],
+  "tests": {
+    "scope": "artifactPlan exact function tested in JS isolate using actual run/artifact metadata and deliberately mutated fixtures; CLI and workflow not executed",
+    "passed": 15,
+    "actual_cancelled_run_refused": 46789417110
+  },
+  "handoff": "W1: independent additive Linux-only preflight, manual main workflow, read-only permissions. Uses previous job auditor and existing exact Linux receipt gate. Verifies full artifact inventory, run/repo/source identity, API archive digests and lengths, bounded allowlisted extraction, binary digest and release order. Do not publish from this workflow. Import only after inspection; verify actual archive download/extraction in CI. Current exact-source historical owner v0.3.13 upgrade and Velocity performance/chrome gates must still pass before release. Existing Windows trusted signing requirement remains untouched. Do not mix attempts or use cancelled run. No duplicate CI started.",
+  "limitations": [
+    "No native or workflow execution in temporary lane this session",
+    "Actual archive downloads not verified",
+    "Only accepts fresh attempt 1, conservative provenance guard",
+    "Future added job names require explicit review of job auditor",
+    "No release publication or main change"
+  ],
+  "production_authorized": false
+}
