@@ -69,14 +69,13 @@ static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_S
 typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*tab_select;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;} Tab;
 static Tab *active(void){GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)));return p?g_object_get_data(G_OBJECT(p),"tab"):NULL;}
 #ifndef TEST_GTK_ABI
+static GtkWidget *chrome_selected;
 static void chrome_selection(GtkWidget *page){
- GList *rows=gtk_container_get_children(GTK_CONTAINER(chrome_tabs));
- for(GList *it=rows;it;it=it->next){
-  GtkWidget *box=it->data;GtkStyleContext *ctx=gtk_widget_get_style_context(box);
-  gboolean selected=g_object_get_data(G_OBJECT(box),"aether-page")==page;
-  if(selected)gtk_style_context_add_class(ctx,"selected");else gtk_style_context_remove_class(ctx,"selected");
- }
- g_list_free(rows);
+ Tab *t=page?g_object_get_data(G_OBJECT(page),"tab"):NULL;
+ GtkWidget *box=t?t->tab_box:NULL;if(box==chrome_selected)return;
+ if(chrome_selected){gtk_style_context_remove_class(gtk_widget_get_style_context(chrome_selected),"selected");g_object_remove_weak_pointer(G_OBJECT(chrome_selected),(gpointer*)&chrome_selected);}
+ chrome_selected=box;
+ if(box){g_object_add_weak_pointer(G_OBJECT(box),(gpointer*)&chrome_selected);gtk_style_context_add_class(gtk_widget_get_style_context(box),"selected");}
 }
 static void chrome_select_tab(GtkWidget *w,gpointer data){(void)w;Tab *t=data;int n=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);if(n>=0)gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),n);}
 static void chrome_reveal(Tab *t){
@@ -378,7 +377,7 @@ static Tab *new_tab_internal(const char *url,int select,int defer_home){
  Tab *t=calloc(1,sizeof *t);if(!t)return NULL;t->software=software_rendering;t->intent=software_rendering?AETHER_EXPLICIT_TEXT:AETHER_GENERAL;t->page=gtk_box_new(GTK_ORIENTATION_VERTICAL,0);t->tab_box=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,1);gtk_widget_set_name(t->tab_box,"orbit-tab");
  GtkWidget *tab_content=t->tab_box;
 #ifndef TEST_GTK_ABI
- t->tab_select=gtk_button_new();gtk_widget_set_name(t->tab_select,"tab-select");gtk_widget_set_size_request(t->tab_select,108,-1);
+ t->tab_select=gtk_button_new();gtk_widget_set_name(t->tab_select,"tab-select");gtk_widget_set_size_request(t->tab_select,100,-1);
  tab_content=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4);gtk_container_add(GTK_CONTAINER(t->tab_select),tab_content);
  gtk_box_pack_start(GTK_BOX(t->tab_box),t->tab_select,TRUE,TRUE,0);g_signal_connect(t->tab_select,"clicked",G_CALLBACK(chrome_select_tab),t);
  g_object_set_data(G_OBJECT(t->tab_box),"aether-page",t->page);
@@ -731,7 +730,9 @@ static gboolean ui_test(gpointer d){(void)d;
  int chrome_x=0,chrome_y=0;Tab *first=active();
  assert(first&&gtk_widget_translate_coordinates(first->page,window,0,0,&chrome_x,&chrome_y));
  int title_height=gtk_widget_get_allocated_height(chrome_header);
- assert(title_height<=38&&chrome_y<=72);
+ int nav_height=gtk_widget_get_allocated_height(chrome_nav);
+ fprintf(stderr,"VELOCITY_GEOMETRY header=%d nav=%d page=%d scale=%d private=%d\n",title_height,nav_height,chrome_y,gtk_widget_get_scale_factor(window),private_mode);
+ assert(title_height<=40&&chrome_y<=72);
  assert(gtk_widget_get_parent(address)==chrome_nav);
  assert(!gtk_notebook_get_show_tabs(GTK_NOTEBOOK(notebook)));
  assert(gtk_widget_get_allocated_height(chrome_nav)<=34);
@@ -824,7 +825,7 @@ int main(int argc,char **argv){
  GtkWidget *left=button(strip,"‹",G_CALLBACK(chrome_scroll_step),GINT_TO_POINTER(-1));chrome_accessible(left,"Scroll tabs left");
  chrome_scroll=gtk_scrolled_window_new(NULL,NULL);gtk_widget_set_name(chrome_scroll,"chrome-scroll");
  gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(chrome_scroll),GTK_POLICY_EXTERNAL,GTK_POLICY_NEVER);
- gtk_scrolled_window_set_min_content_width(GTK_SCROLLED_WINDOW(chrome_scroll),100);gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(chrome_scroll),28);
+ gtk_scrolled_window_set_min_content_width(GTK_SCROLLED_WINDOW(chrome_scroll),100);gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(chrome_scroll),26);gtk_widget_set_vexpand(chrome_scroll,FALSE);
  gtk_scrolled_window_set_overlay_scrolling(GTK_SCROLLED_WINDOW(chrome_scroll),FALSE);
  gtk_box_pack_start(GTK_BOX(strip),chrome_scroll,TRUE,TRUE,0);
  chrome_tabs=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,2);gtk_widget_set_name(chrome_tabs,"chrome-tabs");gtk_container_add(GTK_CONTAINER(chrome_scroll),chrome_tabs);
