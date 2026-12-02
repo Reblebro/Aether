@@ -22,7 +22,11 @@ const q=new URLSearchParams(location.search),token=q.get("token"),count=Number(q
 const thread=document.querySelector("#thread"),composer=document.querySelector("#composer"),marker=document.querySelector("#marker");
 let sequence=0,ack=0,active=false,frames=[],lastFrame=null,lastTimer=null,timerGaps=[],longTasks=[],trusted=[],longTaskSupported=false;
 const cells=[];for(let i=0;i<32;i++){let x=document.createElement("i");marker.append(x);cells.push(x);}
-function paint(){for(let i=0;i<16;i++){cells[i].style.background=(sequence&(1<<i))?"#fff":"#000";cells[16+i].style.background=(ack&(1<<i))?"#fff":"#000";}}
+let oldSequence=-1,oldAck=-1;
+function paint(){for(let i=0;i<16;i++){
+ if((oldSequence<0)||((oldSequence^sequence)&(1<<i)))cells[i].style.background=(sequence&(1<<i))?"#fff":"#000";
+ if((oldAck<0)||((oldAck^ack)&(1<<i)))cells[16+i].style.background=(ack&(1<<i))?"#fff":"#000";
+}oldSequence=sequence;oldAck=ack;}
 paint();
 function node(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;}
 function historical(i){const a=node("article");a.append(node("strong",i%2?"Assistant":"User"),node("p","Message "+i+" • Markdown, Unicode π café, ordinary selectable text."));const p=node("p");p.append(node("em","Emphasis"),document.createTextNode(" and "),node("strong","bold text"),document.createTextNode(" with a line of explanation."));a.append(p);const pre=node("pre"),code=node("code");code.append(node("span","const ","kw"),node("span","result = "),node("span",String(i),"num"),node("span","; // "),node("span",'"stream"',"str"));pre.append(code);a.append(pre);return a;}
@@ -31,9 +35,9 @@ const response=node("article"),out=node("div");response.append(node("strong","As
 let line=node("p");out.append(line);
 thread.scrollTop=thread.scrollHeight;composer.focus();
 composer.addEventListener("keydown",e=>{if(active&&e.key==="a"&&e.isTrusted&&!e.repeat){ack++;trusted.push({id:ack,t:performance.now()});paint();}});
-function raf(t){if(active&&lastFrame!==null)frames.push(t-lastFrame);lastFrame=t;requestAnimationFrame(raf);}
-requestAnimationFrame(raf);
-setInterval(()=>{const now=performance.now();if(active&&lastTimer!==null)timerGaps.push(now-lastTimer);lastTimer=now;},20);
+function raf(t){if(!active)return;if(lastFrame!==null)frames.push(t-lastFrame);lastFrame=t;requestAnimationFrame(raf);}
+let timer=null;
+function startObservers(){requestAnimationFrame(raf);timer=setInterval(()=>{const now=performance.now();if(lastTimer!==null)timerGaps.push(now-lastTimer);lastTimer=now;},20);}
 try{if(PerformanceObserver.supportedEntryTypes.includes("longtask")){new PerformanceObserver(list=>{for(const e of list.getEntries())if(active)longTasks.push(e.duration);}).observe({entryTypes:["longtask"]});longTaskSupported=true;}}catch(e){}
 function geometry(){return {viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,visibility:document.visibilityState,dom_nodes:document.getElementsByTagName("*").length,history:count,focused:document.activeElement===composer,screen:[screen.width,screen.height],ua:navigator.userAgent};}
 async function report(phase,data){let r=await fetch("/report?token="+token,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phase,...data})});if(!r.ok)throw Error("report rejected");}
@@ -42,7 +46,7 @@ async function run(){
  await report("ready",geometry());
  const start=await fetch("/start?token="+token);if(!start.ok)throw Error("start refused");
  composer.focus();thread.scrollTop=thread.scrollHeight;
- await report("begin",geometry());active=true;const t0=performance.now();lastFrame=null;lastTimer=null;
+ await report("begin",geometry());active=true;const t0=performance.now();lastFrame=null;lastTimer=null;startObservers();
  const r=await fetch("/stream?token="+token);if(!r.ok||!r.body)throw Error("stream unavailable");
  const reader=r.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let buffer="",expected=1;
  function consume(raw){const v=JSON.parse(raw);if(v.seq!==expected++||typeof v.text!=="string")throw Error("sequence mismatch");
@@ -53,7 +57,7 @@ async function run(){
  }
  while(true){const part=await reader.read();if(part.done)break;buffer+=decoder.decode(part.value,{stream:true});let i;while((i=buffer.indexOf("\n"))>=0){consume(buffer.slice(0,i));buffer=buffer.slice(i+1);}}
  buffer+=decoder.decode();if(buffer!=="")throw Error("incomplete stream");
- const elapsed=performance.now()-t0;active=false;
+ const elapsed=performance.now()-t0;active=false;clearInterval(timer);
  await report("done",{sequence,ack,trusted,raf_intervals_ms:frames,timer_gaps_ms:timerGaps,long_tasks_ms:longTasks,long_task_supported:longTaskSupported,elapsed_ms:elapsed,sha256:await digest(out.textContent),text_bytes:new TextEncoder().encode(out.textContent).length,history:count,dom_nodes:document.getElementsByTagName("*").length,visibility:document.visibilityState,composer:composer.value});
 }
 run().catch(async e=>{try{await report("error",{message:String(e)});}catch(_){}});

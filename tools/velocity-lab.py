@@ -11,6 +11,7 @@ import json
 import os
 import pathlib
 import random
+import re
 import resource
 import secrets
 import statistics
@@ -232,9 +233,10 @@ def wait_for(server,phase,process,timeout=35):
     raise RuntimeError("missing "+phase+" receipt")
 
 
-def browser_window(loc):
+def browser_window(loc,label):
     # Only windows whose _NET_WM_PID belongs to this trial's dedicated scope.
-    all_windows=command(["xdotool","search","--onlyvisible","--name","Aether Velocity streaming fixture"]).splitlines()
+    pattern="Aether Velocity streaming fixture" if label=="firefox" else "^Aether [0-9]"
+    all_windows=command(["xdotool","search","--onlyvisible","--name",pattern]).splitlines()
     found=[]
     for w in all_windows:
         try:
@@ -244,7 +246,7 @@ def browser_window(loc):
     return found[0]
 
 
-def trial(server,label,binary,size,repeat,software=True):
+def trial(server,label,binary,size,repeat,memory_witness=False):
     result={"arm":label,"size":size,"repeat":repeat,"status":"failed","memory":[],"samples":[],"inputs":[]}
     token=secrets.token_hex(16)
     server.token=token;server.receipts={};server.sent=[];server.begin=threading.Event()
@@ -266,7 +268,7 @@ def trial(server,label,binary,size,repeat,software=True):
                 t0=time.monotonic()
                 process=subprocess.Popen(["systemd-run","--user","--scope","--quiet","--unit="+unit,"--property=CPUAccounting=yes",*cmd],env=env,stdout=log,stderr=log,start_new_session=True)
                 ready_t,ready=wait_for(server,"ready",process);result["startup_ms"]=(ready_t-t0)*1000;result["ready"]=ready
-                loc=scope_path(unit);window=browser_window(loc)
+                loc=scope_path(unit);window=browser_window(loc,label)
                 # Set the same actual content dimensions, not the same outer window.
                 g=command(["xdotool","getwindowgeometry","--shell",window])
                 fields=dict(x.split("=",1) for x in g.splitlines() if "=" in x)
@@ -277,7 +279,18 @@ def trial(server,label,binary,size,repeat,software=True):
                 command(["xdotool","windowactivate","--sync",window])
                 time.sleep(.6)
                 screen=Screen();x,y,content_top=screen.locate()
-                result["marker_geometry"]={"x":x,"y":y,"content_top_root":content_top}
+                geometry=command(["xwininfo","-id",window])
+                match=re.search(r"Absolute upper-left Y:\s+(-?\d+)",geometry)
+                extents=command(["xprop","-id",window,"_NET_FRAME_EXTENTS"])
+                values=re.search(r"=\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)",extents)
+                if match and values:
+                    frame_top=int(match.group(1))-int(values.group(3))
+                    chrome=content_top-frame_top
+                else:
+                    frame_top=chrome=None
+                result["marker_geometry"]={"x":x,"y":y,"content_top_root":content_top,
+                    "decorated_frame_top_root":frame_top,"content_allocation_logical_pixels":chrome,
+                    "xwininfo":geometry,"frame_extents":extents}
                 # Idle window, no page polling (long-held /start fetch).
                 idle0=cpu(loc);idle_t=time.monotonic();time.sleep(3)
                 result["idle_cpu_seconds"]=cpu(loc)-idle0;result["idle_wall_seconds"]=time.monotonic()-idle_t
@@ -286,8 +299,11 @@ def trial(server,label,binary,size,repeat,software=True):
                         try:result["memory"].append(memory(loc))
                         except (OSError,ValueError,KeyError) as exc:result["memory"].append({"complete":False,"error":type(exc).__name__})
                         stop.wait(1)
+                result["memory_mode"]="separate instrumented witness" if memory_witness else "phase-boundary snapshots only"
+                result["memory"].append(memory(loc))
                 observer_start=own_cpu()
-                observer=threading.Thread(target=observe_memory,daemon=True);observer.start()
+                if memory_witness:
+                    observer=threading.Thread(target=observe_memory,daemon=True);observer.start()
                 begin_cpu=cpu(loc);begin_time=time.monotonic();server.begin.set()
                 bt,begin=wait_for(server,"begin",process);result["begin"]=begin
                 if begin["viewport"]!=list(VIEW) or begin["dpr"]!=1 or begin["visibility"]!="visible" or not begin["focused"] or begin["history"]!=size:
@@ -297,8 +313,8 @@ def trial(server,label,binary,size,repeat,software=True):
                     now=time.monotonic()
                     if len(sent_inputs)<INPUTS and now>=next_input:
                         sent_inputs.append(screen.input());next_input=bt+.65+len(sent_inputs)*.8
-                    seen=screen.sample(x,y);observed=time.monotonic()
-                    result["samples"].append({"t":observed,"seq":seen[0] if seen else None,"ack":seen[1] if seen else None})
+                    sample_start=time.monotonic();seen=screen.sample(x,y);observed=time.monotonic()
+                    result["samples"].append({"start":sample_start,"t":observed,"seq":seen[0] if seen else None,"ack":seen[1] if seen else None})
                     with server.lock:receipts=dict(server.receipts)
                     if "error" in receipts:raise RuntimeError(receipts["error"][1]["message"])
                     if "done" in receipts and seen and seen[0]==TOKENS:
@@ -310,6 +326,9 @@ def trial(server,label,binary,size,repeat,software=True):
                 finish_cpu=cpu(loc);finish=time.monotonic()
                 result["stream_cpu_seconds"]=finish_cpu-begin_cpu;result["stream_wall_seconds"]=finish-begin_time
                 result["observer_cpu_seconds"]=own_cpu()-observer_start
+                stop.set()
+                if observer:observer.join(3)
+                result["memory"].append(memory(loc))
                 done_t,done=wait_for(server,"done",process,timeout=2);result["done"]=done
                 result["server_sent_times"]=list(server.sent)
                 result["input_injected_times"]=sent_inputs
@@ -355,7 +374,7 @@ def summarize_trial(r):
         matches=[s for s in good if s["ack"]>=i and s["t"]>=t]
         if not matches:raise RuntimeError("missing visible trusted input acknowledgement")
         first=matches[0];previous=[s for s in good if s["t"]<first["t"] and s["ack"]<i]
-        lower=max(t,previous[-1]["t"] if previous else t)
+        lower=max(t,previous[-1]["start"] if previous else t)
         latencies.append({"input":i,"lower_ms":(lower-t)*1000,"upper_ms":(first["t"]-t)*1000})
     server_elapsed=sends[-1]-sends[0]
     if not 7.5<=server_elapsed<=9.0:raise RuntimeError("unmatched server stream cadence")
@@ -402,6 +421,7 @@ def main():
     p.add_argument("--sizes",nargs="+",type=int,default=[30,1500,5000])
     p.add_argument("--repeats",type=int,default=5)
     p.add_argument("--seed",type=int,default=1729)
+    p.add_argument("--memory-witness",action="store_true",help="separate instrumented run, excluded from paired speed claims")
     p.add_argument("--output",type=pathlib.Path,required=True)
     a=p.parse_args()
     if os.getuid()==0 or "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" in os.environ:p.error("ordinary user and intact sandbox required")
@@ -410,7 +430,7 @@ def main():
     if len(arms)!=len(a.arm) or len(arms)<2 or any(not pathlib.Path(v).is_file() for v in arms.values()):p.error("unique existing binaries required")
     arms={k:str(pathlib.Path(v).resolve()) for k,v in arms.items()}
     report={"schema":1,"scope":"deterministic local fixture, Xvfb root-pixel changes not physical presented FPS","seed":a.seed,
-            "sizes":a.sizes,"repeats":a.repeats,"viewport":VIEW,"token_count":TOKENS,"send_hz":HZ,
+            "sizes":a.sizes,"repeats":a.repeats,"memory_witness":a.memory_witness,"viewport":VIEW,"token_count":TOKENS,"send_hz":HZ,
             "fixture_sha256":hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),
             "binaries":{k:{"path":v,"sha256":hashlib.sha256(pathlib.Path(v).read_bytes()).hexdigest()} for k,v in arms.items()},
             "trials":[],"environment":{}}
@@ -421,9 +441,9 @@ def main():
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         for size,repeat,label in order_for(list(arms),a.sizes,a.repeats,a.seed):
-            result=trial(server,label,arms[label],size,repeat)
+            result=trial(server,label,arms[label],size,repeat,a.memory_witness)
             report["trials"].append(result)
-            report["pairs"]=paired(report["trials"],list(arms),a.sizes,a.repeats)
+            report["pairs"]=None if a.memory_witness else paired(report["trials"],list(arms),a.sizes,a.repeats)
             a.output.parent.mkdir(parents=True,exist_ok=True)
             a.output.write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
             print(size,repeat,label,result["status"],result.get("error",""),flush=True)
