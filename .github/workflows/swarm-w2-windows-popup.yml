@@ -57,6 +57,7 @@ jobs:
             $p=Start-Process (Resolve-Path windows/publish/Aether.exe) -ArgumentList "--self-test=$phase" -PassThru
             if(!$p.WaitForExit(120000)){$p.Kill();throw "Smoke timeout: $phase"}
             if(Test-Path "$env:AETHER_TEST_PROFILE/assertions-$phase.txt"){Get-Content "$env:AETHER_TEST_PROFILE/assertions-$phase.txt"}
+            if(Test-Path "$env:AETHER_TEST_PROFILE/popup-trace.txt"){Get-Content "$env:AETHER_TEST_PROFILE/popup-trace.txt"}
             if(Test-Path "$env:AETHER_TEST_PROFILE/failure.txt"){Get-Content "$env:AETHER_TEST_PROFILE/failure.txt"}
             if($p.ExitCode -ne 0 -or !(Test-Path "$env:AETHER_TEST_PROFILE/result-$phase.txt")){throw "Smoke failed: $phase"}
           }
@@ -68,4 +69,5 @@ jobs:
             ${{ runner.temp }}/AetherW2Popup/assertions-*.txt
             ${{ runner.temp }}/AetherW2Popup/result-*.txt
             ${{ runner.temp }}/AetherW2Popup/failure.txt
+            ${{ runner.temp }}/AetherW2Popup/popup-trace.txt
           if-no-files-found: warn

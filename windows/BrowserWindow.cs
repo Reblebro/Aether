@@ -25,6 +25,7 @@ internal sealed class BrowserWindow : Window
     private CoreWebView2Environment? environment;
     private Task<CoreWebView2Environment>? environmentTask;
     private bool starting=true,closing,checkingUpdate;
+    private int fixturePopupDenied,fixturePopupAllowed;
     private static readonly Dictionary<string,BitmapImage> artworks=new();
     private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Popup;internal bool Loading;internal bool LoadedSuccessfully;internal int Downloads;internal double Zoom=1;}
     private readonly List<Page> pages=[];
@@ -160,8 +161,13 @@ internal sealed class BrowserWindow : Window
     private async Task OpenRelatedPopup(Page opener,CoreWebView2NewWindowRequestedEventArgs e)
     {
         e.Handled=true;
-        if(closing||opener.Closed||Active!=opener||!e.IsUserInitiated||pages.Count>=500||
-           !(Policy.Persistable(e.Uri)||e.Uri=="about:blank"))return;
+        bool allowed=!closing&&!opener.Closed&&Active==opener&&e.IsUserInitiated&&pages.Count<500&&
+            (Policy.Persistable(e.Uri)||e.Uri=="about:blank");
+        if(test){
+            if(allowed)fixturePopupAllowed++;else fixturePopupDenied++;
+            File.AppendAllText(Path.Combine(root,"popup-trace.txt"),$"gesture={e.IsUserInitiated} allowed={allowed} active={Active==opener}"+Environment.NewLine);
+        }
+        if(!allowed)return;
         var deferral=e.GetDeferral();
         Page? popup=null;bool assigned=false;
         try{
@@ -218,9 +224,11 @@ internal sealed class BrowserWindow : Window
     {
         var core=p.View!.CoreWebView2;
         int count=pages.Count;
-        await core.ExecuteScriptAsync("setTimeout(()=>window.open('/unsolicited','unsolicited'),100)");
-        await Task.Delay(900);
-        require(pages.Count==count,"unsolicited popup blocked");
+        // The unsolicited request originates in the served page at load time,
+        // not an ExecuteScriptAsync invocation that may carry host activation.
+        for(int i=0;i<50&&fixturePopupDenied==0&&fixturePopupAllowed==0;i++)await Task.Delay(100);
+        require(fixturePopupDenied==1&&fixturePopupAllowed==0&&pages.Count==count,"page-originated unsolicited popup denied by native event");
+        require(System.Text.Json.JsonSerializer.Deserialize<bool>(await core.ExecuteScriptAsync("window.aetherUnsolicitedBlocked===true")),"page observes blocked window.open");
         Activate();p.View.Focus();
         await Task.Delay(200);
         var point=p.View.PointToScreen(new Point(90,55));
@@ -232,7 +240,7 @@ internal sealed class BrowserWindow : Window
             result=System.Text.Json.JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("window.aetherPopupReceipt||''"));
             if(result=="opener-cookie-ok")break;
         }
-        require(result=="opener-cookie-ok","real related popup opener and cookie");
+        require(result=="opener-cookie-ok"&&fixturePopupAllowed==1,"real related popup opener and cookie");
         for(int i=0;i<60&&pages.Count!=count;i++)await Task.Delay(100);
         require(pages.Count==count,"related popup self-close");
     }
@@ -274,7 +282,7 @@ internal sealed class BrowserWindow : Window
                                 bool download=request.Contains("/download");
                                 string body=download?"aether download fixture":request.Contains(" /popup ")?
                                     "<html><title>Related popup</title><script>if(window.opener){window.opener.postMessage(document.cookie.includes('aether_ci=persisted')?'opener-cookie-ok':'cookie-missing',location.origin);}setTimeout(()=>window.close(),700)</script></html>":
-                                    "<html><title>Aether fixture</title><body><a id='dl' href='/download'>download</a><p id='proof'>ready</p><button id='popup' style='position:fixed;left:25px;top:25px;width:160px;height:60px' onclick=\"let w=window.open('about:blank','aether-fixture','width=480,height=400');if(w)w.location.replace('/popup')\">Open popup</button><script>window.addEventListener('message',e=>{if(e.origin===location.origin)window.aetherPopupReceipt=e.data})</script></body></html>";
+                                    "<html><title>Aether fixture</title><body><a id='dl' href='/download'>download</a><p id='proof'>ready</p><button id='popup' style='position:fixed;left:25px;top:25px;width:160px;height:60px' onclick=\"let w=window.open('about:blank','aether-fixture','width=480,height=400');if(w)w.location.replace('/popup')\">Open popup</button><script>window.addEventListener('message',e=>{if(e.origin===location.origin)window.aetherPopupReceipt=e.data});if(location.search==='?popup-test'){window.aetherUnsolicitedBlocked=window.open('/unsolicited','unsolicited')===null}</script></body></html>";
                                 var bytes=Encoding.UTF8.GetBytes(body);
                                 string headers="HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: "+(download?"application/octet-stream":"text/html")+"\r\nContent-Length: "+bytes.Length+"\r\n"+(download?"Content-Disposition: attachment; filename=fixture-download.txt\r\n":"")+"\r\n";
                                 await stream.WriteAsync(Encoding.ASCII.GetBytes(headers),requestTimeout.Token);
@@ -284,7 +292,7 @@ internal sealed class BrowserWindow : Window
                         }
                     }
                 });
-                var p=Active!;await Navigate(p,uri);
+                var p=Active!;await Navigate(p,uri+(Environment.GetEnvironmentVariable("AETHER_W2_POPUP_TEST")=="1"?"?popup-test":""));
                 for(int i=0;i<100;i++){await Task.Delay(150);if(await p.View!.CoreWebView2.ExecuteScriptAsync("document.getElementById('proof')?.textContent")=="\"ready\"")break;}
                 Require(await p.View!.CoreWebView2.ExecuteScriptAsync("document.getElementById('proof')?.textContent")=="\"ready\"","real local HTML rendered");
                 var cookie=p.View.CoreWebView2.CookieManager.CreateCookie("aether_ci","persisted","127.0.0.1","/");cookie.Expires=DateTime.UtcNow.AddDays(2);p.View.CoreWebView2.CookieManager.AddOrUpdateCookie(cookie);
