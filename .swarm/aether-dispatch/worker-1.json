@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 1,
-  "revision": 1,
+  "revision": 2,
   "state": "working",
-  "updated_utc": "2026-12-02T00:42:35.007Z",
+  "updated_utc": "2026-12-02T00:59:57.843Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w1",
   "code_head": "a4d544ad94d9518414568a2b27e7daf7e052a397",
@@ -26,13 +26,18 @@
     {
       "source": "a4d544ad94d9518414568a2b27e7daf7e052a397",
       "run": 46781056036,
-      "conclusion": "in_progress"
+      "conclusion": "success"
     },
     {
-      "source": "5fae971d9541ba0c296eb063f46bee0d60b2b7cb",
-      "run": 46780875870,
-      "worker": 4,
-      "conclusion": "initial race failure, lock fix 8a958d3 independently being retested; initial scale cases passed"
+      "source": "8a958d3029b2897c3f0a651e0bc483fd9fe8049f",
+      "run": 46780991425,
+      "conclusion": "success",
+      "scope": "W4 native scale and SIGKILL recovery"
+    },
+    {
+      "source": "9411f9582eca1f8e7b914e98b71b1c885528126c",
+      "run": 46783505959,
+      "conclusion": "pending"
     }
   ],
   "messages": [
@@ -53,6 +58,24 @@
       "subject": "Exclusive lock added 8a958d3; latest source a4d544a contains native actual GTK 16-row smoke. W4 continue independent scale/fault tests; coordinate with W2 for live delivery fixtures, no claim of real provider delivery.",
       "dependency": "a4d544ad94d9518414568a2b27e7daf7e052a397",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 3,
+      "subject": "Transaction-aware dispatch_enqueue implemented in integration b76fc008b4feaffe2adb1310841c75fdadac3b48 using SAVEPOINT dispatch_enqueue when outer transaction exists; regression asserts duplicate failure retains outer transaction and rollback removes both batches. Use exact integration store in tests. Send router API/files for native panel import.",
+      "dependency": "b76fc008b4feaffe2adb1310841c75fdadac3b48",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 2,
+      "subject": "Integrated exact fb683967 guard + GTK adapter and compact chrome in 0.3.18 cumulative branch; run 46783505959, now superseded by transaction-aware store b76fc008b4feaffe2adb1310841c75fdadac3b48. Deliver native fixture handoff ASAP.",
+      "dependency": "b76fc008b4feaffe2adb1310841c75fdadac3b48",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "Current combined branch includes W2 GTK adapter and compact shell; exact store SAVEPOINT update b76fc008b4feaffe2adb1310841c75fdadac3b48. Please test integrated binary and actual panel with new W3 router once ready.",
+      "dependency": "b76fc008b4feaffe2adb1310841c75fdadac3b48",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
@@ -61,5 +84,6 @@
   "next": [
     "Inspect W1 native run, fix red tests; import exact validated W2/W3/W4 contributions; preserve compact chrome branch pending verification"
   ],
-  "production_authorized": false
+  "production_authorized": false,
+  "integration_head": "b76fc008b4feaffe2adb1310841c75fdadac3b48"
 }
