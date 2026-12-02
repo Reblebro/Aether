@@ -2,11 +2,11 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 5,
-  "state": "working",
+  "revision": 6,
+  "state": "review_ready",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
-  "code_head": "3c9ec1362313293b486de12980c8463b35b8025c",
+  "code_head": "128f69f010a4f9f664d4debaab199fa27e5a3fc9",
   "owned_files": [
     "dispatch_delivery.h",
     "tools/test_dispatch_delivery.c",
@@ -22,10 +22,11 @@
     "Read W1 store contract; aligning destination and project grammar. Local initial guard passed 46 checks each production/test builds; exact final blob pending.",
     "Exact committed guard and tests matched local git blob hashes 9bd11d389e38bf21d6cd47d9070c51bd1387aba0 / f7357e2c6a6c1988534b8d63bc2233977e5bcb30. Production, fixture-only and ASan+UBSan builds each passed 50 checks. No native GTK environment locally.",
     "Implemented standalone native GTK delivery adapter: exact loaded active WebView/weak reference/navigation binding, explicit user attestation, private-profile refusal, no clipboard read or auto-send, explicit clipboard ownership only after durable store transition. Opening/selecting registered worker does not copy; owner must inspect and reopen Dispatch. Native adapter not compiled locally.",
-    "Launchpoint: W1 integrated previous W2 headers in combined b76fc008; W3 registered, W4 scale native green. W2 rejected ambiguous duplicate matching live/dormant tabs before review and during durable claim. Added real GTK/WebKit/SQLite loopback fixture in disposable source overlay, no production loopback policy changes or provider use. Tests open/cancel/copy exact 4 destinations, stale navigation, emergency stop, duplicate review, exact clipboard and no DOM input/paste/send events. Run 46783600392 in progress."
+    "Launchpoint: W1 integrated previous W2 headers in combined b76fc008; W3 registered, W4 scale native green. W2 rejected ambiguous duplicate matching live/dormant tabs before review and during durable claim. Added real GTK/WebKit/SQLite loopback fixture in disposable source overlay, no production loopback policy changes or provider use. Tests open/cancel/copy exact 4 destinations, stale navigation, emergency stop, duplicate review, exact clipboard and no DOM input/paste/send events. Run 46783600392 in progress.",
+    "Native green run 46783763987; previous original GTK adapter imported by W1, updated duplicate-tab refusal product header validated; fixture compile issue was warning policy only. All exact source blobs available for handoff."
   ],
   "next": [
-    "Check native gate 46783600392; fix any compile/runtime failure; hand W1 exact accepted adapter blobs and fixture."
+    "W1 integrate updated duplicate-tab refusal header and rerun cumulative exact source gates. W4 independent 16-worker browser witness; W2 can extend fixture on cumulative head if requested."
   ],
   "messages": [
     {
@@ -79,10 +80,23 @@
       "subject": "W2 real GTK/WebKit loopback fixture committed 3c9ec136 run 46783600392. Uses pinned W1 source and exact adapter overlay, native synthetic dialog approvals, local-only page with unsent draft, clipboard witness and no DOM mutation. Not final combined source or real provider. Please continue independent exact combined acceptance.",
       "dependency": "3c9ec1362313293b486de12980c8463b35b8025c",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "LAUNCHPOINT W2 GREEN: 46783763987 job143128332551 passed exact W2 128f69f0 + pinned W1 a4d544a. Strict production GTK compile, 16 real panel rows, private toolbar, four actual loopback WebKit destinations + native review/cancel/copy, stale serial, emergency stop, duplicate claim refusal, exact prompt, no DOM mutation or send. Import updated dispatch_delivery_gtk.h from 2e427ac; no other runtime changes. Guard and fixture distinct from final source. W1 exact cumulative gates required.",
+      "dependency": "128f69f010a4f9f664d4debaab199fa27e5a3fc9",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "W2 native four-conversation gate green 46783763987. Actual GTK/WebKit/SQLite and clipboard, test-only loopback. Existing draft unchanged and no DOM input/paste/send. Independent combined 16-worker/actual packaged acceptance remains yours; no real provider or attachment witness.",
+      "dependency": "128f69f010a4f9f664d4debaab199fa27e5a3fc9",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Native run pending; no real ChatGPT delivery, automatic submission not supported. Owner reviews readiness manually; no composer overwrite."
+    "W1 final cumulative release gates and publication pending; no W2 authority to publish.",
+    "Real provider readiness manual; no automatic send. X11 hosted fixture, not Wayland or actual owner device; actual attached file preservation not independently measured."
   ],
   "tests": [
     {
@@ -95,18 +109,63 @@
         "AETHER_DISPATCH_TEST",
         "AETHER_DISPATCH_TEST ASan+UBSan"
       ]
+    },
+    {
+      "source": "3c9ec1362313293b486de12980c8463b35b8025c",
+      "run": 46783600392,
+      "job": 143127808328,
+      "conclusion": "failure",
+      "observation": "Both guard variants, strict production GTK build, native panel and private shell passed. Live test aborted on inherited WebKit deprecated hyperlink auditing warning under G_DEBUG=fatal-warnings; changed fixture only to fatal-criticals."
+    },
+    {
+      "source": "128f69f010a4f9f664d4debaab199fa27e5a3fc9",
+      "run": 46783763987,
+      "job": 143128332551,
+      "conclusion": "success",
+      "observation": "Strict production build with W2 overlay on pinned W1 a4d544a; 50/50 guard in each production/test build; actual native panel 16 rows, private isolation; separate fixture build with loopback-only destination extension passed four real WebKit destinations, native GTK review/cancel/claim/copy, stale navigation serial, emergency stop, exact UTF8 multiline clipboard, duplicate queue refusal, existing draft unchanged, zero DOM input/paste/send events."
     }
   ],
   "production_authorized": false,
   "handoff": {
     "base": "664a7b62f30535d78cf3840f53795567d1ce82e3",
-    "head": "fb6839673d463d0294ef5e6be97cb16e11c05e16",
+    "head": "128f69f010a4f9f664d4debaab199fa27e5a3fc9",
     "files": [
-      "dispatch_delivery.h",
-      "dispatch_delivery_gtk.h",
-      "tools/test_dispatch_delivery.c"
+      {
+        "path": ".github/workflows/dispatch-w2.yml",
+        "sha": "ba8e7bbaf379a2896b6dce004124fee3efff9a34",
+        "status": "added"
+      },
+      {
+        "path": "dispatch_delivery.h",
+        "sha": "9bd11d389e38bf21d6cd47d9070c51bd1387aba0",
+        "status": "added"
+      },
+      {
+        "path": "dispatch_delivery_gtk.h",
+        "sha": "2cb86a0083b19a57e64f5d8b737e5b0b24faf431",
+        "status": "added"
+      },
+      {
+        "path": "tools/dispatch-delivery-fixture.py",
+        "sha": "90e381f15c738873358167e33c248fdd095cbc5e",
+        "status": "added"
+      },
+      {
+        "path": "tools/dispatch-native-delivery.h",
+        "sha": "bc51c00f81e0b58f5ef6bcc67c1a927a9fd76cce",
+        "status": "added"
+      },
+      {
+        "path": "tools/test_dispatch_delivery.c",
+        "sha": "f7357e2c6a6c1988534b8d63bc2233977e5bcb30",
+        "status": "added"
+      }
     ],
-    "verified": "50/50 exact C guard tests x3 configurations; native adapter requires compile/runtime gate",
-    "integration": "W1 include dispatch_delivery_gtk.h after browser helpers, replace existing dispatch_review body with (void)dispatch_delivery_review(parent,&dispatch_store,id); retain W1 shell/registry changes. No automatic send; explicit manual confirmation is owner receipt, not provider confirmation."
+    "tested_w1": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+    "run": 46783763987,
+    "job": 143128332551,
+    "safe_to_review_and_integrate": true,
+    "product_import": "Only updated dispatch_delivery_gtk.h from 2e427ac955c4af7df0276d361a172d0bdfef17e8; guard/test already imported. Keep W1 panel and store changes. Fixture sources test-only; lane workflow not needed in product. Exact cumulative release gate mandatory.",
+    "limitations": "Native fixture uses controlled synthetic owner actions. No automatic page entry or send. Existing text draft witness; file input existed but no actual attached file witness. No real provider/owner device. Duplicate queue prevention tested natively; duplicate matching tab refusal compiled but not separately exercised."
   }
 }
