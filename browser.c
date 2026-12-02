@@ -710,6 +710,14 @@ static gboolean poll_live_theme(gpointer unused){
 }
 #endif
 static void quit(GtkWidget *w,gpointer d){(void)w;(void)d;gtk_main_quit();}
+static void chrome_open_text(GtkWidget *w,gpointer data){
+ (void)w;(void)data;Tab *current=active();if(!current||!secure_web_url(current->url)){say("Open a web address before choosing text mode.");return;}
+ char url[URL_MAX];g_strlcpy(url,current->url,sizeof url);
+ if(!confirm("Open the current address in a separate text-mode tab? The original tab, its draft and attachments remain untouched. Video in the new tab may stall."))return;
+ Tab *t=new_tab(url,1);if(!t)return;t->intent=AETHER_EXPLICIT_TEXT;t->software=1;
+ if(!wake(t))say("Text renderer unavailable; original tab retained.");else say("Separate text-mode tab opened; original tab retained.");
+ refresh(t);
+}
 static void chrome_hide(GtkWidget *w,gpointer data){(void)w;gtk_popover_popdown(GTK_POPOVER(data));}
 static GtkWidget *chrome_action(GtkWidget *box,const char *label,const char *tip,GCallback cb){
  GtkWidget *item=gtk_button_new_with_label(label);gtk_widget_set_halign(item,GTK_ALIGN_FILL);gtk_widget_set_tooltip_text(item,tip);
@@ -820,7 +828,7 @@ int main(int argc,char **argv){
      fputs("Aether: normal profile is busy or unsafe. Close the existing normal window.\n",stderr);if(profile_lock>=0)close(profile_lock);return 1;
    }
  }
- window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.18 | Private session":"Aether 0.3.18 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
+ window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.18 | Private session":"Aether 0.3.18 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);gtk_widget_set_size_request(window,520,320);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
  GtkWidget *header=gtk_header_bar_new();chrome_header=header;gtk_widget_set_name(header,"aether-header");
  gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(header),FALSE);
  gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
@@ -866,6 +874,7 @@ int main(int argc,char **argv){
  GtkWidget *move_right=button(tools,"Move tab right",G_CALLBACK(chrome_move),GINT_TO_POINTER(1));g_signal_connect(move_right,"clicked",G_CALLBACK(chrome_hide),chrome_popover);
 #endif
  sleep_button=chrome_action(tools,"Suspend tab","Release the current renderer when safe.",G_CALLBACK(sleep_tab));
+ chrome_action(tools,"Open current page in text mode","Open a separate view without replacing the original.",G_CALLBACK(chrome_open_text));
  chrome_action(tools,"New text tab","Software compositing: video may stall.",G_CALLBACK(text_plus));
  chrome_action(tools,"New auto text tab","Calibrated software or default fallback for new views.",G_CALLBACK(auto_plus));
  chrome_action(tools,"New media tab","System default rendering for video and general use.",G_CALLBACK(default_plus));

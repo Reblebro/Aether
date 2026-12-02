@@ -75,7 +75,7 @@ def validate_legacy13(req, receipt):
     require(type(trials) is list and len(trials)==2 and {x.get("channel") for x in trials}=={"stable","preview"},"both historical channels required")
     for x in trials:
         require(x.get("status")=="passed" and x.get("candidate_sha256")==req["linux_sha256"] and
-            all(x.get(k) is True for k in ("inconsistent_latest_refused","corrupt_download_refused","rollback_copy_verified","profile_cookie_localstorage","ordered_addresses","launcher_preserved","embedded_helpers_verified")),"owner-version historical gate failed")
+            all(x.get(k) is True for k in ("inconsistent_latest_refused","corrupt_download_refused","rollback_copy_verified","dormant_tab_not_loaded","profile_cookie_localstorage","ordered_addresses","launcher_preserved","embedded_helpers_verified")),"owner-version historical gate failed")
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--request",required=True)

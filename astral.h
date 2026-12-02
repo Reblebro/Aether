@@ -47,5 +47,5 @@
  "#aether-header #new-tab {min-height:22px;min-width:24px;padding:0;font-size:16px;} #nav-bar {background-color:#100e1a;border-bottom:1px solid #423451;padding:1px 5px;}" \
  "#orbit-address {min-height:22px;padding:1px 7px;border-radius:4px;} #nav-bar #chrome-menu,#nav-bar #dispatch-trigger {font-size:15px;}" \
  "#nav-bar #signal-idle,#nav-bar #signal-https,#nav-bar #signal-warning,#nav-bar #signal-danger {padding:1px 4px;border-radius:3px;font-size:10px;}" \
- "#aether-header.touch button,#nav-bar.touch button {min-height:38px;min-width:38px;} #nav-bar.touch #orbit-address {min-height:38px;}"
+ "#aether-header.touch button,#nav-bar.touch button,#aether-header.touch #tab-select,#aether-header.touch #tab-close,#aether-header.touch #new-tab {min-height:38px;min-width:38px;} #nav-bar.touch #orbit-address {min-height:38px;}"
 #endif

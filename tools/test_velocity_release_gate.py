@@ -28,7 +28,7 @@ class Gate(unittest.TestCase):
   self.assertGreater(g.version("0.3.18"),g.latest_version("v0.3.14-preview.1"))
   with self.assertRaises(ValueError):g.version("0.3.18-preview.1")
  def test_legacy13(self):
-  row=dict(status="passed",candidate_sha256=self.req["linux_sha256"],**{k:True for k in ("inconsistent_latest_refused","corrupt_download_refused","rollback_copy_verified","profile_cookie_localstorage","ordered_addresses","launcher_preserved","embedded_helpers_verified")})
+  row=dict(status="passed",candidate_sha256=self.req["linux_sha256"],**{k:True for k in ("inconsistent_latest_refused","corrupt_download_refused","rollback_copy_verified","dormant_tab_not_loaded","profile_cookie_localstorage","ordered_addresses","launcher_preserved","embedded_helpers_verified")})
   receipt=dict(schema=1,candidate_source=self.req["source_sha"],candidate_sha256=self.req["linux_sha256"],production_authorized=False,old_sha256="bb02efee28d29a95283f0aae0bf9eeb9db71763749d0c103a3d2ceb3f492dff8",trials=[dict(row,channel="stable"),dict(row,channel="preview")])
   g.validate_legacy13(self.req,receipt)
   receipt["trials"][0]["launcher_preserved"]=False
