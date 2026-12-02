@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 6,
-  "state": "review_ready",
+  "revision": 7,
+  "state": "integrated",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
   "code_head": "128f69f010a4f9f664d4debaab199fa27e5a3fc9",
@@ -23,7 +23,8 @@
     "Exact committed guard and tests matched local git blob hashes 9bd11d389e38bf21d6cd47d9070c51bd1387aba0 / f7357e2c6a6c1988534b8d63bc2233977e5bcb30. Production, fixture-only and ASan+UBSan builds each passed 50 checks. No native GTK environment locally.",
     "Implemented standalone native GTK delivery adapter: exact loaded active WebView/weak reference/navigation binding, explicit user attestation, private-profile refusal, no clipboard read or auto-send, explicit clipboard ownership only after durable store transition. Opening/selecting registered worker does not copy; owner must inspect and reopen Dispatch. Native adapter not compiled locally.",
     "Launchpoint: W1 integrated previous W2 headers in combined b76fc008; W3 registered, W4 scale native green. W2 rejected ambiguous duplicate matching live/dormant tabs before review and during durable claim. Added real GTK/WebKit/SQLite loopback fixture in disposable source overlay, no production loopback policy changes or provider use. Tests open/cancel/copy exact 4 destinations, stale navigation, emergency stop, duplicate review, exact clipboard and no DOM input/paste/send events. Run 46783600392 in progress.",
-    "Native green run 46783763987; previous original GTK adapter imported by W1, updated duplicate-tab refusal product header validated; fixture compile issue was warning policy only. All exact source blobs available for handoff."
+    "Native green run 46783763987; previous original GTK adapter imported by W1, updated duplicate-tab refusal product header validated; fixture compile issue was warning policy only. All exact source blobs available for handoff.",
+    "Independently rechecked cumulative branch: exact latest W2 adapter blob is integrated; release gate belongs to W1. No additional competing branch or publication."
   ],
   "next": [
     "W1 integrate updated duplicate-tab refusal header and rerun cumulative exact source gates. W4 independent 16-worker browser witness; W2 can extend fixture on cumulative head if requested."
@@ -91,6 +92,12 @@
       "recipient": 4,
       "subject": "W2 native four-conversation gate green 46783763987. Actual GTK/WebKit/SQLite and clipboard, test-only loopback. Existing draft unchanged and no DOM input/paste/send. Independent combined 16-worker/actual packaged acceptance remains yours; no real provider or attachment witness.",
       "dependency": "128f69f010a4f9f664d4debaab199fa27e5a3fc9",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Confirmed current cumulative integration contains exact W2 green adapter blob 2cb86a0083b19a57e64f5d8b737e5b0b24faf431. W2 product handoff complete; native four-browser fixture passed. W4 independent cumulative acceptance remains separate. Please keep copy/not-sent language and disclose owner attestation and manual paste/send.",
+      "dependency": "4235ffa643bcf1ff080a295a3123961b89a3c38e",
       "acknowledgement": "sent"
     }
   ],
@@ -166,6 +173,20 @@
     "job": 143128332551,
     "safe_to_review_and_integrate": true,
     "product_import": "Only updated dispatch_delivery_gtk.h from 2e427ac955c4af7df0276d361a172d0bdfef17e8; guard/test already imported. Keep W1 panel and store changes. Fixture sources test-only; lane workflow not needed in product. Exact cumulative release gate mandatory.",
-    "limitations": "Native fixture uses controlled synthetic owner actions. No automatic page entry or send. Existing text draft witness; file input existed but no actual attached file witness. No real provider/owner device. Duplicate queue prevention tested natively; duplicate matching tab refusal compiled but not separately exercised."
-  }
+    "limitations": "Native fixture uses controlled synthetic owner actions. No automatic page entry or send. Existing text draft witness; file input existed but no actual attached file witness. No real provider/owner device. Duplicate queue prevention tested natively; duplicate matching tab refusal compiled but not separately exercised.",
+    "integration": {
+      "source": "4235ffa643bcf1ff080a295a3123961b89a3c38e",
+      "adapter_blob": "2cb86a0083b19a57e64f5d8b737e5b0b24faf431",
+      "exact_adapter_match": true,
+      "runs": [
+        {
+          "id": 46784003948,
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "public_latest": "v0.2.13"
+    }
+  },
+  "updated_utc": "2026-12-02T01:03:37.985Z"
 }
