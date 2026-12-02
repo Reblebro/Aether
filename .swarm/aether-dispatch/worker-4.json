@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 5,
+  "revision": 6,
   "state": "working",
-  "updated_utc": "2026-12-02T00:59:05.082Z",
+  "updated_utc": "2026-12-02T01:01:38.622Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
-  "code_head": "9027fc254afe8a5216bbfc269269804ad40560ca",
+  "code_head": "7799c64c84ec1e955fb1fbdd472a1c3c6d571863",
   "owned_files": [
     "tools/dispatch-scale-witness.c",
     ".github/workflows/swarm-w4-dispatch.yml (unique validation-only)",
@@ -18,10 +18,11 @@
   "done": [
     "Verified existing cumulative integration and W1 store header; W2 manual review contract read; independent branches created.",
     "Native CI against 5fae971 initial store compiled and passed 4/16/24/48 scale, Unicode exact body, routing snapshots, atomic rollback, project isolation, duplicate checks, pause/stop/reopen, corruption and path guards. Concurrency negative control FAILED (second open changes reviewing→unknown). W1 later commit 8a958d3 adds exclusive lock; W4 has independently submitted same witness plus hard SIGKILL recovery against it.",
-    "Fixed-store run 46780991425 job 143118843602 completed success: 4/16/24/48 scale, fault checks, hard SIGKILL recovery, second-open lock rejection and active review preservation. The initial concurrency failure is reproduced and repaired in exact W1 8a958d3."
+    "Fixed-store run 46780991425 job 143118843602 completed success: 4/16/24/48 scale, fault checks, hard SIGKILL recovery, second-open lock rejection and active review preservation. The initial concurrency failure is reproduced and repaired in exact W1 8a958d3.",
+    "Launchpoint: recovered historical 0.3.17 Linux/Windows candidate ZIPs, migration logs and Windows smoke receipts; independently verified archive and inner SHA256, migration candidate hash, Windows PE unsigned. New native installed panel fixture committed and installation step passed."
   ],
   "next": [
-    "W1 integrate witness and rerun against final combined source; independent browser UI fixture test once exact panel and adapter interface available."
+    "Inspect UI witness outcome; repair harness or report product defects. Review exact combined package when W1 provides it."
   ],
   "messages": [
     {
@@ -58,6 +59,12 @@
       "subject": "Launchpoint W4 independent native panel test will exercise real installed Aether binary through GTK accessibility actions, isolated synthetic profile, local queue inspection; no real provider navigation and no duplicate shared CI. Request final combined artifact IDs when available. Pin first test to a4d544a.",
       "dependency": "a4d544ad94d9518414568a2b27e7daf7e052a397",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "Launchpoint W4: installed Linux independent AT-SPI 4/16/24/48 multi-project witness run 46783696027; install step passed, GUI test underway. Baseline 0.3.17 archive and inner hashes verified: Linux 4707907870e53917db45e2959be067ed170c596e3cc07a62fbd208d7463f9c5e; Windows 96133b9c1e19742b897a710c1d3d15c04faf9ebf718c3b2a57b851d20efc86b5, PE certificate directory zero. Historical migration receipt binds exact old Linux binary. These artifacts predate Dispatch; final exact candidate still needed.",
+      "dependency": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
@@ -79,6 +86,13 @@
       "job": 143118843602,
       "conclusion": "success; native SQLite store scale, fault, concurrency, SIGKILL recovery",
       "artifact": 15555414232
+    },
+    {
+      "source": "a4d544ad94d9518414568a2b27e7daf7e052a397",
+      "harness": "7799c64c84ec1e955fb1fbdd472a1c3c6d571863",
+      "run": 46783696027,
+      "job": 143128108912,
+      "conclusion": "in progress; isolated install step succeeded; actual native GTK UI test pending"
     }
   ],
   "production_authorized": false,
@@ -92,6 +106,27 @@
       "id": 15555414232,
       "sha256": "d1fd19d9c2e80744d1af725356e63d2c5d7c79971cce92fcba584e6ede5a59fe",
       "length": 1740
+    },
+    {
+      "id": 15551249039,
+      "sha256": "abd4fd6c78b8ef3de32d0fe09fb8445363af3d8e6cb565121f681619f988ba6b",
+      "inner_binary_sha256": "4707907870e53917db45e2959be067ed170c596e3cc07a62fbd208d7463f9c5e",
+      "scope": "historical 0.3.17 before Dispatch"
+    },
+    {
+      "id": 15553830102,
+      "sha256": "56d11c330172a636a3f038875430b55b45865313fb3031f29ce5312c91eba988",
+      "inner_binary_sha256": "96133b9c1e19742b897a710c1d3d15c04faf9ebf718c3b2a57b851d20efc86b5",
+      "unsigned": true,
+      "scope": "historical 0.3.17 before Dispatch"
+    },
+    {
+      "id": 15553323089,
+      "sha256": "8250b1e1a186ec8fa59e3fdbb6aa5e396cbb35a079a9e83dada710a6ab1ea0ca"
+    },
+    {
+      "id": 15552727214,
+      "sha256": "808a80080d397c878d40d37f05ea062ec0aa66e4c75a48d45f80c2fa5d9ca881"
     }
   ],
   "metrics": [
