@@ -1,0 +1,54 @@
+name: Velocity W3 streaming laboratory
+on:
+  push:
+    branches: [swarm/aether-velocity/w3]
+    paths: [tools/velocity-lab.py, tools/velocity-stream-fixture.html, tools/test_velocity_lab.py, .github/workflows/velocity-w3.yml]
+permissions:
+  contents: read
+concurrency:
+  group: velocity-w3-lab
+  cancel-in-progress: false
+jobs:
+  calibration:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 40183965ea60f988ed5496cf220b3a3c64ccf085
+          path: parent
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools -p test_velocity_lab.py -v
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool bubblewrap mesa-utils python3-xlib python3-pil x11-utils
+      - name: Recover exact historical binary and build pinned parent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p historical velocity-evidence
+          gh release download v0.3.13-preview.1 --repo Reblebro/Aether --pattern aether-linux-x86_64 --dir historical
+          echo 'bb02efee28d29a95283f0aae0bf9eeb9db71763749d0c103a3d2ceb3f492dff8  historical/aether-linux-x86_64' | sha256sum -c
+          chmod 700 historical/aether-linux-x86_64
+          make -C parent
+          command -v firefox
+          firefox --version
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+      - name: One randomized calibration block (not speed acceptance)
+        run: |
+          set -eu
+          xvfb-run -a -s '-screen 0 1600x1000x24 -dpi 96' bash -ec '
+            openbox >/tmp/velocity-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            /usr/bin/python3 -u tools/velocity-lab.py --arm old=historical/aether-linux-x86_64 --arm parent=parent/aether --arm firefox="$(command -v firefox)" --sizes 30 --repeats 1 --output velocity-evidence/calibration.json
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velocity-w3-calibration
+          path: velocity-evidence/
+          if-no-files-found: warn
