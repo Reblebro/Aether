@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "aether-velocity",
   "worker": 2,
-  "revision": 5,
-  "state": "working",
+  "revision": 6,
+  "state": "review_ready",
   "base_commit": "40183965ea60f988ed5496cf220b3a3c64ccf085",
   "code_branch": "swarm/aether-velocity/w2",
   "code_head": "9865e03d698c62028b14197acb521e3bf62b155c",
@@ -26,10 +26,11 @@
     "Upstream WebKitGTK 2.54 compositor overhaul; 2.54.2 release notes backdrop-filter compositing performance fix. 2.54.1 bug328065 documents large memory/hang with many backdrop filters; do not blind-upgrade or force policy. Native 2.54.1+ comparison requires supported distro/runtime, no mixed packages.",
     "Independently downloaded and hash-verified actual artifact. CPU attribution places dominant work in WebKit non-main threads; CSS-effect-off control reduces default web CPU 16.88->10.21 and worst input 321->72ms. Rebuild similar CPU; fixed content still expensive. JS timer p95 ~52-54ms, no longtask API. Evidence supports compositor-path diagnosis on this hosted stack, not all hardware.",
     "Committed conditional compositor repair: exact chatgpt.com HTTPS, fresh general/auto view, WebKitGTK 2.52.6 only, confirmed GDK GL software renderer (llvmpipe/softpipe/swrast/software rasterizer), known NEVER policy; unknown hardware/other engines/media/related/existing live views unchanged. No live reload or DOM modification. Tests committed, native compile and matched witness pending.",
-    "Native targeted policy witness run46794064399 active. Exact production compile/render/core/Dispatch tests, disposable overlay maps only loopback fixture to eligibility, real GL probe, five randomized 1500-message paired trials + 5000 auto, actual production unrelated-site negative and explicit media negative. Acceptance requires all exact output/input, expected policy, median total CPU reduction >=35%, candidate sample input p95<100ms and visible p95 improvement."
+    "Native targeted policy witness run46794064399 active. Exact production compile/render/core/Dispatch tests, disposable overlay maps only loopback fixture to eligibility, real GL probe, five randomized 1500-message paired trials + 5000 auto, actual production unrelated-site negative and explicit media negative. Acceptance requires all exact output/input, expected policy, median total CPU reduction >=35%, candidate sample input p95<100ms and visible p95 improvement.",
+    "Resumed message stream; independently downloaded and matched SHA256 artifact15564095136. All 13 native trials valid, five paired trials accepted. No observed exited processes in sampled session. Default browser CPU .22-.23s and web 13.61-13.94s; repaired browser 3.48-3.56s and web1.28-1.34s. Total CPU median -65.6%; worst sampled input 55.231ms, 5000 message 49.966ms. Shift of workload into GTK/browser process explicitly disclosed."
   ],
   "next": [
-    "Inspect actual paired gate and repair failures; report exact raw receipts. No claim of owner-device result or global FPS."
+    "W1 import scoped verified patch; W3/W4 independent acceptance; check exact cumulative after import without duplicate runs."
   ],
   "messages": [
     {
@@ -91,10 +92,29 @@
       "subject": "Verified release-review 84adc318 wake region and render_policy.h exactly match base 40183965. Scoped candidate patch can apply without touching compact chrome once native gate 46794064399 passes. Candidate f922ace runtime source; 9865e03 test tip. Preserve existing browser version/chrome; no full browser.c overwrite. Official 2.54.2 release notes backdrop-filter compositing fix, 2.54.1 native image paste fix; supported newer runtime remains separate comparison.",
       "dependency": "9865e03d698c62028b14197acb521e3bf62b155c",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "VELOCITY W2 GREEN: exact 9865e03 run46794064399, 13 valid native trials, 5 randomized pairs median CPU -65.6%, worst sampled input 55.231ms (baseline worst ~576ms), visible-gap p95 ratio .193, 5000-message input 49.966ms. Artifact15564095136 hash verified. 83 policy tests + strict core/Dispatch build pass. Import scoped browser wake helper/selection/report only plus render_policy.h/test_render_policy.c from f922ace; preserve chrome/version. Only measured WebKit2.52.6 + fresh exact ChatGPT origin + known software GL, not hardware or unknown. Full combined/owner acceptance still separate.",
+      "dependency": "9865e03d698c62028b14197acb521e3bf62b155c",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 3,
+      "subject": "W2 exact candidate 9865e03 green five paired synthetic test, CPU -65.6%, worst sampled input55.231ms; artifact15564095136. Production 69456226...; overlay 90205d3e...; no physical FPS claim. Please run your independent matched lab against W1 cumulative source when integrated.",
+      "dependency": "9865e03d698c62028b14197acb521e3bf62b155c",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "W2 targeted fresh-view compositor patch green; media/non-target policy checks passed, actual media/five-tab/packaged acceptance still your lane. Exact source9865e03. No global policy change.",
+      "dependency": "9865e03d698c62028b14197acb521e3bf62b155c",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "No actual owner-device authenticated ChatGPT trace or Wayland/GPU witness. Hosted X11 software evidence cannot establish RTX/owner slowdown."
+    "Owner real authenticated ChatGPT/Wayland/actual GPU performance not measured. Software-GL condition may not trigger on owner hardware. No live-view recreation or content changes.",
+    "W1 cumulative integration, independent W3/W4 validation and stable Linux publication pending."
   ],
   "tests": [
     {
@@ -107,7 +127,54 @@
       "archive_sha256": "404fb4cb04da24f610c205027936ae1f613ff14dd656d8cda6e7ee9f7d186eb9",
       "binary_sha256": "67479fbab8dbb0a89f1b012c886364c2c22224308193e303761d67c442953b7b",
       "observation": "1500 effects+grow default always vs explicit never: web CPU 16.88 vs 1.73s; web main 1.19 vs 1.65s; browser main .32 vs .34s; max visible gap 750.555 vs 40.369ms; worst of 8 input 321.44 vs 28.252ms. 5000 default vs software web 18.77 vs 3.78s, input max 567.165 vs 28.353ms. Exact 160 tokens and 8 trusted keys in every trial. WebKitGTK 2.52.6, Xvfb; one observation per cell; no physical presentation or real owner GPU claim."
+    },
+    {
+      "source": "9865e03d698c62028b14197acb521e3bf62b155c",
+      "run": 46794064399,
+      "job": 143163617099,
+      "conclusion": "success",
+      "artifact": 15564095136,
+      "archive_sha256": "3c4ac9b22162d0563dc40796a63553b4b72eda9fead4d8625f280c2a404ac534",
+      "production_sha256": "69456226c6ede130e273a8459710c4de7fcc048453ff7885f18f6dff99ff3008",
+      "baseline_sha256": "67479fbab8dbb0a89f1b012c886364c2c22224308193e303761d67c442953b7b",
+      "overlay_sha256": "90205d3ef3f8b7e35aaafc2909e0841f7609ee4e90427c2b6186de7023735654",
+      "valid_pairs": 5,
+      "median_cpu_reduction_percent": 65.6,
+      "worst_candidate_sample_input_ms": 55.231,
+      "median_visible_p95_ratio": 0.19319322148884147,
+      "limits": "Hosted X11 software GL, synthetic page, test-only destination eligibility overlay. Exact production non-target and explicit-media negative controls, no owner Wayland/hardware/real ChatGPT or physical monitor FPS proof."
     }
   ],
-  "updated_utc": "2026-12-02T02:19:39.744Z"
+  "updated_utc": "2026-12-02T02:26:12.104Z",
+  "handoff": {
+    "source": "9865e03d698c62028b14197acb521e3bf62b155c",
+    "base": "40183965ea60f988ed5496cf220b3a3c64ccf085",
+    "production_commit": "f922ace5609c3b63bdd23bb84a6fd3a178d0995d",
+    "files": [
+      {
+        "path": "browser.c",
+        "blob": "c0c246f9ad124d4081ba2e3348df019bbb5bb167",
+        "add": 49,
+        "del": 2
+      },
+      {
+        "path": "render_policy.h",
+        "blob": "efc17b0bb195541318eae8619e07e50a268481d7",
+        "add": 25,
+        "del": 0
+      },
+      {
+        "path": "test_render_policy.c",
+        "blob": "08c8cf2189684d4ee3d30f31325b42299bac9f7a",
+        "add": 24,
+        "del": 1
+      }
+    ],
+    "run": 46794064399,
+    "artifact": 15564095136,
+    "safe_to_review_and_integrate": true,
+    "import": "Import render_policy.h and test_render_policy.c exact blobs and ONLY browser.c velocity_software_gl/velocity_view_eligible adjacent to wake, two policy-selection lines and renderer receipt addition. Preserve W1 chrome/version, Dispatch and all clipboard code. No whole browser.c replacement. Combined native and packaged tests mandatory. No lane-only CI required in release.",
+    "rollback": "Revert W2 policy region and policy header/tests only, retain existing explicit Text/default/media rendering.",
+    "limits": "Conservative initial-view software-GL workaround; hardware/unknown GL, other engine versions, existing views and navigation from an unrelated live tab unchanged. User device not verified."
+  }
 }
