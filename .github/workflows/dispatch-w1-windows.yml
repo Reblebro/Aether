@@ -14,4 +14,11 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet run --project tools/windows-dispatch-store/Tests.csproj -c Release
+      - name: Build native navigation policy dependency
+        shell: cmd
+        run: |
+          if not exist windows\assets mkdir windows\assets
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /LD /O2 /W4 /MT /D_CRT_SECURE_NO_WARNINGS /D_WIN32_WINNT=0x0A00 core.c /link ws2_32.lib /OUT:windows\assets\aether-policy.dll /EXPORT:resolve_input /EXPORT:resolve /EXPORT:navigation_allowed /EXPORT:secure_web_url
+          if errorlevel 1 exit /b 1
       - run: dotnet build windows/Aether.csproj -c Release

@@ -31,6 +31,8 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -I. tools/test_dispatch_router.c dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-router
           /tmp/dispatch-router --atomic
           python3 -m unittest discover -s tools -p test_naroth_dispatch_inbox.py -v
+          python3 -m unittest discover -s tools -p test_naroth_directive_author.py -v
+          python3 -m unittest discover -s tools -p test_launchpoint_receipt_gate.py -v
           cc -std=c11 -Wall -Wextra -Werror -O2 -I. tools/dispatch-scale-witness.c dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-scale
           for n in 4 16 24 48 --faults --crash --concurrent; do /tmp/dispatch-scale "$n"; done
           python3 -m unittest -v test_calibration test_managed_bundle test_photon_diagnostics
@@ -168,6 +170,8 @@ jobs:
           policy-test.exe
       - name: Test Windows update metadata bounds and cancellation
         run: dotnet run --project tools/windows-update-tests/Tests.csproj -c Release
+      - name: Verify Windows Dispatch queue and delivery contracts
+        run: dotnet run --project tools/windows-dispatch-store/Tests.csproj -c Release
       - name: Compile and publish self-contained Windows app
         shell: pwsh
         run: |
@@ -337,6 +341,27 @@ jobs:
             ascension-legacy.log
           if-no-files-found: warn
 
+  linux-release-receipts:
+    if: github.ref == 'refs/heads/swarm/aether-dispatch/integration' || github.ref == 'refs/heads/main'
+    needs: [dispatch-packaged-acceptance, vector-migration]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-candidate
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: dispatch-packaged-receipt
+          path: acceptance
+      - uses: actions/download-artifact@v4
+        with:
+          name: vector-migration-receipt
+          path: migration
+      - run: python3 tools/launchpoint_receipt_gate.py --binary candidate/aether-linux-x86_64 --panel acceptance/dispatch-panel-witness.json --migration migration/ascension-legacy.log --version "$(cat VERSION)"
   dispatch-native-acceptance:
     if: github.ref == 'refs/heads/swarm/aether-dispatch/integration' || github.ref == 'refs/heads/main'
     needs: linux

@@ -1,0 +1,24 @@
+name: Launchpoint stable signer configuration
+on:
+  push:
+    branches: [swarm/aether-dispatch/w1]
+    paths: [.github/workflows/dispatch-signing-preflight.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signer-configuration:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check presence of configured signing inputs without revealing values
+        env:
+          AETHER_WINDOWS_SIGN_PFX_B64: ${{ secrets.AETHER_WINDOWS_SIGN_PFX_B64 }}
+          AETHER_WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.AETHER_WINDOWS_SIGN_PFX_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if test -n "$AETHER_WINDOWS_SIGN_PFX_B64" && test -n "$AETHER_WINDOWS_SIGN_PFX_PASSWORD"; then
+            echo 'Signing inputs present; actual certificate and signature verification still required.'
+          else
+            echo 'BLOCKED: trusted Windows signing inputs are not configured or unavailable to this workflow.'
+            exit 1
+          fi
