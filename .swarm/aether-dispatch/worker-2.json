@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "session": "aether-dispatch",
+  "worker": 2,
+  "revision": 1,
+  "state": "working",
+  "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+  "code_branch": "swarm/aether-dispatch/w2",
+  "code_head": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+  "owned_files": [
+    "dispatch_delivery.h",
+    "tools/test_dispatch_delivery.c",
+    "tools/test_dispatch_delivery.py",
+    "tools/dispatch-delivery-fixture.py"
+  ],
+  "owned_symbols": [],
+  "done": [
+    "Verified 0.3.17 integration base and compact-chrome W1 independent branch. Preserve both, no shared shell edits."
+  ],
+  "next": [
+    "Build manual reviewed exact-destination delivery adapter, explicit profile binding and no auto-send. Native integration by W1."
+  ],
+  "messages": [
+    {
+      "recipient": 1,
+      "subject": "W2 claims standalone dispatch_delivery.h and tests; proposed C ABI for manual reviewed transfer follows. No shell or registry writes. Draft prep will be local native review, explicit destination verification, user-controlled copy/paste and submit; no DOM scraping or synthetic send. Need agreed caller profile identity and navigation serial.",
+      "acknowledgement": "requested"
+    },
+    {
+      "recipient": 4,
+      "subject": "W2 adapter will expose pure validation and exact URI/profile/serial guard, native review/copy only, receipt states prepared/not sent; fixture contract forthcoming.",
+      "acknowledgement": "requested"
+    }
+  ],
+  "blockers": [
+    "Real provider policy and DOM compatibility unverified; no automatic submission."
+  ],
+  "tests": [],
+  "production_authorized": false
+}
