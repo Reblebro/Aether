@@ -1,3 +1,10 @@
+## Velocity (0.3.18 candidate)
+
+- Compact two-row native chrome and menu-based Dispatch.
+- Narrow WebKitGTK 2.52.6 software-renderer fallback for fresh eligible ChatGPT views; explicit separate text view preserves the original tab.
+- Independent matched geometry, streaming, lifecycle, historical migration and Linux release gates.
+- Windows signing remains mandatory for Windows stable assets.
+
 # 0.3.18 Launchpoint candidate
 
 - Compact Linux navigation and window controls.

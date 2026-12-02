@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Aether Velocity streaming fixture</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171922;color:#eee;font:16px system-ui,sans-serif}
+header{position:fixed;top:0;left:0;width:100%;height:54px;background:#242634;z-index:3;padding:31px 12px 0}
+#marker{position:fixed;top:8px;left:8px;height:12px;display:flex;z-index:4}
+#marker i{display:block;width:4px;height:12px;flex:none}#marker .m{background:#ff00ff}#marker .c{background:#00ffff}#marker .y{background:#ffff00}
+main{position:fixed;inset:54px 0 58px;overflow:auto;overscroll-behavior:contain}
+article{max-width:770px;margin:16px auto;padding:18px 24px;border-radius:8px;background:#242634}
+article p{margin:8px 0;line-height:1.55}pre{white-space:pre-wrap;background:#11131d;padding:12px;border-radius:5px;color:#c6d2f4}
+.kw{color:#d7a2ff}.str{color:#9ee0aa}.num{color:#f5b27c}
+footer{position:fixed;bottom:0;left:0;width:100%;height:58px;background:#242634;padding:10px}
+input{width:100%;padding:8px;color:#eee;background:#171922;border:1px solid #777}
+</style>
+<header>Deterministic local conversation • streaming and trusted input</header>
+<div id="marker"><i class="m"></i><i class="c"></i><i class="y"></i></div>
+<main id="thread"></main><footer><input id="composer" aria-label="Local input latency witness" autocomplete="off"></footer>
+<script>
+"use strict";
+const q=new URLSearchParams(location.search),token=q.get("token"),count=Number(q.get("count"));
+const thread=document.querySelector("#thread"),composer=document.querySelector("#composer"),marker=document.querySelector("#marker");
+let sequence=0,ack=0,active=false,frames=[],lastFrame=null,lastTimer=null,timerGaps=[],longTasks=[],trusted=[],longTaskSupported=false;
+const cells=[];for(let i=0;i<32;i++){let x=document.createElement("i");marker.append(x);cells.push(x);}
+let oldSequence=-1,oldAck=-1;
+function paint(){for(let i=0;i<16;i++){
+ if((oldSequence<0)||((oldSequence^sequence)&(1<<i)))cells[i].style.background=(sequence&(1<<i))?"#fff":"#000";
+ if((oldAck<0)||((oldAck^ack)&(1<<i)))cells[16+i].style.background=(ack&(1<<i))?"#fff":"#000";
+}oldSequence=sequence;oldAck=ack;}
+paint();
+function node(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;}
+function historical(i){const a=node("article");a.append(node("strong",i%2?"Assistant":"User"),node("p","Message "+i+" • Markdown, Unicode π café, ordinary selectable text."));const p=node("p");p.append(node("em","Emphasis"),document.createTextNode(" and "),node("strong","bold text"),document.createTextNode(" with a line of explanation."));a.append(p);const pre=node("pre"),code=node("code");code.append(node("span","const ","kw"),node("span","result = "),node("span",String(i),"num"),node("span","; // "),node("span",'"stream"',"str"));pre.append(code);a.append(pre);return a;}
+const frag=document.createDocumentFragment();for(let i=0;i<count;i++)frag.append(historical(i));thread.append(frag);
+const response=node("article"),out=node("div");response.append(node("strong","Assistant • live response"),out);thread.append(response);
+let line=node("p");out.append(line);
+thread.scrollTop=thread.scrollHeight;composer.focus();
+composer.addEventListener("keydown",e=>{if(active&&e.key==="a"&&e.isTrusted&&!e.repeat){ack++;trusted.push({id:ack,t:performance.now()});paint();}});
+function raf(t){if(!active)return;if(lastFrame!==null)frames.push(t-lastFrame);lastFrame=t;requestAnimationFrame(raf);}
+let timer=null;
+function startObservers(){requestAnimationFrame(raf);timer=setInterval(()=>{const now=performance.now();if(lastTimer!==null)timerGaps.push(now-lastTimer);lastTimer=now;},20);}
+try{if(PerformanceObserver.supportedEntryTypes.includes("longtask")){new PerformanceObserver(list=>{for(const e of list.getEntries())if(active)longTasks.push(e.duration);}).observe({entryTypes:["longtask"]});longTaskSupported=true;}}catch(e){}
+function geometry(){return {geometry_clock:performance.now(),viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,visibility:document.visibilityState,dom_nodes:document.getElementsByTagName("*").length,history:count,focused:document.activeElement===composer,composer_rect:(()=>{let r=composer.getBoundingClientRect();return [r.x,r.y,r.width,r.height];})(),screen:[screen.width,screen.height],ua:navigator.userAgent};}
+async function report(phase,data){let r=await fetch("/report?token="+token,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phase,...data})});if(!r.ok)throw Error("report rejected");}
+async function digest(text){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");}
+async function run(){
+ await report("ready",geometry());
+ window.addEventListener("resize",()=>{report("resize",geometry()).catch(()=>{});});
+ const start=await fetch("/start?token="+token);if(!start.ok)throw Error("start refused");
+ composer.focus();thread.scrollTop=thread.scrollHeight;
+ await report("begin",geometry());active=true;const t0=performance.now();lastFrame=null;lastTimer=null;startObservers();
+ const r=await fetch("/stream?token="+token);if(!r.ok||!r.body)throw Error("stream unavailable");
+ const reader=r.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let buffer="",expected=1;
+ function consume(raw){const v=JSON.parse(raw);if(v.seq!==expected++||typeof v.text!=="string")throw Error("sequence mismatch");
+  // Incremental text nodes and code spans; no artificial full-page rewrite.
+  if(v.seq%16===1){line=node(v.seq%32===1?"pre":"p");out.append(line);}
+  line.append(node("span",v.text,v.seq%5===0?"kw":v.seq%7===0?"str":""));
+  sequence=v.seq;paint();thread.scrollTop=thread.scrollHeight;
+ }
+ while(true){const part=await reader.read();if(part.done)break;buffer+=decoder.decode(part.value,{stream:true});let i;while((i=buffer.indexOf("\n"))>=0){consume(buffer.slice(0,i));buffer=buffer.slice(i+1);}}
+ buffer+=decoder.decode();if(buffer!=="")throw Error("incomplete stream");
+ const elapsed=performance.now()-t0;active=false;clearInterval(timer);
+ await report("done",{sequence,ack,trusted,raf_intervals_ms:frames,timer_gaps_ms:timerGaps,long_tasks_ms:longTasks,long_task_supported:longTaskSupported,elapsed_ms:elapsed,sha256:await digest(out.textContent),text_bytes:new TextEncoder().encode(out.textContent).length,history:count,dom_nodes:document.getElementsByTagName("*").length,visibility:document.visibilityState,composer:composer.value});
+}
+run().catch(async e=>{try{await report("error",{message:String(e)});}catch(_){}});
+</script>

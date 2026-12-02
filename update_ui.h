@@ -202,10 +202,10 @@ static void update_changed(GFileMonitor *monitor,GFile *file,GFile *other,GFileM
  (void)monitor;(void)event;(void)unused;
  if(update_relevant(file)||update_relevant(other))update_mark_dirty();
 }
-static void update_install(GtkWidget *header){
+static void update_install(GtkWidget *bar){
  if(!update_is_installed())return;
  update_button=gtk_button_new_with_label("Update");gtk_widget_set_tooltip_text(update_button,"Check for an update now.");
- gtk_header_bar_pack_end(GTK_HEADER_BAR(header),update_button);g_signal_connect(update_button,"clicked",G_CALLBACK(update_click),NULL);
+ gtk_widget_set_name(update_button,"update-trigger");gtk_box_pack_end(GTK_BOX(bar),update_button,FALSE,FALSE,0);g_signal_connect(update_button,"clicked",G_CALLBACK(update_click),NULL);
  last_network_check=g_get_monotonic_time();
  GFile *dir=g_file_new_for_path(update_root);GError *error=NULL;
  update_monitor=g_file_monitor_directory(dir,G_FILE_MONITOR_WATCH_MOVES,NULL,&error);g_object_unref(dir);g_clear_error(&error);

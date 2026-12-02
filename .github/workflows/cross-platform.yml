@@ -2,6 +2,7 @@ name: Cross-platform candidate
 on:
   push:
     branches: [cross-platform/windows-preview, zero-drag/0.3.9, photon/0.3.10, apex/0.3.11, inertia/0.3.12, hotfix/0.3.13, update/0.3.14, supremacy/0.3.15, swarm/aether-quadrant-01/integration, swarm/aether-dispatch/integration]
+    paths-ignore: [release/linux-request.json]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -33,6 +34,8 @@ jobs:
           python3 -m unittest discover -s tools -p test_naroth_dispatch_inbox.py -v
           python3 -m unittest discover -s tools -p test_naroth_directive_author.py -v
           python3 -m unittest discover -s tools -p test_launchpoint_receipt_gate.py -v
+          python3 -m unittest discover -s tools -p test_velocity_release_gate.py -v
+          python3 -m unittest discover -s tools -p test_velocity_lab.py -v
           cc -std=c11 -Wall -Wextra -Werror -O2 -I. tools/dispatch-scale-witness.c dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-scale
           for n in 4 16 24 48 --faults --crash --concurrent; do /tmp/dispatch-scale "$n"; done
           python3 -m unittest -v test_calibration test_managed_bundle test_photon_diagnostics
@@ -415,7 +418,7 @@ jobs:
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
           xvfb-run -a -s '-screen 0 1440x900x24' dbus-run-session -- bash -ec '
             openbox >/tmp/dispatch-w4-wm.log 2>&1 &
-            python3 -u tools/dispatch-panel-witness.py "$RUNNER_TEMP/dispatch-install/aether" --output dispatch-panel-witness.json
+            python3 -u tools/dispatch-panel-witness.py "$RUNNER_TEMP/dispatch-install/aether" --compact --output dispatch-panel-witness.json
           '
           python3 -c 'import json,hashlib,pathlib; d=json.load(open("dispatch-panel-witness.json")); assert d["status"]=="passed"; assert d["binary_sha256"]==hashlib.sha256(pathlib.Path("candidate/aether-linux-x86_64").read_bytes()).hexdigest(); assert {x["workers"] for x in d["counts"]}=={4,16,24,48}'
       - uses: actions/upload-artifact@v4
@@ -425,6 +428,169 @@ jobs:
           path: |
             dispatch-panel-witness.json
             dispatch-panel-witness.png
+          if-no-files-found: warn
+  velocity-legacy13:
+    if: github.ref == 'refs/heads/swarm/aether-dispatch/integration'
+    needs: linux
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-candidate
+          path: candidate
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool bubblewrap 
+      - name: Exact packaged Linux acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd candidate && sha256sum -c linux-candidate.sha256)
+          chmod 700 candidate/aether-linux-x86_64
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          git worktree add --detach oldsrc c9dcf5d388f7ad7e16fcaa617272691b66db906b
+          gh release download v0.3.13-preview.1 --pattern aether-linux-x86_64 --dir historical
+          echo "bb02efee28d29a95283f0aae0bf9eeb9db71763749d0c103a3d2ceb3f492dff8  historical/aether-linux-x86_64" | sha256sum -c -
+          chmod 700 historical/aether-linux-x86_64
+          xvfb-run -a -s '-screen 0 1600x1000x24 -dpi 96' bash -ec '
+            openbox >/tmp/velocity-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/velocity-w4-legacy13.py --old historical/aether-linux-x86_64 --oldsrc oldsrc --candidate candidate/aether-linux-x86_64 --product . --output legacy13.json
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velocity-legacy13-receipt
+          path: legacy13.json
+          if-no-files-found: warn
+  velocity-five-tab-acceptance:
+    if: github.ref == 'refs/heads/swarm/aether-dispatch/integration'
+    needs: linux
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-candidate
+          path: candidate
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool bubblewrap python3-psutil
+      - name: Exact packaged Linux acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd candidate && sha256sum -c linux-candidate.sha256)
+          chmod 700 candidate/aether-linux-x86_64
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+
+          xvfb-run -a -s '-screen 0 1600x1000x24 -dpi 96' bash -ec '
+            openbox >/tmp/velocity-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/velocity-w4-lifecycle.py --binary candidate/aether-linux-x86_64 --sampler tools/competitive.py --output velocity-lifecycle.json
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velocity-five-tab-receipt
+          path: velocity-lifecycle.json
+          if-no-files-found: warn
+  velocity-streaming-acceptance:
+    if: github.ref == 'refs/heads/swarm/aether-dispatch/integration'
+    needs: linux
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-candidate
+          path: candidate
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool bubblewrap python3-xlib python3-pil mesa-utils
+      - name: Exact packaged Linux acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd candidate && sha256sum -c linux-candidate.sha256)
+          chmod 700 candidate/aether-linux-x86_64
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          git worktree add --detach baseline 40183965ea60f988ed5496cf220b3a3c64ccf085
+          make -C baseline all
+          xvfb-run -a -s '-screen 0 1600x1000x24 -dpi 96' bash -ec '
+            openbox >/tmp/velocity-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/velocity-policy-witness.py --baseline baseline/aether --production candidate/aether-linux-x86_64 --report velocity-policy.json
+            python3 -c "import json,hashlib,pathlib; d=json.load(open(\"velocity-policy.json\")); assert d[\"accepted\"] and d[\"valid_pairs\"]==5 and d[\"production_sha256\"]==hashlib.sha256(pathlib.Path(\"candidate/aether-linux-x86_64\").read_bytes()).hexdigest()"
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velocity-streaming-receipt
+          path: velocity-policy.json
+          if-no-files-found: warn
+  velocity-geometry-acceptance:
+    if: github.ref == 'refs/heads/swarm/aether-dispatch/integration'
+    needs: linux
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-candidate
+          path: candidate
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libsqlite3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox xdotool bubblewrap python3-xlib python3-pil mesa-utils x11-utils
+      - name: Exact packaged Linux acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd candidate && sha256sum -c linux-candidate.sha256)
+          chmod 700 candidate/aether-linux-x86_64
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          git worktree add --detach parent 40183965ea60f988ed5496cf220b3a3c64ccf085
+          make -C parent all
+          gh release download v0.3.13-preview.1 --pattern aether-linux-x86_64 --dir historical
+          echo "bb02efee28d29a95283f0aae0bf9eeb9db71763749d0c103a3d2ceb3f492dff8  historical/aether-linux-x86_64" | sha256sum -c -
+          chmod 700 historical/aether-linux-x86_64
+          command -v firefox
+          xvfb-run -a -s '-screen 0 1600x1000x24 -dpi 96' bash -ec '
+            openbox >/tmp/velocity-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/velocity-lab.py --arm old=historical/aether-linux-x86_64 --arm parent=parent/aether --arm candidate=candidate/aether-linux-x86_64 --arm firefox="$(command -v firefox)" --sizes 30 --repeats 1 --policy software --output velocity-geometry.json
+            python3 -c "import json,hashlib,pathlib; d=json.load(open(\"velocity-geometry.json\")); assert d[\"binaries\"][\"candidate\"][\"sha256\"]==hashlib.sha256(pathlib.Path(\"candidate/aether-linux-x86_64\").read_bytes()).hexdigest(); assert len(d[\"trials\"])==4 and all(t[\"status\"]==\"passed\" for t in d[\"trials\"]); g={t[\"arm\"]:t[\"marker_geometry\"][\"content_allocation_logical_pixels\"] for t in d[\"trials\"]}; print(g); assert 0<g[\"candidate\"]<=72 and g[\"candidate\"]<g[\"firefox\"]"
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velocity-geometry-receipt
+          path: velocity-geometry.json
           if-no-files-found: warn
   media-regression:
     uses: ./.github/workflows/weightless-media.yml
