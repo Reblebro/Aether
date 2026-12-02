@@ -22,6 +22,7 @@ import time
 import urllib.parse
 
 PAGES = ("conversation", "document", "application", "search", "reference")
+ALLOWED = (*PAGES, "neutral")
 CHUNKS = 200
 HISTORY = 1500
 
@@ -86,7 +87,7 @@ class Server(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         name=urllib.parse.urlsplit(self.path).path.strip("/")
-        if name not in PAGES:
+        if name not in ALLOWED:
             self.send_error(404);return
         if name=="conversation":
             body=HTML
@@ -106,7 +107,7 @@ class Server(http.server.BaseHTTPRequestHandler):
             size=int(self.headers["Content-Length"])
             require(self.path=="/receipt" and 0<size<=256000,"invalid receipt")
             row=json.loads(self.rfile.read(size))
-            require(row.get("page") in PAGES and row.get("kind") in ("ready","visibility","started","done"),"invalid receipt fields")
+            require(row.get("page") in ALLOWED and row.get("kind") in ("ready","visibility","started","done"),"invalid receipt fields")
             with self.server.lock:
                 require(len(self.server.receipts)<2000,"receipt limit")
                 self.server.receipts.append(dict(row,host_time=time.monotonic()))
@@ -161,6 +162,7 @@ def summarize(rows):
             cpu.append(sum(y[k]-x[k] for k in x)/os.sysconf("SC_CLK_TCK")/(b["time"]-a["time"])*100)
     return dict(samples=len(rows),complete_pss=len(good),median_pss_mib=statistics.median(r["pss_kib"] for r in good)/1024 if good else None,
                 role_pss_mib={k:statistics.median(r["role_pss_kib"].get(k,0) for r in good)/1024 for k in roles},
+                median_private_dirty_mib=statistics.median(sum(p["memory_kib"]["Private_Dirty"] for p in r["processes"]) for r in good if all("Private_Dirty" in p["memory_kib"] for p in r["processes"]))/1024 if any(all("Private_Dirty" in p["memory_kib"] for p in r["processes"]) for r in good) else None,
                 stable_identity_cpu_intervals=len(cpu),median_cpu_one_core=statistics.median(cpu) if cpu else None)
 
 def trial(binary,sampler,mode,cycles):
@@ -205,9 +207,39 @@ def trial(binary,sampler,mode,cycles):
                 while time.monotonic()<end:
                     sample(phase,c);time.sleep(min(1,max(0,end-time.monotonic())))
             def x(*args):return command("xdotool",*args)
+            def windows():
+                out=subprocess.run(["xdotool","search","--onlyvisible","--pid",str(p.pid)],capture_output=True,text=True,timeout=5)
+                found=[]
+                for wid in out.stdout.splitlines():
+                    try:
+                        geo=dict(a.split("=",1) for a in x("getwindowgeometry","--shell",wid).splitlines() if "=" in a)
+                        found.append((wid,int(geo["WIDTH"]),int(geo["HEIGHT"])))
+                    except (ValueError,KeyError,subprocess.SubprocessError):pass
+                return found
             def main_window():
-                try:return x("search","--onlyvisible","--pid",str(p.pid)).splitlines()[-1]
-                except (subprocess.SubprocessError,IndexError):return None
+                big=[(w*h,i) for i,w,h in windows() if w>=800 and h>=400]
+                return max(big)[1] if big else None
+            checkpoint=root/"state/seth-browser-v0.2/open-tabs-v2.txt"
+            def tab_urls():
+                try:return checkpoint.read_text().splitlines()[1:]
+                except OSError:return []
+            def close_live():
+                x("key","ctrl+w")
+                modal=wait(lambda:next(((i,w,h) for i,w,h in windows() if i!=win and 180<=w<800 and 70<=h<400),None),"native close confirmation",8)
+                wid,w,h=modal
+                x("windowactivate","--sync",wid)
+                # The isolated fixture owns the only live-tab confirmation.
+                # GTK's OK/Cancel dialog uses _OK on this English X11 runner.
+                x("key","alt+o")
+                end=time.monotonic()+2
+                while time.monotonic()<end:
+                    if not any(i==wid for i,_,_ in windows()):break
+                    time.sleep(.1)
+                else:
+                    # Native GTK action area, rightmost button is OK in the
+                    # runner's default GTK theme; never used outside fixture.
+                    x("mousemove","--window",wid,str(w-45),str(h-24),"click","1")
+                wait(lambda:len(tab_urls())==4 and set(tab_urls())=={base+name for name in PAGES[1:]},"four exact persisted tabs after close",12)
             try:
                 wait(lambda:set(r["page"] for r in receipts() if r["kind"]=="ready")>=set(PAGES),"five live pages")
                 win=wait(main_window,"main window")
@@ -237,16 +269,22 @@ def trial(binary,sampler,mode,cycles):
                     require(done["trusted"]>=3 and done["untrusted"]==0 and done["typed"]=="a"*done["trusted"],"trusted input witness absent or text changed")
                     require(done["finalNodes"]-done["initialNodes"]==(CHUNKS if mode=="growing" else 0),"wrong DOM control")
                     measure("post_generation",c,10)
-                    x("key","ctrl+w")
-                    wait(lambda:any(v=="visible" and k[0]!="conversation" for k,v in visible().items()),"other page visible after close")
+                    if c==2:
+                        x("key","ctrl+l");x("type","--clearmodifiers",base+"neutral");x("key","Return")
+                        wait(lambda:any(r["page"]=="neutral" and r["kind"]=="ready" for r in receipts()),"real navigation after streaming")
+                        measure("navigated_five",c,10)
+                    close_live()
+                    wait(lambda:any(v=="visible" and k[0] in PAGES[1:] for k,v in visible().items()),"other page visible after close",12)
                     measure("closed_four",c,12)
-                    result["cycles"].append(dict(cycle=c,input_commands=sent,receipt=done,phases={phase:summarize([r for r in result["samples"] if r["cycle"]==c and r["phase"]==phase]) for phase in ("idle_five","active_stream","post_generation","closed_four")}))
+                    result["cycles"].append(dict(cycle=c,input_commands=sent,receipt=done,phases={phase:summarize([r for r in result["samples"] if r["cycle"]==c and r["phase"]==phase]) for phase in ("idle_five","active_stream","post_generation","navigated_five","closed_four")}))
                     print(json.dumps(dict(mode=mode,cycle=c,elapsed_ms=done["elapsed_ms"],trusted=done["trusted"],phases=result["cycles"][-1]["phases"])),flush=True)
                     if c<cycles:
                         x("key","ctrl+t","ctrl+l");x("type","--clearmodifiers",url(c+1));x("key","Return")
                 result["status"]="passed"
             except (OSError,ValueError,RuntimeError,subprocess.SubprocessError,IndexError) as exc:
                 result["error"]=str(exc)
+                result["persisted_tabs_at_failure"]=tab_urls()
+                result["windows_at_failure"]=windows() if p.poll() is None else []
             finally:
                 result["receipts"]=receipts()
                 try:os.killpg(p.pid,signal.SIGTERM)
