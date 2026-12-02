@@ -26,7 +26,7 @@ internal sealed class DispatchWindow : Window
     private void Guard(Action a)
     {
         try{a();Refresh();}
-        catch(Exception ex) when(ex is IOException or FormatException or InvalidOperationException or System.Text.Json.JsonException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or ArgumentException)
+        catch(Exception ex) when(ex is IOException or InvalidDataException or FormatException or InvalidOperationException or System.Text.Json.JsonException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or ArgumentException)
         {MessageBox.Show(this,ex.Message,"Dispatch",MessageBoxButton.OK,MessageBoxImage.Warning);}
     }
     private DispatchStore.Job Selected()=>(queue.SelectedItem as JobLine)?.Job??throw new InvalidOperationException("Select a queue entry first");

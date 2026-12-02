@@ -1,7 +1,7 @@
 using System.Text;
 using Aether.Dispatch;
 static void Assert(bool v,string m){if(!v)throw new Exception(m);}
-static void Reject(Action a,string m){try{a();}catch(Exception e) when(e is IOException or InvalidOperationException or FormatException or System.Text.Json.JsonException){return;}throw new Exception("Accepted "+m);}
+static void Reject(Action a,string m){try{a();}catch(Exception e) when(e is IOException or InvalidDataException or InvalidOperationException or FormatException or System.Text.Json.JsonException){return;}throw new Exception("Accepted "+m);}
 string root=Path.Combine(Path.GetTempPath(),"aether-dispatch-"+Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 try{
