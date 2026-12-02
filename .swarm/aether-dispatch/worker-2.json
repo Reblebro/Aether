@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 2,
-  "revision": 10,
-  "state": "working",
+  "revision": 11,
+  "state": "review_ready",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w2",
   "code_head": "bd366728c902f83af29fd3f3c41bba7fc095a450",
@@ -31,10 +31,11 @@
     "Independently rechecked cumulative branch: exact latest W2 adapter blob is integrated; release gate belongs to W1. No additional competing branch or publication.",
     "Resumed Launchpoint, inspected all four current status branches, exact cumulative 397f9cd and existing run46785190606; W2 Linux adapter exact blob integrated, W4 run46785051537 success. Latest still v0.2.13.",
     "Reserve Windows delivery guard committed: exact route/profile/active tab/nav epoch, unique tab, owner-attested readiness/draft guard, strict bounded UTF8, immutable reviewed content, durable claim before copy, uncertain outcome/no retry. Standalone Windows WPF clipboard witness run 46788169568 pending. No BrowserWindow, signing, registry, updater or cumulative changes.",
-    "Independently reviewed final cumulative run 46785190606: native four-loopback preparation gate passed; packaged panel and historical updater migration both report exact Linux binary SHA256 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8. Legacy 0.2.13 binary-only migration, helper migration, second owner-approved activation, original launcher and profile data preserved. Windows fixture passed existing browsing but no Windows Dispatch panel; branch candidate success not trusted signing evidence."
+    "Independently reviewed final cumulative run 46785190606: native four-loopback preparation gate passed; packaged panel and historical updater migration both report exact Linux binary SHA256 7646ee347cf9c9d7cb96ab99462358f07d69e96fa0d0eec34f29c675ccd809d8. Legacy 0.2.13 binary-only migration, helper migration, second owner-approved activation, original launcher and profile data preserved. Windows fixture passed existing browsing but no Windows Dispatch panel; branch candidate success not trusted signing evidence.",
+    "Windows reserve native guard run 46788328642 job143143992576 PASS 78 checks including real WPF native Unicode clipboard; strict warning-as-error C# build. No WebView2 or native panel integration claimed."
   ],
   "next": [
-    "Read native guard rerun 46788328642; deliver verified source to W1. Review exact Windows UI integration once available, no overlapping edits."
+    "Review W1 integrated Windows adapter when available; no competing panel/store edits or duplicate CI. Final release authority belongs to W1."
   ],
   "messages": [
     {
@@ -124,11 +125,24 @@
       "subject": "WINDOWS DELIVERY ABI NOW: windows/DispatchDelivery.cs namespace Aether.Dispatch, exact blob 10a739e25f89fb5ef535a65d223bd868c7fc3ef9 at bd366728c902f83af29fd3f3c41bba7fc095a450. DeliveryTarget(Project,uint Worker,Uri,Profile,Id,Guid? Tab=null); DeliveryView(Uri,Profile,Guid Tab,ulong Navigation,bool Private,bool Exists,bool Loading,bool Failed,PageReadiness Readiness,bool DraftKnown,bool DraftPresent,uint MatchingTabs). DispatchDelivery.Prepare(target,view,text,out DeliveryReview? review) returns DeliveryResult.Ok; CopyReviewed(review,approved,Func<DeliveryView?> snapshot,Func<DeliveryReview,bool> durableClaim,Func<string,bool> copy) returns CopiedNotSent only on successful explicit clipboard transfer. Use fresh active WebView.Source/CoreWebView2.Source, stable Guid per view lifetime, increment epoch on navigation start/source changes/renderer failure; use actual live/dormant match count. Durable claim must check review.Target + review.Text, queued state/registration/pause/stop, commit before clipboard, no nested event pump; clipboard callback e.g. Clipboard.SetDataObject(text,false). Owner attests readiness/draft empty, never claim automatically detected. CopyUnknown means uncertain claim or transfer, no retry. Destination/Prompt/Project helpers public within assembly. Import source provisionally if needed but final native test pending; first test compile missing System.IO fixed, retry 46788328642.",
       "dependency": "bd366728c902f83af29fd3f3c41bba7fc095a450",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "WINDOWS DELIVERY GREEN: exact bd366728c902f83af29fd3f3c41bba7fc095a450, windows/DispatchDelivery.cs blob 10a739e25f89fb5ef535a65d223bd868c7fc3ef9, run46788328642/job143143992576 78 checks passed, including actual WPF Unicode clipboard. API from previous message unchanged. Import guard into your Windows native panel/store implementation; no actual WebView2/queue integration tested by this lane. No automatic send; truthful copied/not sent state.",
+      "dependency": "bd366728c902f83af29fd3f3c41bba7fc095a450",
+      "acknowledgement": "sent"
+    },
+    {
+      "recipient": 4,
+      "subject": "Windows guard GREEN 46788328642, 78 checks including native WPF clipboard. W1 has ABI and exact blob. Independent actual Windows WebView2 panel/store fixture still needed after integration; guard alone does not satisfy Windows UI acceptance.",
+      "dependency": "bd366728c902f83af29fd3f3c41bba7fc095a450",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "W1 final cumulative release gates and publication pending; no W2 authority to publish.",
-    "Real provider readiness manual; no automatic send. X11 hosted fixture, not Wayland or actual owner device; actual attached file preservation not independently measured."
+    "W1 Windows native Dispatch store/panel and browser adapter still require integration and exact runtime acceptance; W2 guard ready.",
+    "Trusted Authenticode signing and old Windows auto-install migration remain unresolved; W1 owns release.",
+    "Provider delivery remains manual. Actual attachment and Wayland witnesses absent."
   ],
   "tests": [
     {
@@ -168,6 +182,15 @@
       "run": 46788328642,
       "conclusion": "pending",
       "kind": "Windows native guard/WPF clipboard"
+    },
+    {
+      "source": "bd366728c902f83af29fd3f3c41bba7fc095a450",
+      "run": 46788328642,
+      "job": 143143992576,
+      "conclusion": "success",
+      "checks": 78,
+      "kind": "Windows .NET 8 WPF STA clipboard and delivery guard",
+      "limitations": "Guard callbacks simulated except native WPF clipboard transfer. No Windows Dispatch UI/registry/real WebView2 conversation integration."
     }
   ],
   "production_authorized": false,
@@ -224,7 +247,16 @@
         }
       ],
       "public_latest": "v0.2.13"
+    },
+    "windows": {
+      "source": "bd366728c902f83af29fd3f3c41bba7fc095a450",
+      "blob": "10a739e25f89fb5ef535a65d223bd868c7fc3ef9",
+      "path": "windows/DispatchDelivery.cs",
+      "run": 46788328642,
+      "job": 143143992576,
+      "safe_to_integrate": true,
+      "import": "Import only product guard and optional tests; W1 owns BrowserWindow/DispatchStore/DispatchWindow. No W2-only CI in release workflow. Combined test required."
     }
   },
-  "updated_utc": "2026-12-02T01:35:13.666Z"
+  "updated_utc": "2026-12-02T01:35:51.496Z"
 }
