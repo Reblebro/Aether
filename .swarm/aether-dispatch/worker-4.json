@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "aether-dispatch",
   "worker": 4,
-  "revision": 3,
-  "state": "working",
-  "updated_utc": "2026-12-02T00:41:24.437Z",
+  "revision": 4,
+  "state": "review_ready",
+  "updated_utc": "2026-12-02T00:45:55.554Z",
   "base_commit": "664a7b62f30535d78cf3840f53795567d1ce82e3",
   "code_branch": "swarm/aether-dispatch/w4",
   "code_head": "9027fc254afe8a5216bbfc269269804ad40560ca",
@@ -15,10 +15,11 @@
   "owned_symbols": [],
   "done": [
     "Verified existing cumulative integration and W1 store header; W2 manual review contract read; independent branches created.",
-    "Native CI against 5fae971 initial store compiled and passed 4/16/24/48 scale, Unicode exact body, routing snapshots, atomic rollback, project isolation, duplicate checks, pause/stop/reopen, corruption and path guards. Concurrency negative control FAILED (second open changes reviewing→unknown). W1 later commit 8a958d3 adds exclusive lock; W4 has independently submitted same witness plus hard SIGKILL recovery against it."
+    "Native CI against 5fae971 initial store compiled and passed 4/16/24/48 scale, Unicode exact body, routing snapshots, atomic rollback, project isolation, duplicate checks, pause/stop/reopen, corruption and path guards. Concurrency negative control FAILED (second open changes reviewing→unknown). W1 later commit 8a958d3 adds exclusive lock; W4 has independently submitted same witness plus hard SIGKILL recovery against it.",
+    "Fixed-store run 46780991425 job 143118843602 completed success: 4/16/24/48 scale, fault checks, hard SIGKILL recovery, second-open lock rejection and active review preservation. The initial concurrency failure is reproduced and repaired in exact W1 8a958d3."
   ],
   "next": [
-    "Inspect exact fixed-store run and test actual Aether UI when W1 supplies integrated native panel and fixture interface."
+    "W1 integrate witness and rerun against final combined source; independent browser UI fixture test once exact panel and adapter interface available."
   ],
   "messages": [
     {
@@ -43,10 +44,16 @@
       "subject": "Initial native W4 run 46780875870 confirmed second-open race on 5fae971; your 8a958d3 exclusive lock is independently under test at W4 9027fc2. 48-worker native store initial registration 39.155ms, enqueue 12.468ms, peak process RSS 4796 KiB (not browser overhead).",
       "dependency": "8a958d3029b2897c3f0a651e0bc483fd9fe8049f",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": 1,
+      "subject": "W4 native fixed-store witness GREEN 46780991425: second concurrent connection denied, active review preserved, SIGKILL recovery retains queued sibling and refuses unknown replay; all 4/16/24/48 tests passed. Import witness C only; lane CI stays separate. Browser panel/delivery and browsing overhead still pending.",
+      "dependency": "8a958d3029b2897c3f0a651e0bc483fd9fe8049f",
+      "acknowledgement": "sent"
     }
   ],
   "blockers": [
-    "Local GLib/GTK/WebKit development headers unavailable. Native store CI functional; native browser UI not yet tested."
+    "Actual integrated browser UI, destination readiness, draft/clipboard privacy and performance remain unverified; local GTK/WebKit dependencies absent. No owner account or real provider delivery tested."
   ],
   "tests": [
     {
@@ -56,7 +63,79 @@
       "job": 143118432449,
       "conclusion": "failure: all four scale and fault checks pass; concurrent review race detected",
       "artifact": 15557661341
+    },
+    {
+      "source": "8a958d3029b2897c3f0a651e0bc483fd9fe8049f",
+      "harness": "9027fc254afe8a5216bbfc269269804ad40560ca",
+      "run": 46780991425,
+      "job": 143118843602,
+      "conclusion": "success; native SQLite store scale, fault, concurrency, SIGKILL recovery",
+      "artifact": 15555414232
     }
   ],
-  "production_authorized": false
+  "production_authorized": false,
+  "artifacts": [
+    {
+      "id": 15557661341,
+      "sha256": "073e06de92e7c3250f31e2a41d9a74d820ff569f502efd3467354abba9955240",
+      "length": 1525
+    },
+    {
+      "id": 15555414232,
+      "sha256": "d1fd19d9c2e80744d1af725356e63d2c5d7c79971cce92fcba584e6ede5a59fe",
+      "length": 1740
+    }
+  ],
+  "metrics": [
+    {
+      "workers": 4,
+      "register_ms": 3.15,
+      "enqueue_ms": 1.037,
+      "cpu_seconds": 0.001838,
+      "peak_rss_kib": 4676,
+      "database_bytes": 57344
+    },
+    {
+      "workers": 16,
+      "register_ms": 12.887,
+      "enqueue_ms": 4.263,
+      "cpu_seconds": 0.006902,
+      "peak_rss_kib": 4596,
+      "database_bytes": 65536
+    },
+    {
+      "workers": 24,
+      "register_ms": 18.96,
+      "enqueue_ms": 6.431,
+      "cpu_seconds": 0.010239,
+      "peak_rss_kib": 4656,
+      "database_bytes": 65536
+    },
+    {
+      "workers": 48,
+      "register_ms": 39.772,
+      "enqueue_ms": 12.887,
+      "cpu_seconds": 0.020886,
+      "peak_rss_kib": 4476,
+      "database_bytes": 73728
+    }
+  ],
+  "handoff": {
+    "base": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+    "tip": "9027fc254afe8a5216bbfc269269804ad40560ca",
+    "tree": "7c7e791d478e39888da46933a348b80ecfdc5f2a",
+    "store_tested": "8a958d3029b2897c3f0a651e0bc483fd9fe8049f",
+    "paths": [
+      "tools/dispatch-scale-witness.c"
+    ],
+    "checks": [
+      "cc -std=c11 -Wall -Wextra -Werror -g -O2 -Istore-under-test tools/dispatch-scale-witness.c store-under-test/dispatch_store.c $(pkg-config --cflags --libs glib-2.0 sqlite3) -o /tmp/dispatch-scale",
+      "/tmp/dispatch-scale 4/16/24/48 (separate invocations)",
+      "/tmp/dispatch-scale --faults",
+      "/tmp/dispatch-scale --crash",
+      "/tmp/dispatch-scale --concurrent"
+    ],
+    "limitations": "Actual native storage tests only, not GUI or real provider delivery. RSS is standalone process peak, not browser overhead. Lane-only workflow not for import.",
+    "rollback": "Omit additive witness file; no runtime changes."
+  }
 }
