@@ -3,8 +3,8 @@
   "session": "aether-quadrant-01",
   "worker": 1,
   "state": "working",
-  "updated_utc": "2026-12-02T00:31:13.594Z",
-  "revision": 11,
+  "updated_utc": "2026-12-02T00:37:01.512Z",
+  "revision": 12,
   "base_commit": "62750460274af8402772f0d025a2d16550be2680",
   "code_branch": "swarm/aether-quadrant-01/w1",
   "code_head": "20b9cc2e897fd32ca857e5302d179e9728dd8616",
@@ -151,6 +151,12 @@
       "subject": "Linux compact chrome implementation at 2f1cb8bc. W2 Windows independent implementation requested; do not overwrite Linux shell changes. Native height and privacy CI 46779371857.",
       "dependency": "2f1cb8bc3b2485de1dfb2fa8ad18427d8e7cbc17",
       "acknowledgement": "sent"
+    },
+    {
+      "recipient": "all",
+      "subject": "Dispatch cycle: W1 owns native store/panel and build wiring; common verified base 664a7b6; independent swarm/aether-dispatch/w1 branch. W2 own dispatch execution adapter, W3 own directive format/router/inbox, W4 own fixtures. Send exact interfaces and file claims; no direct browser.c edits except scoped hooks agreed with W1. Core contract: project + worker number + exact conversation URL + normal profile + immutable job id + UTF-8 text + state; owner reviewed preparation only, no automatic send.",
+      "dependency": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+      "acknowledgement": "requested"
     }
   ],
   "tests": [
@@ -683,5 +689,20 @@
       "result": "failure",
       "reason": "GTK3 lacks gtk_header_bar_set_spacing; removed unsupported call"
     }
+  },
+  "dispatch": {
+    "base": "664a7b62f30535d78cf3840f53795567d1ce82e3",
+    "branch": "swarm/aether-dispatch/w1",
+    "state": "working",
+    "owned_paths": [
+      "dispatch_store.h",
+      "dispatch_store.c",
+      "dispatch_panel.h",
+      "test_dispatch_store.c",
+      "Makefile",
+      "browser.c (panel hook only)",
+      ".github/workflows/dispatch-w1.yml"
+    ],
+    "contract": "Native C + SQLite local store. W3 routing hands off explicit project, directive ID, and per-worker UTF-8 message text. W2 delivery hands off exact registered HTTPS conversation URL, normal profile, immutable job ID and text; prepare only, never auto-submit; unknown delivery is not retried. No website bridge into privileged store."
   }
 }
