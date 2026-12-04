@@ -15,7 +15,7 @@ assert (w1/"dispatch_panel.h").read_text().count('#include "dispatch_router_gtk.
 shutil.copyfile(here/"tools/dispatch-native-delivery.h",w1/"dispatch-native-delivery.h")
 browser=w1/"browser.c"; s=browser.read_text()
 s=replace(s,'#include "dispatch_panel.h"','#include "dispatch_panel.h"\n#include "dispatch-native-delivery.h"')
-s=replace(s,' if(!private_mode&&!test_mode)update_install(header);',' if(!private_mode&&!test_mode&&!g_getenv("AETHER_DISPATCH_FIXTURE_ORIGIN"))update_install(header);')
+s=replace(s,' if(!private_mode&&!test_mode)update_install(bar);',' if(!private_mode&&!test_mode&&!g_getenv("AETHER_DISPATCH_FIXTURE_ORIGIN"))update_install(bar);')
 s=replace(s,' schedule_live_theme(AETHER_THEME_INITIAL);',' if(!g_getenv("AETHER_DISPATCH_FIXTURE_ORIGIN"))schedule_live_theme(AETHER_THEME_INITIAL);')
 s=replace(s,' gtk_main();',' g_timeout_add(100,df_run,NULL);\n gtk_main();')
 browser.write_text(s)

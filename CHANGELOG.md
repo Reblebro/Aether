@@ -1,5 +1,8 @@
 ## Velocity (0.3.18 candidate)
 
+- Explicit whole-site Firefox authentication handoff for Google/social sign-in and WebAuthn-dependent pages. No cookie/token transfer or claim of an embedded authenticated session; private tabs request private Firefox windows.
+- Native notice on recognized sign-in pages, with a general tools-menu action for other sites. URL state is discarded and the relying-party site is restarted in Firefox after confirmation.
+- Cancel handoff if the page changes or closes. Keep asynchronous theme/update callbacks away from destroyed controls.
 - Compact two-row native chrome and menu-based Dispatch.
 - Narrow WebKitGTK 2.52.6 software-renderer fallback for fresh eligible ChatGPT views; explicit separate text view preserves the original tab.
 - Independent matched geometry, streaming, lifecycle, historical migration and Linux release gates.

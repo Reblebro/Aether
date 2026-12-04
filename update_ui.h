@@ -111,6 +111,7 @@ static GSubprocess *update_spawn(const char *mode,GError **error){
  return g_subprocess_newv(args,!strcmp(mode,"restart")?(G_SUBPROCESS_FLAGS_STDOUT_SILENCE|G_SUBPROCESS_FLAGS_STDERR_SILENCE):(G_SUBPROCESS_FLAGS_STDOUT_PIPE|G_SUBPROCESS_FLAGS_STDERR_SILENCE),error);
 }
 static void update_label(const char *label,const char *tip,gboolean ready){
+ if(!update_button)return;
  update_ready=ready;if(strcmp(gtk_button_get_label(GTK_BUTTON(update_button)),label))gtk_button_set_label(GTK_BUTTON(update_button),label);tooltip_if_changed(update_button,tip);
  if(renderer_report)fprintf(stderr,"AETHER_UPDATE %s\n",label);
 }
@@ -134,18 +135,20 @@ static gboolean update_confirm_point(gpointer data){
  return G_SOURCE_REMOVE;
 }
 static int update_confirm(void){
- GtkWidget *dlg=gtk_message_dialog_new(GTK_WINDOW(window),GTK_DIALOG_MODAL,GTK_MESSAGE_WARNING,GTK_BUTTONS_OK_CANCEL,"%s","Restart Aether to install the verified update? Tab addresses are saved, but unsent forms and page state may be lost.");
+ GtkWidget *dlg=gtk_message_dialog_new(GTK_WINDOW(window),GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,GTK_MESSAGE_WARNING,GTK_BUTTONS_OK_CANCEL,"%s","Restart Aether to install the verified update? Tab addresses are saved, but unsent forms and page state may be lost.");
+ g_object_ref_sink(dlg);
  gtk_dialog_set_default_response(GTK_DIALOG(dlg),GTK_RESPONSE_CANCEL);
  gtk_widget_show_all(dlg);
  if(renderer_report)g_timeout_add_full(G_PRIORITY_DEFAULT,350,update_confirm_point,g_object_ref(dlg),g_object_unref);
- int response=gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);return response==GTK_RESPONSE_OK;
+ int response=gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);g_object_unref(dlg);return response==GTK_RESPONSE_OK;
 }
 static void update_request(const char *mode);
 static gboolean update_probe_later(gpointer unused){(void)unused;update_debounce=0;if(update_busy){update_dirty=TRUE;return G_SOURCE_REMOVE;}update_request("probe");return G_SOURCE_REMOVE;}
-static void update_mark_dirty(void){if(update_restarting)return;update_dirty=TRUE;if(!update_busy&&!update_debounce)update_debounce=g_timeout_add(300,update_probe_later,NULL);}
+static void update_mark_dirty(void){if(!update_button||update_restarting)return;update_dirty=TRUE;if(!update_busy&&!update_debounce)update_debounce=g_timeout_add(300,update_probe_later,NULL);}
 static void update_result(GObject *object,GAsyncResult *res,gpointer data){
  gboolean prepare=GPOINTER_TO_INT(data);gchar *out=NULL;GError *error=NULL;
  gboolean ok=g_subprocess_communicate_utf8_finish(G_SUBPROCESS(object),res,&out,NULL,&error)&&g_subprocess_get_successful(G_SUBPROCESS(object));
+ if(!update_button){update_busy=FALSE;g_free(out);g_clear_error(&error);return;}
  if(ok&&out)g_strstrip(out);
  if(ok&&out&&g_str_has_prefix(out,"READY ")&&strlen(out)<sizeof approved_identity){
   gboolean changed=strcmp(approved_identity,out+6)!=0;
@@ -173,10 +176,10 @@ static void update_result(GObject *object,GAsyncResult *res,gpointer data){
 end:
  update_busy=FALSE;
  g_free(out);g_clear_error(&error);
- if(!update_restarting){gtk_widget_set_sensitive(update_button,TRUE);if(update_dirty)update_mark_dirty();}
+ if(update_button&&!update_restarting){gtk_widget_set_sensitive(update_button,TRUE);if(update_dirty)update_mark_dirty();}
 }
 static void update_request(const char *mode){
- if(update_busy||update_restarting)return;
+ if(!update_button||update_busy||update_restarting)return;
  GError *error=NULL;GSubprocess *child=update_spawn(mode,&error);
  if(!child){g_clear_error(&error);say("Update helper unavailable.");return;}
  update_busy=TRUE;update_dirty=FALSE;gtk_widget_set_sensitive(update_button,FALSE);
@@ -202,10 +205,17 @@ static void update_changed(GFileMonitor *monitor,GFile *file,GFile *other,GFileM
  (void)monitor;(void)event;(void)unused;
  if(update_relevant(file)||update_relevant(other))update_mark_dirty();
 }
+static void update_detach(GtkWidget *widget,gpointer unused){
+ (void)widget;(void)unused;update_button=NULL;
+ if(update_timer){g_source_remove(update_timer);update_timer=0;}
+ if(update_debounce){g_source_remove(update_debounce);update_debounce=0;}
+ if(update_monitor){g_file_monitor_cancel(update_monitor);g_clear_object(&update_monitor);}
+}
 static void update_install(GtkWidget *bar){
  if(!update_is_installed())return;
  update_button=gtk_button_new_with_label("Update");gtk_widget_set_tooltip_text(update_button,"Check for an update now.");
  gtk_widget_set_name(update_button,"update-trigger");gtk_box_pack_end(GTK_BOX(bar),update_button,FALSE,FALSE,0);g_signal_connect(update_button,"clicked",G_CALLBACK(update_click),NULL);
+ g_signal_connect(update_button,"destroy",G_CALLBACK(update_detach),NULL);
  last_network_check=g_get_monotonic_time();
  GFile *dir=g_file_new_for_path(update_root);GError *error=NULL;
  update_monitor=g_file_monitor_directory(dir,G_FILE_MONITOR_WATCH_MOVES,NULL,&error);g_object_unref(dir);g_clear_error(&error);

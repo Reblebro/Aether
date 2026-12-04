@@ -1,6 +1,9 @@
 /seth-browser
 /aether
 /core-test
+/auth-test
+/render-test
+/dispatch-test
 /seth-browser-abi
 *.o
 __pycache__/

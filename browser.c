@@ -2,6 +2,7 @@
 #include "core.h"
 #include "theme_policy.h"
 #include "render_policy.h"
+#include "auth_policy.h"
 #include "astral.h"
 #ifdef TEST_GTK_ABI
 #include "gtk_abi.h"
@@ -57,6 +58,9 @@ static struct {
 static GtkWidget *window,*notebook,*address,*status,*back_button,*forward_button,*reload_button,*sleep_button,*tab_count,*signal_badge;
 static GtkWidget *chrome_header,*chrome_menu,*chrome_popover,*chrome_save,*chrome_restore,*chrome_nav,*chrome_tabs,*chrome_scroll;
 #ifndef TEST_GTK_ABI
+static GtkWidget *auth_bar,*auth_open_button;
+#endif
+#ifndef TEST_GTK_ABI
 static void dispatch_panel(GtkWidget *widget,gpointer data);
 #endif
 static char state_path[PATH_MAX],data_path[PATH_MAX],cache_path[PATH_MAX],autosave_path[PATH_MAX],checkpoint_path[PATH_MAX];
@@ -68,7 +72,8 @@ static void schedule_session_save(void);
 static int engine_failed=0, test_mode=0, private_mode=0, software_rendering=0, calibrated_text=0, renderer_report=0, scheduler_report=0;
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*tab_select;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*tab_select;void *session;char url[URL_MAX], remembered_title[256],auth_site[AETHER_AUTH_SITE_MAX];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;} Tab;
+static void auth_status(Tab *t);
 static Tab *active(void){GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)));return p?g_object_get_data(G_OBJECT(p),"tab"):NULL;}
 #ifndef TEST_GTK_ABI
 static GtkWidget *chrome_selected;
@@ -197,6 +202,7 @@ static void update_tab(Tab *t){
  char policy_tip[160];snprintf(policy_tip,sizeof policy_tip,"%s | effective setting: %s%s",t->intent==AETHER_AUTO_TEXT?"Calibrated text intent":t->intent==AETHER_EXPLICIT_TEXT?"Explicit text":t->intent==AETHER_MEDIA?"Media (system compositor)":"General",*t->effective?t->effective:"not initialized",t->software?"; video may stall":"");tooltip_if_changed(t->indicator,policy_tip);
 }
 static void connection_status(Tab *t){
+ if(active()==t)auth_status(t);
  const char *label="STANDBY",*style="signal-idle";
  if(t->failed){label=t->failed==2?"TLS REJECTED":"LOAD FAILED";style="signal-danger";}
  else if(t->view&&!strncasecmp(t->url,"http://",7)){label="HTTP";style="signal-warning";}
@@ -216,11 +222,15 @@ static void refresh(Tab *t){
  if(!t)return;
  update_tab(t);
  if(active()!=t)return;
+ auth_status(t);
  sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);
  entry_if_changed(address,t->url);
  connection_status(t);
 }
-static void uri_changed(GObject *o,GParamSpec *p,gpointer data){(void)o;(void)p;Tab *t=data;if(!t->view)return;const char *u=wk.uri(t->view);if(u&&valid_web_url(u)){snprintf(t->url,sizeof t->url,"%s",u);}else {/* Never show stale trusted origin after unsupported navigation. */t->url[0]=0;t->alias=0;}
+static void uri_changed(GObject *o,GParamSpec *p,gpointer data){(void)o;(void)p;Tab *t=data;if(!t->view)return;const char *u=wk.uri(t->view);if(u&&valid_web_url(u)){
+ if(aether_auth_provider(u)&&!aether_auth_provider(t->url)){char prior[AETHER_AUTH_SITE_MAX];if(aether_auth_origin(t->url,prior,sizeof prior))g_strlcpy(t->auth_site,prior,sizeof t->auth_site);}
+ else if(!aether_auth_provider(u))t->auth_site[0]=0;
+ snprintf(t->url,sizeof t->url,"%s",u);}else {/* Never show stale trusted origin after unsupported navigation. */t->url[0]=0;t->alias=0;}
  if(!same_public_origin(t->url))t->alias=0;
  refresh(t);schedule_session_save();
 }
@@ -457,6 +467,8 @@ static void *create_popup(void *view,void *action,gpointer data){
  GtkWidget *v=wk.view_related(view);if(!v)return NULL;
  Tab *t=new_tab_internal(NULL,0,1);if(!t){g_object_unref(g_object_ref_sink(v));return NULL;}
  t->popup=1;t->intent=parent->intent;t->software=parent->software;g_strlcpy(t->effective,parent->effective,sizeof t->effective);
+ if(*parent->auth_site)g_strlcpy(t->auth_site,parent->auth_site,sizeof t->auth_site);
+ else aether_auth_origin(parent->url,t->auth_site,sizeof t->auth_site);
  attach_view(t,v);g_signal_connect(v,"ready-to-show",G_CALLBACK(popup_ready),t);g_signal_connect(v,"close",G_CALLBACK(popup_close),t);
  return v;
 }
@@ -471,13 +483,43 @@ static void navigate(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=active();if
  if(t->view&&duplicate_navigation(u,wk.uri(t->view),wk.loading(t->view))){say("Already loading this address.");return;}
  t->failed=0;if(t->session){wk.session_unref(t->session);t->session=NULL;}t->alias=a;t->remembered_title[0]=0;snprintf(t->url,sizeof t->url,"%s",u);if(t->view)wk.load(t->view,u);else if(!wake(t)){if(!t->placeholder)home(t);return;}refresh(t);schedule_session_save();
 }
-static void count_tabs(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)page;(void)index;(void)d;char text[40];snprintf(text,sizeof text,"%d / %d",gtk_notebook_get_n_pages(n),TAB_MAX);label_if_changed(tab_count,text);}
+static void count_tabs(GtkNotebook *n,GtkWidget *page,guint index,gpointer label){(void)page;(void)index;char text[40];snprintf(text,sizeof text,"%d / %d",gtk_notebook_get_n_pages(n),TAB_MAX);label_if_changed(GTK_WIDGET(label),text);}
 static void plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){refresh(t);gtk_widget_grab_focus(address);}}
 static void text_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){t->intent=AETHER_EXPLICIT_TEXT;t->software=1;refresh(t);gtk_widget_grab_focus(address);say("Text tab: use a default tab for video.");}}
 static void default_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){t->intent=AETHER_MEDIA;t->software=0;refresh(t);gtk_widget_grab_focus(address);}}
 static void auto_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){t->intent=AETHER_AUTO_TEXT;t->software=0;refresh(t);gtk_widget_grab_focus(address);say(calibrated_text?"Auto text: local calibration selected software for new views.":"Auto text: no accepted calibration; system default.");}}
 static void nav_action(GtkWidget *w,gpointer d){(void)w;Tab *t=active();if(!t||!t->view)return;int op=(int)(long)d;if(op==1)wk.back(t->view);else if(op==2)wk.forward(t->view);else if(op==3)wk.reload(t->view);else wk.stop(t->view);}
-static int confirm(const char *text){GtkWidget *dlg=gtk_message_dialog_new(GTK_WINDOW(window),GTK_DIALOG_MODAL,GTK_MESSAGE_WARNING,GTK_BUTTONS_OK_CANCEL,"%s",text);int r=gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);return r==GTK_RESPONSE_OK;}
+static int confirm(const char *text){GtkWidget *dlg=gtk_message_dialog_new(GTK_WINDOW(window),GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,GTK_MESSAGE_WARNING,GTK_BUTTONS_OK_CANCEL,"%s",text);g_object_ref_sink(dlg);int r=gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);g_object_unref(dlg);return r==GTK_RESPONSE_OK;}
+static void auth_status(Tab *t){
+#ifndef TEST_GTK_ABI
+ if(auth_bar)gtk_widget_set_visible(auth_bar,t&&t->view&&t->failed!=2&&aether_auth_notice(t->url));
+#else
+ (void)t;
+#endif
+}
+#ifndef TEST_GTK_ABI
+static void auth_open_firefox(GtkWidget *widget,gpointer unused){
+ (void)widget;(void)unused;Tab *t=active();char destination[AETHER_AUTH_SITE_MAX],original[URL_MAX];
+ if(!t||!t->view||t->failed==2||!aether_auth_destination(t->url,t->auth_site,destination,sizeof destination)){say("Open a valid HTTPS site before continuing in Firefox.");return;}
+ char *firefox=g_find_program_in_path("firefox");
+ if(!firefox){say("Firefox is unavailable. Install Firefox using your system software manager.");return;}
+ struct stat candidate,self;
+ if(stat(firefox,&candidate)||stat("/proc/self/exe",&self)||(candidate.st_dev==self.st_dev&&candidate.st_ino==self.st_ino)){g_free(firefox);say("Firefox could not be identified safely.");return;}
+ g_strlcpy(original,t->url,sizeof original);guint serial=t->navigation_serial;
+ char *question=g_strdup_printf("Open %s in %sFirefox?\n\nStart this site's sign-in there, including Google sign-in and two-factor verification. Your sign-in stays in Firefox and will not sign this Aether tab in.%s",destination,private_mode?"private ":"",private_mode?" A private Firefox window will be used.":"");
+ GtkWidget *owner=g_object_ref(window),*book=g_object_ref(notebook);
+ int approved=confirm(question);g_free(question);
+ int owner_alive=gtk_widget_get_visible(owner),unchanged=owner_alive&&active()==t;
+ if(unchanged){Tab *current=active();unchanged=current->view&&current->navigation_serial==serial&&!strcmp(current->url,original);}
+ g_object_unref(book);g_object_unref(owner);
+ if(!owner_alive){g_free(firefox);return;}
+ if(!approved||!unchanged){g_free(firefox);say("Firefox handoff cancelled; the original tab is unchanged.");return;}
+ char *argv[]={firefox,private_mode?"--private-window":"--new-window",destination,NULL};GError *error=NULL;
+ if(g_spawn_async(NULL,argv,NULL,G_SPAWN_DEFAULT,NULL,NULL,NULL,&error))say(private_mode?"Opened a private Firefox window. Sign-in stays there.":"Opened this site in Firefox. Sign-in stays there.");
+ else {say("Firefox could not be opened. The original tab is unchanged.");g_clear_error(&error);}
+ g_free(firefox);
+}
+#endif
 static void release_view(Tab *t){cancel_tab_info(t);if(!t->view)return;GtkWidget *v=t->view;t->view=NULL;g_signal_handlers_disconnect_by_data(v,t);gtk_widget_destroy(v);}
 static void sleep_tab(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=active();if(!t||!t->view)return;if(active_downloads){say("Wait for active downloads before suspending tabs.");return;}if(wk.audio(t->view)||wk.loading(t->view)){say("Wait for loading/audio to stop before sleeping this tab.");return;}if(!*t->url){say("No restorable HTTP(S) address.");return;}
  if(!confirm("Suspend this tab? Running scripts, unsaved forms and media state may be lost. Navigation history is retained where WebKit supports it."))return;
@@ -731,6 +773,7 @@ static void live_theme_received(GObject *object,GAsyncResult *result,gpointer un
  GSubprocess *proc=G_SUBPROCESS(object);GBytes *bytes=NULL;GError *error=NULL;
  char before[24];memcpy(before,live_theme_current,sizeof before);
  gboolean ok=g_subprocess_communicate_finish(proc,result,&bytes,NULL,&error);
+ if(!live_theme_label){if(bytes)g_bytes_unref(bytes);g_clear_error(&error);live_theme_pending=FALSE;return;}
  if(ok&&g_subprocess_get_successful(proc)&&bytes){
    gsize len=0;const char *data=g_bytes_get_data(bytes,&len);
    ok=apply_live_theme(data,len);
@@ -744,6 +787,7 @@ static void live_theme_received(GObject *object,GAsyncResult *result,gpointer un
 static gboolean poll_live_theme(gpointer unused){
  (void)unused;
  live_theme_timer=0;
+ if(!live_theme_label)return G_SOURCE_REMOVE;
  if(live_theme_pending)return G_SOURCE_REMOVE;
  GError *error=NULL;
  GSubprocess *proc=g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE|G_SUBPROCESS_FLAGS_STDERR_SILENCE,
@@ -754,6 +798,10 @@ static gboolean poll_live_theme(gpointer unused){
  g_subprocess_communicate_async(proc,NULL,NULL,live_theme_received,NULL);
  g_object_unref(proc);
  return G_SOURCE_REMOVE;
+}
+static void live_theme_detach(GtkWidget *widget,gpointer unused){
+ (void)widget;(void)unused;live_theme_label=NULL;
+ if(live_theme_timer){g_source_remove(live_theme_timer);live_theme_timer=0;}
 }
 #endif
 static void quit(GtkWidget *w,gpointer d){(void)w;(void)d;gtk_main_quit();}
@@ -916,6 +964,7 @@ int main(int argc,char **argv){
  GtkWidget *tools=gtk_box_new(GTK_ORIENTATION_VERTICAL,2);gtk_widget_set_name(tools,"session-bar");gtk_container_add(GTK_CONTAINER(chrome_popover),tools);
  chrome_action(tools,"Stop loading","Cancel the active navigation.",G_CALLBACK(nav_action));
 #ifndef TEST_GTK_ABI
+ chrome_action(tools,"Open this site in Firefox","Use Firefox for Google sign-in and unsupported authentication. Your sign-in stays in Firefox.",G_CALLBACK(auth_open_firefox));
  GtkWidget *touch=gtk_check_button_new_with_label("Larger touch controls");gtk_box_pack_start(GTK_BOX(tools),touch,FALSE,FALSE,0);g_signal_connect(touch,"toggled",G_CALLBACK(chrome_touch),NULL);
  GtkWidget *move_left=button(tools,"Move tab left",G_CALLBACK(chrome_move),GINT_TO_POINTER(-1));g_signal_connect(move_left,"clicked",G_CALLBACK(chrome_hide),chrome_popover);
  GtkWidget *move_right=button(tools,"Move tab right",G_CALLBACK(chrome_move),GINT_TO_POINTER(1));g_signal_connect(move_right,"clicked",G_CALLBACK(chrome_hide),chrome_popover);
@@ -936,9 +985,16 @@ int main(int argc,char **argv){
  if(!private_mode&&!test_mode){
    live_theme_label=chrome_action(tools,"UI SYNC","Refresh native palette now. No executable or website changes.",G_CALLBACK(refresh_live_theme));
    gtk_widget_set_name(live_theme_label,"live-theme-label");
+   g_signal_connect(live_theme_label,"destroy",G_CALLBACK(live_theme_detach),NULL);
  }
 #endif
  gtk_widget_show_all(tools);
+#ifndef TEST_GTK_ABI
+ auth_bar=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,6);gtk_widget_set_name(auth_bar,"authentication-handoff");gtk_container_set_border_width(GTK_CONTAINER(auth_bar),6);
+ GtkWidget *auth_label=gtk_label_new("Some sign-in options need Firefox. Your sign-in will stay there.");gtk_label_set_line_wrap(GTK_LABEL(auth_label),TRUE);gtk_box_pack_start(GTK_BOX(auth_bar),auth_label,TRUE,TRUE,0);
+ auth_open_button=button(auth_bar,"Open site in Firefox",G_CALLBACK(auth_open_firefox),NULL);chrome_accessible(auth_open_button,"Open this site in Firefox for supported authentication");
+ gtk_box_pack_start(GTK_BOX(root),auth_bar,FALSE,FALSE,0);gtk_widget_show_all(auth_bar);gtk_widget_set_no_show_all(auth_bar,TRUE);gtk_widget_hide(auth_bar);
+#endif
  notebook=gtk_notebook_new();gtk_widget_set_name(notebook,"orbit-notebook");gtk_notebook_set_scrollable(GTK_NOTEBOOK(notebook),TRUE);gtk_box_pack_start(GTK_BOX(root),notebook,TRUE,TRUE,0);g_signal_connect(notebook,"switch-page",G_CALLBACK(switch_page),NULL);
 #ifndef TEST_GTK_ABI
  gtk_notebook_set_show_tabs(GTK_NOTEBOOK(notebook),FALSE);
@@ -946,7 +1002,9 @@ int main(int argc,char **argv){
 #endif
  gtk_box_pack_start(GTK_BOX(tools),status,FALSE,FALSE,0);
  tab_count=gtk_label_new("0 / 500");gtk_widget_set_name(tab_count,"tab-count");gtk_box_pack_start(GTK_BOX(tools),tab_count,FALSE,FALSE,0);
- g_signal_connect(notebook,"page-added",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-removed",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-reordered",G_CALLBACK(tabs_reordered),NULL);
+ /* The popover owns the count label and can be destroyed before the notebook.
+  * Bind notification lifetime to that label, including window/update teardown. */
+ g_signal_connect_object(notebook,"page-added",G_CALLBACK(count_tabs),tab_count,0);g_signal_connect_object(notebook,"page-removed",G_CALLBACK(count_tabs),tab_count,0);g_signal_connect(notebook,"page-reordered",G_CALLBACK(tabs_reordered),NULL);
 #ifndef TEST_GTK_ABI
  if(!private_mode){dispatch_button=chrome_action(tools,"Dispatch","Open local swarm control center (Ctrl+Shift+D)",G_CALLBACK(dispatch_panel));chrome_accessible(dispatch_button,"Dispatch");}
 #endif
