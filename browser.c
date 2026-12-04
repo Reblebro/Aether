@@ -228,8 +228,7 @@ static void refresh(Tab *t){
  connection_status(t);
 }
 static void uri_changed(GObject *o,GParamSpec *p,gpointer data){(void)o;(void)p;Tab *t=data;if(!t->view)return;const char *u=wk.uri(t->view);if(u&&valid_web_url(u)){
- if(aether_auth_provider(u)&&!aether_auth_provider(t->url)){char prior[AETHER_AUTH_SITE_MAX];if(aether_auth_origin(t->url,prior,sizeof prior))g_strlcpy(t->auth_site,prior,sizeof t->auth_site);}
- else if(!aether_auth_provider(u))t->auth_site[0]=0;
+ aether_auth_remember(t->auth_site,sizeof t->auth_site,t->popup,t->url,u);
  snprintf(t->url,sizeof t->url,"%s",u);}else {/* Never show stale trusted origin after unsupported navigation. */t->url[0]=0;t->alias=0;}
  if(!same_public_origin(t->url))t->alias=0;
  refresh(t);schedule_session_save();
@@ -481,6 +480,7 @@ static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(
 static void navigate(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=active();if(!t)return;char u[URL_MAX];int a;if(!resolve_input(gtk_entry_get_text(GTK_ENTRY(address)),u,sizeof u,&a)){say("Invalid address or search. Use ? before an explicit search.");return;}
  if(!secure_web_url(u)){say("Blocked public HTTP: enter an HTTPS address. Local loopback HTTP is permitted.");return;}
  if(t->view&&duplicate_navigation(u,wk.uri(t->view),wk.loading(t->view))){say("Already loading this address.");return;}
+ t->auth_site[0]=0; /* Explicit address navigation starts a new site journey. */
  t->failed=0;if(t->session){wk.session_unref(t->session);t->session=NULL;}t->alias=a;t->remembered_title[0]=0;snprintf(t->url,sizeof t->url,"%s",u);if(t->view)wk.load(t->view,u);else if(!wake(t)){if(!t->placeholder)home(t);return;}refresh(t);schedule_session_save();
 }
 static void count_tabs(GtkNotebook *n,GtkWidget *page,guint index,gpointer label){(void)page;(void)index;char text[40];snprintf(text,sizeof text,"%d / %d",gtk_notebook_get_n_pages(n),TAB_MAX);label_if_changed(GTK_WIDGET(label),text);}

@@ -17,5 +17,10 @@ int main(void){
  assert(aether_auth_destination("http://127.0.0.1:9876/auth?state=secret",NULL,out,sizeof out)&&!strcmp(out,"http://127.0.0.1:9876/"));
  assert(aether_auth_destination("https://[::1]:8443/path",NULL,out,sizeof out)&&!strcmp(out,"https://[::1]:8443/"));
  assert(!aether_auth_destination("https://github.com",NULL,out,8));
+ char site[AETHER_AUTH_SITE_MAX]="https://relying.example/";
+ aether_auth_remember(site,sizeof site,1,"about:blank","https://broker.example/authorize?state=secret");
+ aether_auth_remember(site,sizeof site,1,"https://broker.example/authorize","https://accounts.google.com/oauth?state=secret");
+ assert(aether_auth_destination("https://accounts.google.com/oauth?state=secret",site,out,sizeof out)&&!strcmp(out,"https://relying.example/"));
+ aether_auth_remember(site,sizeof site,0,"https://accounts.google.com/callback","https://relying.example/complete");assert(!*site);
  puts("PASS explicit whole-site handoff, exact origins, sensitive-state removal and unsafe URL refusal");return 0;
 }

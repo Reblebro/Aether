@@ -34,6 +34,12 @@ static inline int aether_auth_notice(const char *url){
  if(aether_auth_host(url,"chatgpt.com"))return !strncmp(path,"/auth/",6);
  return 0;
 }
+static inline void aether_auth_remember(char *site,size_t cap,int popup,const char *previous,const char *next){
+ if(!site||!cap)return;
+ if(aether_auth_provider(next)){
+  if(!*site&&!aether_auth_provider(previous))aether_auth_origin(previous,site,cap);
+ }else if(!popup)*site=0;
+}
 static inline int aether_auth_destination(const char *url,const char *relying_site,char *out,size_t cap){
  char origin[AETHER_AUTH_SITE_MAX];
  const char *selected=url;
