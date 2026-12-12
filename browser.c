@@ -468,7 +468,11 @@ static Tab *new_tab_internal(const char *url,int select,int defer_home){
 #ifndef TEST_GTK_ABI
  chrome_tab(t);
 #endif
- if(select)gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),index);schedule_session_save();return t;
+ if(select){
+  gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),index);
+ }
+ schedule_session_save();
+ return t;
 }
 static Tab *new_tab(const char *url,int select){return new_tab_internal(url,select,0);}
 /* Preserve the genuine opener, session and origin policy. Never create a
