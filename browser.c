@@ -747,13 +747,13 @@ static void chrome_apply(ChromeLayout v){
  g_string_append_printf(css,"#aether-settings {background-color:%s;color:%s;} #aether-settings label {color:%s;} #aether-settings list {background-color:%s;} #aether-settings row:selected {background-color:%s;} #aether-settings entry,#aether-settings spinbutton,#aether-settings button,#aether-settings combobox button {background-image:none;background-color:%s;color:%s;border:1px solid %s;border-radius:%dpx;box-shadow:none;} #aether-settings button:hover {background-color:%s;} #aether-settings #settings-heading {font-size:18px;font-weight:bold;} #workspace {background-color:%s;}",
  root->bg,root->fg,root->fg,panel->bg,a->bg,button_style->bg,button_style->fg,button_style->border,button_style->radius,a->bg,root->bg);
  g_string_append_printf(css,
- "#aether-settings #studio-header {background-image:none;background-color:%s;border:0;box-shadow:inset 0 -1px %s;padding:6px 12px;min-height:34px;} "
+ "#aether-settings #studio-header {background-image:none;background-color:%s;border:0;box-shadow:inset 0 -1px 0 %s;padding:6px 12px;min-height:34px;} "
  "#aether-settings #studio-brand {font-size:13px;font-weight:bold;color:%s;} "
  "#aether-settings #studio-sidebar {background-color:%s;border-radius:12px;padding:8px;} "
  "#aether-settings #studio-sidebar list {background-color:transparent;} "
  "#aether-settings #studio-sidebar row {border-radius:8px;padding:1px 3px;} "
  "#aether-settings #studio-sidebar row:hover {background-color:%s;} "
- "#aether-settings #studio-sidebar row:selected {background-color:%s;box-shadow:inset 3px 0 %s;} "
+ "#aether-settings #studio-sidebar row:selected {background-color:%s;box-shadow:inset 3px 0 0 %s;} "
  "#aether-settings .studio-group {font-size:10px;font-weight:bold;color:%s;padding:12px 6px 5px;} "
  "#aether-settings #studio-title {font-size:23px;font-weight:bold;color:%s;} "
  "#aether-settings #studio-subtitle {font-size:11px;color:%s;} "
@@ -1234,8 +1234,8 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
  GtkWidget *footer=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,8);gtk_widget_set_name(footer,"studio-footer");e.studio_state=editor_label("");gtk_widget_set_name(e.studio_state,"studio-state");gtk_box_pack_start(GTK_BOX(footer),e.studio_state,TRUE,TRUE,0);
  GtkWidget *footer_note=gtk_label_new("LOCAL  ·  LIVE PREVIEW");gtk_box_pack_end(GTK_BOX(footer),footer_note,FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(content),footer,FALSE,FALSE,0);
  GtkWidget *side=gtk_box_new(GTK_ORIENTATION_VERTICAL,6),*scroll=gtk_scrolled_window_new(NULL,NULL);gtk_widget_set_size_request(side,204,-1);gtk_widget_set_name(side,"studio-sidebar");
- e.search=gtk_search_entry_new();gtk_entry_set_placeholder_text(GTK_ENTRY(e.search),"Find a setting");gtk_box_pack_start(GTK_BOX(side),e.search,FALSE,FALSE,0);
- e.list=gtk_list_box_new();gtk_list_box_set_selection_mode(GTK_LIST_BOX(e.list),GTK_SELECTION_SINGLE);gtk_container_add(GTK_CONTAINER(scroll),e.list);gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),GTK_POLICY_NEVER,GTK_POLICY_AUTOMATIC);gtk_box_pack_start(GTK_BOX(side),scroll,TRUE,TRUE,0);gtk_box_pack_start(GTK_BOX(shell),side,FALSE,FALSE,0);
+ e.search=gtk_search_entry_new();gtk_widget_set_name(e.search,"studio-search");gtk_entry_set_placeholder_text(GTK_ENTRY(e.search),"Find a setting");gtk_box_pack_start(GTK_BOX(side),e.search,FALSE,FALSE,0);
+ e.list=gtk_list_box_new();gtk_widget_set_name(e.list,"studio-nav");gtk_list_box_set_selection_mode(GTK_LIST_BOX(e.list),GTK_SELECTION_SINGLE);GtkWidget *no_results=editor_label("No matching settings. Try another term.");gtk_widget_set_margin_top(no_results,12);gtk_list_box_set_placeholder(GTK_LIST_BOX(e.list),no_results);gtk_container_add(GTK_CONTAINER(scroll),e.list);gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),GTK_POLICY_NEVER,GTK_POLICY_AUTOMATIC);gtk_box_pack_start(GTK_BOX(side),scroll,TRUE,TRUE,0);gtk_box_pack_start(GTK_BOX(shell),side,FALSE,FALSE,0);
  GtkWidget *main=gtk_box_new(GTK_ORIENTATION_VERTICAL,7);gtk_widget_set_name(main,"studio-content");gtk_box_pack_start(GTK_BOX(shell),main,TRUE,TRUE,0);
  e.studio_subtitle=editor_label("IDENTITY");gtk_widget_set_name(e.studio_subtitle,"studio-subtitle");gtk_box_pack_start(GTK_BOX(main),e.studio_subtitle,FALSE,FALSE,0);
  e.studio_title=editor_label("Entire Browser");gtk_widget_set_name(e.studio_title,"studio-title");gtk_box_pack_start(GTK_BOX(main),e.studio_title,FALSE,FALSE,0);
@@ -1311,7 +1311,7 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
  editor_action_add(pages[4],e.dialog,"Reopen last closed tab",110,!private_mode&&closed_tab_count>0);
  editor_action_add(pages[4],e.dialog,"Find an open tab",111,TRUE);
  GtkWidget *themes=gtk_box_new(GTK_ORIENTATION_VERTICAL,10);gtk_container_set_border_width(GTK_CONTAINER(themes),10);
- GtkWidget *theme_heading=editor_label("Appearance palettes");gtk_widget_set_name(theme_heading,"settings-heading");gtk_box_pack_start(GTK_BOX(themes),theme_heading,FALSE,FALSE,0);
+ GtkWidget *theme_heading=editor_label("Appearance palettes");gtk_style_context_add_class(gtk_widget_get_style_context(theme_heading),"studio-section");gtk_box_pack_start(GTK_BOX(themes),theme_heading,FALSE,FALSE,0);
  gtk_box_pack_start(GTK_BOX(themes),editor_label("Change colors without resetting dimensions, tab behavior or browser preferences. Fine-tune every element afterwards."),FALSE,FALSE,0);
  const char *theme_names[]={"Original Aether","Obsidian","Deep Ocean","Emerald","Nebula"};
  const char *swatches[]={"#392b52","#303034","#21455C","#285443","#503363"};
@@ -1338,7 +1338,7 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
  gtk_widget_set_sensitive(e.profile_load,FALSE);gtk_widget_set_sensitive(e.profile_delete,FALSE);
  gtk_stack_add_named(GTK_STACK(e.stack),themes,"themes");
  GtkWidget *whole=gtk_box_new(GTK_ORIENTATION_VERTICAL,12);gtk_container_set_border_width(GTK_CONTAINER(whole),10);
- GtkWidget *whole_heading=editor_label("Entire Browser");gtk_widget_set_name(whole_heading,"settings-heading");gtk_box_pack_start(GTK_BOX(whole),whole_heading,FALSE,FALSE,0);
+ GtkWidget *whole_heading=editor_label("Entire Browser");gtk_style_context_add_class(gtk_widget_get_style_context(whole_heading),"studio-section");gtk_box_pack_start(GTK_BOX(whole),whole_heading,FALSE,FALSE,0);
  gtk_box_pack_start(GTK_BOX(whole),editor_label("Choose a complete visual identity. Preview layout, artwork and colors together, then fine-tune any element. Browsing and privacy preferences stay yours."),FALSE,FALSE,0);
  GtkWidget *gallery=gtk_grid_new();gtk_grid_set_column_spacing(GTK_GRID(gallery),8);gtk_grid_set_row_spacing(GTK_GRID(gallery),8);gtk_grid_set_column_homogeneous(GTK_GRID(gallery),TRUE);
  for(unsigned i=0;i<G_N_ELEMENTS(whole_presets);i++){
@@ -1349,7 +1349,7 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
  }
  gtk_box_pack_start(GTK_BOX(whole),gallery,FALSE,FALSE,0);gtk_stack_add_named(GTK_STACK(e.stack),whole,"whole");
  GtkWidget *chunks=gtk_box_new(GTK_ORIENTATION_VERTICAL,9);gtk_container_set_border_width(GTK_CONTAINER(chunks),10);
- GtkWidget *chunks_title=editor_label("Build Your Browser");gtk_widget_set_name(chunks_title,"settings-heading");gtk_box_pack_start(GTK_BOX(chunks),chunks_title,FALSE,FALSE,0);
+ GtkWidget *chunks_title=editor_label("Build Your Browser");gtk_style_context_add_class(gtk_widget_get_style_context(chunks_title),"studio-section");gtk_box_pack_start(GTK_BOX(chunks),chunks_title,FALSE,FALSE,0);
  gtk_box_pack_start(GTK_BOX(chunks),editor_label("Mix independent pieces. Cosmic tabs and Void colors can coexist. The current browser previews your draft live. Matching labels show the first preset with identical values, not a locked dependency."),FALSE,FALSE,0);
  e.chunk_preview=gtk_drawing_area_new();gtk_widget_set_size_request(e.chunk_preview,260,130);g_signal_connect(e.chunk_preview,"draw",G_CALLBACK(mixed_thumbnail),NULL);gtk_box_pack_start(GTK_BOX(chunks),e.chunk_preview,FALSE,FALSE,0);
  e.chunk_summary=editor_label("");gtk_box_pack_start(GTK_BOX(chunks),e.chunk_summary,FALSE,FALSE,0);
@@ -1888,6 +1888,27 @@ static GtkWidget *test_find_preset(GtkWidget *w){
  for(GList *it=children;it&&!found;it=it->next)found=test_find_preset(it->data);
  g_list_free(children);return found;
 }
+static GtkWidget *test_named_widget(GtkWidget *w,const char *name){
+ if(!strcmp(gtk_widget_get_name(w),name))return w;
+ if(!GTK_IS_CONTAINER(w))return NULL;
+ GList *children=gtk_container_get_children(GTK_CONTAINER(w));GtkWidget *found=NULL;
+ for(GList *it=children;it&&!found;it=it->next)found=test_named_widget(it->data,name);
+ g_list_free(children);return found;
+}
+static gboolean test_studio_navigation(gpointer data){
+ gboolean *done=data;GList *windows=gtk_window_list_toplevels();
+ for(GList *it=windows;it;it=it->next){
+  GtkWidget *w=it->data;if(!GTK_IS_DIALOG(w)||strcmp(gtk_widget_get_name(w),"aether-settings"))continue;
+  GtkWidget *search=test_named_widget(w,"studio-search"),*title=test_named_widget(w,"studio-title"),*state=test_named_widget(w,"studio-state"),*nav=test_named_widget(w,"studio-nav"),*preview=test_named_widget(w,"studio-preview");
+  assert(search&&title&&state&&nav&&preview);
+  assert(!strcmp(gtk_label_get_text(GTK_LABEL(title)),"Entire Browser")&&gtk_widget_get_visible(preview));
+  GtkListBoxRow *first=gtk_list_box_get_row_at_index(GTK_LIST_BOX(nav),0);assert(first&&gtk_list_box_row_get_header(first));
+  gtk_entry_set_text(GTK_ENTRY(search),"javascript");assert(!strcmp(gtk_label_get_text(GTK_LABEL(title)),"Privacy & downloads")&&!gtk_widget_get_visible(preview));
+  gtk_entry_set_text(GTK_ENTRY(search),"");gtk_list_box_select_row(GTK_LIST_BOX(nav),first);assert(gtk_widget_get_visible(preview));
+  *done=TRUE;gtk_dialog_response(GTK_DIALOG(w),GTK_RESPONSE_CANCEL);break;
+ }
+ g_list_free(windows);return G_SOURCE_REMOVE;
+}
 static gboolean test_dirty_exit(gpointer data){
  DraftGuardTest *t=data;assert(++t->ticks<200);
  GtkWidget *editor=NULL,*prompt=NULL;GList *windows=gtk_window_list_toplevels();
@@ -1899,6 +1920,7 @@ static gboolean test_dirty_exit(gpointer data){
  g_list_free(windows);
  if(t->step==0&&editor&&!prompt){
   GtkWidget *preset=test_find_preset(editor);assert(preset);gtk_button_clicked(GTK_BUTTON(preset));
+  GtkWidget *state=test_named_widget(editor,"studio-state");assert(state&&strstr(gtk_label_get_text(GTK_LABEL(state)),"Unsaved changes"));
   gtk_dialog_response(GTK_DIALOG(editor),GTK_RESPONSE_DELETE_EVENT);t->step++;
  }else if(t->step==1&&prompt){gtk_dialog_response(GTK_DIALOG(prompt),GTK_RESPONSE_CANCEL);t->step++;}
  else if(t->step==2&&editor&&!prompt){
@@ -1923,6 +1945,7 @@ static gboolean ui_test(gpointer d){(void)d;
  chrome_apply((ChromeLayout){1,50,50});Tab *ct=active();int cw=0,ch=0;gtk_widget_get_size_request(ct->tab_box,&cw,&ch);assert(cw==50&&ch==50&&!gtk_widget_get_visible(ct->label));
  settings_state=settings_defaults();chrome_apply(settings_state.tab);gtk_widget_get_size_request(ct->tab_box,&cw,&ch);assert(cw==132&&ch==26&&gtk_widget_get_visible(ct->label));assert(tab_width_for(500,1,132,48,2)==132);assert(tab_width_for(500,10,132,48,2)==48);assert(tab_width_for(500,10,50,80,2)==50);assert(!gtk_widget_get_visible(settings_tools));assert(valid_hex("#102030")&&!valid_hex("#abc")&&!valid_hex("#zzzzzz"));puts("PASS tab dimension validation, compact defaults, hidden tools and color bounds");
  gboolean dialog_found=FALSE;g_idle_add(cancel_test_settings,&dialog_found);chrome_edit(NULL,NULL);assert(dialog_found&&settings_state.tab.width==132);puts("PASS actual Settings dialog opens and cancels without changing preferences");
+ gboolean studio_done=FALSE;g_idle_add(test_studio_navigation,&studio_done);chrome_edit(NULL,NULL);assert(studio_done&&settings_state.tab.width==132);puts("PASS grouped Studio navigation, search, live preview visibility and clean exit");
  assert(!settings_state.prefs[P_PALETTE]&&!settings_state.prefs[P_STOP]&&!settings_state.prefs[P_GO]);assert(!gtk_widget_get_visible(settings_stop)&&!gtk_widget_get_visible(settings_go));
  char search_result[URL_MAX];int search_alias=0;int previous_search=browser_prefs[P_SEARCH];
  for(int p=0;p<4;p++){static const char *const domains[]={"https://duckduckgo.com/","https://www.google.com/","https://www.bing.com/","https://search.brave.com/"};browser_prefs[P_SEARCH]=p;assert(resolve_browser_input("?aether test",search_result,sizeof search_result,&search_alias));assert(g_str_has_prefix(search_result,domains[p]));assert(resolve_browser_input("https://example.org/",search_result,sizeof search_result,&search_alias));assert(!strcmp(search_result,"https://example.org/"));}
