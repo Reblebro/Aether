@@ -747,26 +747,26 @@ static void chrome_apply(ChromeLayout v){
  g_string_append_printf(css,"#aether-settings {background-color:%s;color:%s;} #aether-settings label {color:%s;} #aether-settings list {background-color:%s;} #aether-settings row:selected {background-color:%s;} #aether-settings entry,#aether-settings spinbutton,#aether-settings button,#aether-settings combobox button {background-image:none;background-color:%s;color:%s;border:1px solid %s;border-radius:%dpx;box-shadow:none;} #aether-settings button:hover {background-color:%s;} #aether-settings #settings-heading {font-size:18px;font-weight:bold;} #workspace {background-color:%s;}",
  root->bg,root->fg,root->fg,panel->bg,a->bg,button_style->bg,button_style->fg,button_style->border,button_style->radius,a->bg,root->bg);
  g_string_append_printf(css,
- "#aether-settings #studio-header {background-image:none;background-color:%s;border:0;box-shadow:inset 0 -1px 0 %s;padding:6px 12px;min-height:34px;} "
+ "#aether-settings #studio-header {background-image:none;background-color:%s;border:0;box-shadow:inset 0 -1px 0 %s;padding:3px 12px;min-height:28px;} "
  "#aether-settings #studio-brand {font-size:13px;font-weight:bold;color:%s;} "
- "#aether-settings #studio-sidebar {background-color:%s;border-radius:12px;padding:8px;} "
+ "#aether-settings #studio-sidebar {background-color:%s;border-radius:12px;padding:6px;} "
  "#aether-settings #studio-sidebar list {background-color:transparent;} "
  "#aether-settings #studio-sidebar row {border-radius:8px;padding:1px 3px;} "
  "#aether-settings #studio-sidebar row:hover {background-color:%s;} "
  "#aether-settings #studio-sidebar row:selected {background-color:%s;box-shadow:inset 3px 0 0 %s;} "
- "#aether-settings .studio-group {font-size:10px;font-weight:bold;color:%s;padding:12px 6px 5px;} "
- "#aether-settings #studio-title {font-size:23px;font-weight:bold;color:%s;} "
- "#aether-settings #studio-subtitle {font-size:11px;color:%s;} "
+ "#aether-settings .studio-group {font-size:10px;font-weight:bold;color:alpha(%s,0.68);padding:10px 6px 4px;} "
+ "#aether-settings #studio-title {font-size:25px;font-weight:bold;color:%s;} "
+ "#aether-settings #studio-subtitle {font-size:10px;font-weight:bold;color:alpha(%s,0.68);} "
  "#aether-settings #studio-content {background-color:%s;border-radius:12px;padding:8px;} "
  "#aether-settings .studio-row {padding:7px 5px;border-bottom:1px solid alpha(%s,0.24);} "
  "#aether-settings .studio-section {font-size:12px;font-weight:bold;color:%s;padding-top:8px;} "
- "#aether-settings .studio-tile {padding:5px;border-radius:12px;} "
+ "#aether-settings .studio-tile {padding:4px;border-radius:11px;} #aether-settings .studio-tile label {font-weight:normal;} #aether-settings .studio-tile .studio-card-title {font-size:13px;font-weight:bold;} #aether-settings .studio-tile .studio-card-desc {font-size:11px;font-weight:normal;} "
  "#aether-settings .studio-tile:hover {box-shadow:inset 0 0 0 2px %s;} "
  "#aether-settings #studio-preview {border-radius:8px;} "
- "#aether-settings #studio-footer {padding:9px 4px;border-top:1px solid alpha(%s,0.4);} "
- "#aether-settings #studio-state {font-weight:bold;color:%s;} "
+ "#aether-settings #studio-footer {padding:7px 2px 2px;border-top:1px solid alpha(%s,0.4);} "
+ "#aether-settings #studio-state {font-size:11px;font-weight:normal;color:%s;} "
  "#aether-settings #studio-state.studio-dirty {color:%s;} "
- "#aether-settings #studio-save {background-color:%s;color:%s;font-weight:bold;padding:6px 12px;} "
+ "#aether-settings #studio-save {background-color:%s;color:%s;font-weight:bold;padding:5px 10px;} #aether-settings #studio-reset,#aether-settings #studio-cancel {background-image:none;background-color:transparent;border:0;box-shadow:none;font-weight:normal;} "
  "#aether-settings check {background-image:none;background-color:%s;border:1px solid %s;border-radius:4px;min-width:14px;min-height:14px;} "
  "#aether-settings check:checked {background-color:%s;color:%s;} "
  "#aether-settings entry:focus,#aether-settings button:focus,#aether-settings spinbutton:focus {box-shadow:inset 0 0 0 1px %s;} ",
@@ -1100,37 +1100,67 @@ static int chunk_match(const SettingsState *v,int chunk){
 static void apply_named_chunk(SettingsState *v,int chunk,int preset){
  SettingsState source=settings_defaults();if(preset>=0)make_whole_preset(&source,preset);apply_chunk(v,&source,chunk);
 }
-static gboolean whole_thumbnail(GtkWidget *w,cairo_t *cr,gpointer data){
- int index=GPOINTER_TO_INT(data);const WholePreset *p=&whole_presets[index];
- double width=gtk_widget_get_allocated_width(w),height=gtk_widget_get_allocated_height(w);
- cairo_save(cr);cairo_scale(cr,width/240,height/112);
- scene_color(cr,p->colors[0],1);cairo_paint(cr);
- scene_color(cr,p->colors[1],1);cairo_rectangle(cr,5,5,230,102);cairo_fill(cr);
- double tx=10,ty=p->position==3?88:10,tw=p->width==50?16:48;
- if(p->position==1||p->position==2){tx=p->position==1?10:212;ty=10;tw=18;}
- for(int j=0;j<3;j++){scene_color(cr,p->colors[j==0?2:0],1);cairo_rectangle(cr,tx+((p->position==0||p->position==3)?j*(tw+3):0),ty+((p->position==1||p->position==2)?j*20:0),tw,16);cairo_fill(cr);}
- scene_color(cr,p->colors[0],1);cairo_rectangle(cr,35,p->position==0?30:10,165,13);cairo_fill(cr);
- scene_color(cr,p->colors[2],1);cairo_rectangle(cr,58,49,124,31);cairo_fill(cr);
- scene_color(cr,p->colors[4],.8);cairo_rectangle(cr,70,58,60,3);cairo_rectangle(cr,70,65,40,2);cairo_fill(cr);
- if(p->scene!=1){scene_color(cr,p->colors[4],.8);cairo_arc(cr,157,64,9,0,6.2831853);cairo_stroke(cr);}
- cairo_restore(cr);return FALSE;
-}
 static void preview_round_rect(cairo_t *cr,double x,double y,double w,double h,double radius){
  double r=MIN(radius,MIN(w,h)/2);if(r<=0){cairo_rectangle(cr,x,y,w,h);return;}
  cairo_new_sub_path(cr);cairo_arc(cr,x+w-r,y+r,r,-1.5707963,0);cairo_arc(cr,x+w-r,y+h-r,r,0,1.5707963);cairo_arc(cr,x+r,y+h-r,r,1.5707963,3.1415927);cairo_arc(cr,x+r,y+r,r,3.1415927,4.712389);cairo_close_path(cr);
 }
+static void preview_fill(cairo_t *cr,double x,double y,double w,double h,double radius,const char *color,double alpha){
+ preview_round_rect(cr,x,y,w,h,radius);scene_color(cr,color,alpha);cairo_fill(cr);
+}
+static void preview_text(cairo_t *cr,double x,double y,const char *value,const char *color,double size,gboolean bold){
+ scene_color(cr,color,1);cairo_select_font_face(cr,"Sans",CAIRO_FONT_SLANT_NORMAL,bold?CAIRO_FONT_WEIGHT_BOLD:CAIRO_FONT_WEIGHT_NORMAL);cairo_set_font_size(cr,size);cairo_move_to(cr,x,y);cairo_show_text(cr,value);
+}
+/* One painter for both the preset cards and the current browser. Coordinates
+ * are logical units; the artwork is letterboxed, never stretched. */
+static void paint_studio_browser(cairo_t *cr,double w,double h,const SettingsState *s,gboolean compact){
+ const ElementStyle *root=&s->style[E_ROOT],*header=&s->style[E_HEADER],*tab=&s->style[E_TAB],*active=&s->style[E_ACTIVE],*address_style=&s->style[E_ADDR],*panel=&s->style[E_PANEL];
+ double scale=MIN(w/360.,h/150.);
+ scene_color(cr,root->bg,1);cairo_paint(cr);
+ if(scale<=0)return;
+ cairo_save(cr);cairo_translate(cr,(w-360*scale)/2,(h-150*scale)/2);cairo_scale(cr,scale,scale);
+ preview_round_rect(cr,2,2,356,146,9);cairo_clip(cr);
+ preview_fill(cr,2,2,356,146,9,root->bg,1);
+ if(s->prefs[P_SCENE]!=1){
+  GdkRGBA c;gdk_rgba_parse(&c,active->border);cairo_pattern_t *glow=cairo_pattern_create_radial(246,102,1,246,102,125);
+  cairo_pattern_add_color_stop_rgba(glow,0,c.red,c.green,c.blue,.22);cairo_pattern_add_color_stop_rgba(glow,1,c.red,c.green,c.blue,0);cairo_set_source(cr,glow);cairo_paint(cr);cairo_pattern_destroy(glow);
+  scene_color(cr,active->border,.28);
+  if(s->prefs[P_SCENE]==3){cairo_set_line_width(cr,.5);for(int i=0;i<18;i++){cairo_move_to(cr,i*24-50,50);cairo_line_to(cr,i*24,148);}cairo_stroke(cr);}
+  else{for(int i=0;i<36;i++){cairo_arc(cr,8+(i*79)%344,54+(i*47)%90,i%7==0?.85:.35,0,6.2831853);cairo_fill(cr);}}
+ }
+ preview_fill(cr,2,2,356,14,0,header->bg,1);
+ preview_text(cr,12,12,"A E T H E R",header->fg,6.5,TRUE);
+ for(int i=0;i<3;i++)preview_fill(cr,327+i*8,7,4,4,2,header->fg,.6);
+ preview_fill(cr,8,20,344,15,4,header->bg,1);
+ for(int i=0;i<3;i++)preview_fill(cr,13+i*11,25,5,5,2,address_style->fg,.55);
+ preview_fill(cr,48,22,300,11,address_style->radius*.4,address_style->bg,1);
+ preview_round_rect(cr,48,22,300,11,address_style->radius*.4);scene_color(cr,address_style->border,.55);cairo_set_line_width(cr,.6);cairo_stroke(cr);
+ preview_text(cr,55,30,"Search or enter an address",address_style->fg,5.8,FALSE);
+ double tw=CLAMP(s->tab.width*.44,19,93),th=CLAMP(s->tab.height*.48,10,22);int pos=s->position;
+ if(pos==1||pos==2)tw=CLAMP(tw,22,66);
+ for(int j=0;j<3;j++){
+  double x=pos==1?8:pos==2?352-tw:8+j*(tw+3),y=pos==3?142-th:39+((pos==1||pos==2)?j*(th+3):0);
+  const ElementStyle *a=j?tab:active;double rad=MIN(a->radius*.45,th/2);
+  preview_fill(cr,x,y,tw,th,rad,a->bg,1);
+  if(a->border_width){preview_round_rect(cr,x,y,tw,th,rad);scene_color(cr,a->border,j?.38:.95);cairo_set_line_width(cr,CLAMP(a->border_width*.45,.5,1.5));cairo_stroke(cr);}
+  preview_fill(cr,x+5,y+th/2-1.6,3.2,3.2,1.6,a->fg,.85);
+  if(s->titles&&tw>36)preview_text(cr,x+11,y+th/2+2,j==0?"Home":j==1?"Explore":"New tab",a->fg,6,FALSE);
+ }
+ double left=pos==1?tw+15:12,right=pos==2?345-tw:348,mid=(left+right)/2;
+ double pw=MIN(154.,right-left-8),px=mid-pw/2,py=pos==3?65:78;
+ preview_fill(cr,px,py,pw,48,MIN(panel->radius*.5,12),panel->bg,panel->alpha/100.);
+ if(panel->border_width){preview_round_rect(cr,px,py,pw,48,MIN(panel->radius*.5,12));scene_color(cr,panel->border,.55);cairo_set_line_width(cr,.6);cairo_stroke(cr);}
+ preview_text(cr,px+11,py+12,"A E T H E R",s->style[E_BRAND].fg,6,TRUE);
+ preview_text(cr,px+11,py+25,"Beyond the horizon.",s->style[E_HERO].fg,compact?8.5:10,TRUE);
+ preview_fill(cr,px+11,py+32,pw*.42,7,3,active->bg,1);
+ preview_fill(cr,px+15+pw*.42,py+32,pw*.36,7,3,active->bg,.7);
+ cairo_restore(cr);
+}
+static gboolean whole_thumbnail(GtkWidget *w,cairo_t *cr,gpointer data){
+ SettingsState v=settings_defaults();make_whole_preset(&v,GPOINTER_TO_INT(data));
+ paint_studio_browser(cr,gtk_widget_get_allocated_width(w),gtk_widget_get_allocated_height(w),&v,TRUE);return FALSE;
+}
 static gboolean mixed_thumbnail(GtkWidget *w,cairo_t *cr,gpointer unused){
- (void)unused;SettingsState *s=&settings_state;double width=gtk_widget_get_allocated_width(w),height=gtk_widget_get_allocated_height(w);
- cairo_save(cr);cairo_scale(cr,width/360,height/150);scene_color(cr,s->style[E_ROOT].bg,1);cairo_paint(cr);
- scene_color(cr,s->style[E_HEADER].bg,1);cairo_rectangle(cr,0,0,360,16);cairo_fill(cr);
- scene_color(cr,s->style[E_ADDR].bg,1);cairo_rectangle(cr,38,20,312,16);cairo_fill(cr);
- scene_color(cr,s->style[E_ADDR].border,.9);cairo_rectangle(cr,38,20,312,16);cairo_stroke(cr);
- double tw=CLAMP(s->tab.width*.45,18,108),th=CLAMP(s->tab.height*.65,12,42);int pos=s->position;
- for(int j=0;j<3;j++){double x=pos==1?4:pos==2?360-tw-4:4+j*(tw+3),y=pos==3?150-th-4:40+((pos==1||pos==2)?j*(th+3):0);ElementStyle *a=&s->style[j?E_TAB:E_ACTIVE];scene_color(cr,a->bg,1);preview_round_rect(cr,x,y,tw,th,a->radius*.55);cairo_fill(cr);if(a->border_width){scene_color(cr,a->border,1);preview_round_rect(cr,x,y,tw,th,a->radius*.55);cairo_stroke(cr);}}
- scene_color(cr,s->style[E_PANEL].bg,.95);preview_round_rect(cr,125,76,110,45,s->style[E_PANEL].radius*.5);cairo_fill(cr);
- scene_color(cr,s->style[E_HERO].fg,1);cairo_select_font_face(cr,"Sans",CAIRO_FONT_SLANT_NORMAL,CAIRO_FONT_WEIGHT_NORMAL);cairo_set_font_size(cr,12);cairo_move_to(cr,136,96);cairo_show_text(cr,"A E T H E R");
- if(s->prefs[P_SCENE]!=1){scene_color(cr,s->style[E_ACTIVE].border,.8);cairo_arc(cr,216,108,5,0,6.2831853);cairo_stroke(cr);}
- cairo_restore(cr);return FALSE;
+ (void)unused;paint_studio_browser(cr,gtk_widget_get_allocated_width(w),gtk_widget_get_allocated_height(w),&settings_state,FALSE);return FALSE;
 }
 static void editor_chunk_sync(SettingsEditor *e){
  if(!e->chunk_preview||e->category!=CAT_CHUNKS)return;
@@ -1224,7 +1254,7 @@ static void flush_editor_inputs(SettingsEditor *e){
 static void chrome_edit(GtkWidget *widget,gpointer data){
  (void)widget;(void)data;SettingsState before=settings_state;SettingsEditor e={0};e.selected=-1;e.baseline=&before;
  e.dialog=gtk_dialog_new_with_buttons("Aether · Settings",GTK_WINDOW(window),GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Reset all",GTK_RESPONSE_REJECT,"Cancel",GTK_RESPONSE_CANCEL,"Apply",GTK_RESPONSE_APPLY,"Save & close",GTK_RESPONSE_ACCEPT,NULL);
- gtk_widget_set_name(e.dialog,"aether-settings");gtk_window_set_default_size(GTK_WINDOW(e.dialog),820,570);
+ gtk_widget_set_name(e.dialog,"aether-settings");gtk_window_set_default_size(GTK_WINDOW(e.dialog),850,600);
  GtkWidget *studio_header=gtk_header_bar_new();gtk_widget_set_name(studio_header,"studio-header");gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(studio_header),TRUE);gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(studio_header),FALSE);
  GtkWidget *brand=gtk_label_new("✧  A E T H E R    /    S T U D I O");gtk_widget_set_name(brand,"studio-brand");gtk_header_bar_set_custom_title(GTK_HEADER_BAR(studio_header),brand);gtk_window_set_titlebar(GTK_WINDOW(e.dialog),studio_header);
  gtk_widget_set_name(gtk_dialog_get_widget_for_response(GTK_DIALOG(e.dialog),GTK_RESPONSE_ACCEPT),"studio-save");
@@ -1232,14 +1262,16 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
  GtkWidget *content=gtk_dialog_get_content_area(GTK_DIALOG(e.dialog)),*shell=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,12);
  gtk_container_set_border_width(GTK_CONTAINER(content),9);gtk_box_pack_start(GTK_BOX(content),shell,TRUE,TRUE,0);
  GtkWidget *footer=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,8);gtk_widget_set_name(footer,"studio-footer");e.studio_state=editor_label("");gtk_widget_set_name(e.studio_state,"studio-state");gtk_box_pack_start(GTK_BOX(footer),e.studio_state,TRUE,TRUE,0);
- GtkWidget *footer_note=gtk_label_new("LOCAL  ·  LIVE PREVIEW");gtk_box_pack_end(GTK_BOX(footer),footer_note,FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(content),footer,FALSE,FALSE,0);
- GtkWidget *side=gtk_box_new(GTK_ORIENTATION_VERTICAL,6),*scroll=gtk_scrolled_window_new(NULL,NULL);gtk_widget_set_size_request(side,204,-1);gtk_widget_set_name(side,"studio-sidebar");
+ GtkWidget *reset_action=gtk_dialog_get_widget_for_response(GTK_DIALOG(e.dialog),GTK_RESPONSE_REJECT),*cancel_action=gtk_dialog_get_widget_for_response(GTK_DIALOG(e.dialog),GTK_RESPONSE_CANCEL);
+ gtk_widget_set_name(reset_action,"studio-reset");gtk_widget_set_name(cancel_action,"studio-cancel");
+ gtk_box_pack_start(GTK_BOX(content),footer,FALSE,FALSE,0);
+ GtkWidget *side=gtk_box_new(GTK_ORIENTATION_VERTICAL,6),*scroll=gtk_scrolled_window_new(NULL,NULL);gtk_widget_set_size_request(side,184,-1);gtk_widget_set_name(side,"studio-sidebar");
  e.search=gtk_search_entry_new();gtk_widget_set_name(e.search,"studio-search");gtk_entry_set_placeholder_text(GTK_ENTRY(e.search),"Find a setting");gtk_box_pack_start(GTK_BOX(side),e.search,FALSE,FALSE,0);
  e.list=gtk_list_box_new();gtk_widget_set_name(e.list,"studio-nav");gtk_list_box_set_selection_mode(GTK_LIST_BOX(e.list),GTK_SELECTION_SINGLE);GtkWidget *no_results=editor_label("No matching settings. Try another term.");gtk_widget_set_margin_top(no_results,12);gtk_list_box_set_placeholder(GTK_LIST_BOX(e.list),no_results);gtk_container_add(GTK_CONTAINER(scroll),e.list);gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),GTK_POLICY_NEVER,GTK_POLICY_AUTOMATIC);gtk_box_pack_start(GTK_BOX(side),scroll,TRUE,TRUE,0);gtk_box_pack_start(GTK_BOX(shell),side,FALSE,FALSE,0);
  GtkWidget *main=gtk_box_new(GTK_ORIENTATION_VERTICAL,7);gtk_widget_set_name(main,"studio-content");gtk_box_pack_start(GTK_BOX(shell),main,TRUE,TRUE,0);
  e.studio_subtitle=editor_label("IDENTITY");gtk_widget_set_name(e.studio_subtitle,"studio-subtitle");gtk_box_pack_start(GTK_BOX(main),e.studio_subtitle,FALSE,FALSE,0);
  e.studio_title=editor_label("Entire Browser");gtk_widget_set_name(e.studio_title,"studio-title");gtk_box_pack_start(GTK_BOX(main),e.studio_title,FALSE,FALSE,0);
- e.studio_preview=gtk_drawing_area_new();gtk_widget_set_name(e.studio_preview,"studio-preview");gtk_widget_set_size_request(e.studio_preview,260,84);g_signal_connect(e.studio_preview,"draw",G_CALLBACK(mixed_thumbnail),NULL);gtk_box_pack_start(GTK_BOX(main),e.studio_preview,FALSE,FALSE,0);
+ e.studio_preview=gtk_drawing_area_new();gtk_widget_set_name(e.studio_preview,"studio-preview");gtk_widget_set_size_request(e.studio_preview,260,112);g_signal_connect(e.studio_preview,"draw",G_CALLBACK(mixed_thumbnail),NULL);gtk_box_pack_start(GTK_BOX(main),e.studio_preview,FALSE,FALSE,0);
  e.stack=gtk_stack_new();gtk_stack_set_homogeneous(GTK_STACK(e.stack),FALSE);
  GtkWidget *inspector_scroll=gtk_scrolled_window_new(NULL,NULL);e.studio_scroll=inspector_scroll;gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(inspector_scroll),GTK_POLICY_NEVER,GTK_POLICY_AUTOMATIC);gtk_container_add(GTK_CONTAINER(inspector_scroll),e.stack);gtk_box_pack_start(GTK_BOX(main),inspector_scroll,TRUE,TRUE,0);
  GtkWidget *appearance=gtk_box_new(GTK_ORIENTATION_VERTICAL,8);gtk_container_set_border_width(GTK_CONTAINER(appearance),10);
@@ -1337,14 +1369,13 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
  gtk_combo_box_set_active(GTK_COMBO_BOX(e.profile_slot),0);g_signal_connect(e.profile_slot,"changed",G_CALLBACK(editor_profile_select),&e);
  gtk_widget_set_sensitive(e.profile_load,FALSE);gtk_widget_set_sensitive(e.profile_delete,FALSE);
  gtk_stack_add_named(GTK_STACK(e.stack),themes,"themes");
- GtkWidget *whole=gtk_box_new(GTK_ORIENTATION_VERTICAL,12);gtk_container_set_border_width(GTK_CONTAINER(whole),10);
- GtkWidget *whole_heading=editor_label("Entire Browser");gtk_style_context_add_class(gtk_widget_get_style_context(whole_heading),"studio-section");gtk_box_pack_start(GTK_BOX(whole),whole_heading,FALSE,FALSE,0);
- gtk_box_pack_start(GTK_BOX(whole),editor_label("Choose a complete visual identity. Preview layout, artwork and colors together, then fine-tune any element. Browsing and privacy preferences stay yours."),FALSE,FALSE,0);
+ GtkWidget *whole=gtk_box_new(GTK_ORIENTATION_VERTICAL,8);gtk_container_set_border_width(GTK_CONTAINER(whole),2);
+ gtk_box_pack_start(GTK_BOX(whole),editor_label("Choose your visual identity. Mix and fine-tune any part afterward."),FALSE,FALSE,0);
  GtkWidget *gallery=gtk_grid_new();gtk_grid_set_column_spacing(GTK_GRID(gallery),8);gtk_grid_set_row_spacing(GTK_GRID(gallery),8);gtk_grid_set_column_homogeneous(GTK_GRID(gallery),TRUE);
  for(unsigned i=0;i<G_N_ELEMENTS(whole_presets);i++){
   GtkWidget *b=gtk_button_new(),*tile=gtk_box_new(GTK_ORIENTATION_VERTICAL,5),*art=gtk_drawing_area_new();
-  gtk_container_set_border_width(GTK_CONTAINER(tile),5);gtk_widget_set_size_request(art,150,76);g_signal_connect(art,"draw",G_CALLBACK(whole_thumbnail),GINT_TO_POINTER(i));
-  gtk_box_pack_start(GTK_BOX(tile),art,FALSE,FALSE,0);GtkWidget *name=editor_label(whole_presets[i].name);gtk_box_pack_start(GTK_BOX(tile),name,FALSE,FALSE,0);GtkWidget *desc=editor_label(whole_presets[i].description);gtk_label_set_max_width_chars(GTK_LABEL(desc),24);gtk_box_pack_start(GTK_BOX(tile),desc,FALSE,FALSE,0);
+  gtk_container_set_border_width(GTK_CONTAINER(tile),4);gtk_widget_set_size_request(art,150,92);g_signal_connect(art,"draw",G_CALLBACK(whole_thumbnail),GINT_TO_POINTER(i));
+  gtk_box_pack_start(GTK_BOX(tile),art,FALSE,FALSE,0);GtkWidget *name=editor_label(whole_presets[i].name);gtk_style_context_add_class(gtk_widget_get_style_context(name),"studio-card-title");gtk_box_pack_start(GTK_BOX(tile),name,FALSE,FALSE,0);GtkWidget *desc=editor_label(whole_presets[i].description);gtk_style_context_add_class(gtk_widget_get_style_context(desc),"studio-card-desc");gtk_label_set_max_width_chars(GTK_LABEL(desc),30);gtk_box_pack_start(GTK_BOX(tile),desc,FALSE,FALSE,0);
   gtk_style_context_add_class(gtk_widget_get_style_context(b),"studio-tile");gtk_container_add(GTK_CONTAINER(b),tile);g_object_set_data(G_OBJECT(b),"whole",GINT_TO_POINTER(i));g_signal_connect(b,"clicked",G_CALLBACK(editor_whole),&e);gtk_grid_attach(GTK_GRID(gallery),b,(int)i%2,(int)i/2,1,1);
  }
  gtk_box_pack_start(GTK_BOX(whole),gallery,FALSE,FALSE,0);gtk_stack_add_named(GTK_STACK(e.stack),whole,"whole");
