@@ -387,6 +387,7 @@ static void chrome_tab(Tab *t){
  if(close){gtk_widget_set_no_show_all(close,compact);gtk_widget_set_visible(close,!compact);}
  gtk_widget_set_halign(t->indicator,compact?GTK_ALIGN_CENTER:GTK_ALIGN_FILL);
  gtk_widget_set_hexpand(t->indicator,compact);
+ gtk_box_set_child_packing(GTK_BOX(t->tab_box),t->indicator,compact,compact,0,GTK_PACK_START);
 }
 static void chrome_apply(ChromeLayout v){
  if(!chrome_valid(v))return;
