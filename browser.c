@@ -73,8 +73,9 @@ static void say(const char *s){if(strcmp(gtk_label_get_text(GTK_LABEL(status)),s
 static void tooltip_if_changed(GtkWidget *w,const char *s){const char *old=g_object_get_data(G_OBJECT(w),"aether-tooltip");if(old&&!strcmp(old,s)){if(scheduler_report)tooltip_skips++;return;}gtk_widget_set_tooltip_text(w,s);g_object_set_data_full(G_OBJECT(w),"aether-tooltip",g_strdup(s),g_free);if(scheduler_report)tooltip_changes++;}
 static void entry_if_changed(GtkWidget *w,const char *s){if(!strcmp(gtk_entry_get_text(GTK_ENTRY(w)),s)){if(scheduler_report)entry_skips++;return;}gtk_entry_set_text(GTK_ENTRY(w),s);if(scheduler_report)entry_changes++;}
 static void sensitive_if_changed(GtkWidget *w,gboolean enabled){enabled=!!enabled;if(gtk_widget_get_sensitive(w)==enabled){if(scheduler_report)sensitivity_skips++;return;}gtk_widget_set_sensitive(w,enabled);if(scheduler_report)sensitivity_changes++;}
-enum {P_SEARCH,P_ZOOM,P_DOWNLOAD,P_IMAGES,P_JS,P_PALETTE,P_FULLSCREEN,P_BLANK,P_CONFIRM,P_BACK,P_FORWARD,P_STOP,P_HOME,P_GO,P_FOCUS,P_COUNT};
-static int browser_prefs[P_COUNT]={0,100,1,1,1,0,0,0,1,1,1,0,1,0,1};
+enum {P_SEARCH,P_ZOOM,P_DOWNLOAD,P_IMAGES,P_JS,P_PALETTE,P_FULLSCREEN,P_BLANK,P_CONFIRM,P_BACK,P_FORWARD,P_STOP,P_HOME,P_GO,P_FOCUS,P_ZOOM_STEP,P_FONT_SIZE,P_MIN_FONT,P_PASTE,P_SELECT_ADDRESS,P_WINDOW_W,P_WINDOW_H,P_MAXIMIZED,P_SUBTITLE,P_CLOSE_FOCUS,P_COUNT};
+static int browser_prefs[P_COUNT]={0,100,1,1,1,0,0,0,1,1,1,0,1,0,1,10,16,0,1,1,1100,720,0,0,0};
+static char preferred_download_dir[PATH_MAX];
 static unsigned active_downloads=0;
 #ifdef AETHER_WEB_TEST
 static const char *fixture_phase;
@@ -99,7 +100,7 @@ static gboolean choose_download(void *download,const char *suggested,gpointer da
 #endif
  GtkWidget *dlg=gtk_file_chooser_dialog_new("Save download",GTK_WINDOW(window),GTK_FILE_CHOOSER_ACTION_SAVE,"Cancel",GTK_RESPONSE_CANCEL,"Save",GTK_RESPONSE_ACCEPT,NULL);
  GtkFileChooser *chooser=GTK_FILE_CHOOSER(dlg);
- const char *folder=g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
+ const char *folder=*preferred_download_dir?preferred_download_dir:g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
  if(folder)gtk_file_chooser_set_current_folder(chooser,folder);
  char *name=g_path_get_basename(suggested&&*suggested?suggested:"download");
  if(!g_utf8_validate(name,-1,NULL)||!strcmp(name,".")||!strcmp(name,"..")||strchr(name,'\\')||strchr(name,'/')){g_free(name);name=g_strdup("download");}
@@ -303,7 +304,7 @@ static int wake(Tab *t){
  GtkWidget *v=wk.view_new(wk.ctx);if(!v){say("Could not create renderer.");return 0;}
  void *settings=wk.settings(v);if(!settings){g_object_unref(g_object_ref_sink(v));say("Cannot configure renderer safely.");return 0;}
  wk.audit(settings,FALSE);wk.autoplay(settings,TRUE);
- g_object_set(G_OBJECT(settings),"auto-load-images",!!browser_prefs[P_IMAGES],"enable-javascript",!!browser_prefs[P_JS],NULL);
+ g_object_set(G_OBJECT(settings),"auto-load-images",!!browser_prefs[P_IMAGES],"enable-javascript",!!browser_prefs[P_JS],"default-font-size",(guint)browser_prefs[P_FONT_SIZE],"minimum-font-size",(guint)browser_prefs[P_MIN_FONT],NULL);
  /* Resolve policy only before a new WebKit view navigates. Never mutate a live view. */
  GParamSpec *accel=g_object_class_find_property(G_OBJECT_GET_CLASS(settings),"hardware-acceleration-policy");
  int supported=accel&&G_IS_PARAM_SPEC_ENUM(accel);
@@ -386,7 +387,7 @@ static const ElementDef element_defs[E_COUNT]={
  {"footer","Start page · Footer","#workspace-footer",ES(0,0,0,0,11,0,"#171329","#a8a3c7","#171329")}
 };
 #undef ES
-typedef struct {ChromeLayout tab;ElementStyle style[E_COUNT];int tools,position,titles,closes,count;int adaptive,min_tab,close_mode,startup,autosave,save_delay,new_position,render_mode;int prefs[P_COUNT];} SettingsState;
+typedef struct {ChromeLayout tab;ElementStyle style[E_COUNT];int tools,position,titles,closes,count;int adaptive,min_tab,close_mode,startup,autosave,save_delay,new_position,render_mode;int prefs[P_COUNT];char download_dir[PATH_MAX];} SettingsState;
 static SettingsState settings_state;
 /* Runtime session behavior changes only after settings are committed. */
 static int committed_autosave=1,committed_save_delay=1200;
@@ -420,11 +421,22 @@ static const struct {const char *key,*label;int def,lo,hi,page;} pref_defs[P_COU
  {"stop","Show Stop button",0,0,1,3},
  {"home","Show Home button",1,0,1,3},
  {"go","Show Go button",0,0,1,3},
- {"focus","Focus address bar on new tab",1,0,1,3}
+ {"focus","Focus address bar on new tab",1,0,1,3},
+ {"zoom-step","Keyboard zoom step (%)",10,5,50,0},
+ {"font-size","Default website font size",16,8,48,0},
+ {"min-font","Minimum website font size",0,0,32,0},
+ {"image-paste","Enable explicit Ctrl+Alt+V image paste",1,0,1,1},
+ {"select-address","Select address with Ctrl+L",1,0,1,3},
+ {"window-width","Startup window width (px)",1100,480,3840,2},
+ {"window-height","Startup window height (px)",720,360,2160,2},
+ {"maximized","Launch maximized",0,0,1,2},
+ {"subtitle","Show version / renderer subtitle",0,0,1,2},
+ {"close-focus","Focus after closing active tab",0,0,2,2}
 };
 static void commit_browser_prefs(void){
  int previous=browser_prefs[P_PALETTE];
  memcpy(browser_prefs,settings_state.prefs,sizeof browser_prefs);
+ g_strlcpy(preferred_download_dir,settings_state.download_dir,sizeof preferred_download_dir);
  if(previous!=browser_prefs[P_PALETTE])palette_preference_changed();
 }
 static gboolean chrome_valid(ChromeLayout v){
@@ -494,6 +506,9 @@ static void chrome_load(const char *dir){
   v->startup=get_int(k,"general","restore-on-startup",1,0,1);v->autosave=get_int(k,"general","autosave",1,0,1);v->save_delay=get_int(k,"general","save-delay",1200,250,10000);
   v->render_mode=get_int(k,"general","new-tab-renderer",0,0,3);
   for(int i=0;i<P_COUNT;i++)v->prefs[i]=get_int(k,"browser",pref_defs[i].key,pref_defs[i].def,pref_defs[i].lo,pref_defs[i].hi);
+  char *folder=g_key_file_get_string(k,"browser","download-folder",NULL);
+  if(folder&&g_path_is_absolute(folder)&&strlen(folder)<sizeof v->download_dir&&g_file_test(folder,G_FILE_TEST_IS_DIR))g_strlcpy(v->download_dir,folder,sizeof v->download_dir);
+  g_free(folder);
   for(int i=0;i<E_COUNT;i++){
    const char *g=element_defs[i].key;ElementStyle *e=&v->style[i];
    e->w=get_int(k,g,"width",e->w,0,600);e->h=get_int(k,g,"height",e->h,0,160);
@@ -516,6 +531,7 @@ static gboolean chrome_save(void){
  g_key_file_set_integer(k,"tabs-behavior","adaptive",v->adaptive);g_key_file_set_integer(k,"tabs-behavior","minimum-width",v->min_tab);g_key_file_set_integer(k,"tabs-behavior","close-mode",v->close_mode);g_key_file_set_integer(k,"tabs-behavior","new-position",v->new_position);
  g_key_file_set_integer(k,"general","restore-on-startup",v->startup);g_key_file_set_integer(k,"general","autosave",v->autosave);g_key_file_set_integer(k,"general","save-delay",v->save_delay);g_key_file_set_integer(k,"general","new-tab-renderer",v->render_mode);
  for(int i=0;i<P_COUNT;i++)g_key_file_set_integer(k,"browser",pref_defs[i].key,v->prefs[i]);
+ g_key_file_set_string(k,"browser","download-folder",v->download_dir);
  for(int i=0;i<E_COUNT;i++){
   const char *g=element_defs[i].key;ElementStyle *e=&v->style[i];
   g_key_file_set_integer(k,g,"width",e->w);g_key_file_set_integer(k,g,"height",e->h);g_key_file_set_integer(k,g,"padding",e->pad);g_key_file_set_integer(k,g,"radius",e->radius);g_key_file_set_integer(k,g,"font",e->font);g_key_file_set_integer(k,g,"spacing",e->gap);
@@ -597,7 +613,9 @@ static void chrome_apply(ChromeLayout v){
   chrome_provider=next;gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(next),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION+2);
  }else{g_warning("Settings CSS rejected: %s",error?error->message:"unknown");g_object_unref(next);}
  g_clear_error(&error);
- if(settings_header)g_object_set(settings_header,"spacing",h->gap,NULL);
+ if(settings_header){g_object_set(settings_header,"spacing",h->gap,NULL);
+  if(!private_mode){gboolean show=settings_state.prefs[P_SUBTITLE];gtk_header_bar_set_subtitle(GTK_HEADER_BAR(settings_header),show?(software_rendering?"SOFTWARE · 0.3.17":"0.3.17"):NULL);gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(settings_header),show);}
+ }
  if(settings_nav)gtk_box_set_spacing(GTK_BOX(settings_nav),settings_state.style[E_NAV].gap);
  if(settings_tools)gtk_box_set_spacing(GTK_BOX(settings_tools),settings_state.style[E_TOOLS].gap);
  if(settings_actions)gtk_box_set_spacing(GTK_BOX(settings_actions),settings_state.style[E_STRIP].gap);
@@ -607,7 +625,7 @@ static void chrome_apply(ChromeLayout v){
  gtk_notebook_set_tab_pos(GTK_NOTEBOOK(notebook),pos[settings_state.position]);
  chrome_refresh_tabs(TRUE);
 }
-typedef struct {GtkWidget *dialog,*list,*search,*stack,*heading,*spin[10],*color[3],*row[10],*layout,*tools,*titles,*closes,*count,*position,*elements,*adaptive,*minimum,*close_mode,*new_position,*startup,*autosave,*delay,*render,*density,*pref[P_COUNT],*advanced;int selected,busy,category;} SettingsEditor;
+typedef struct {GtkWidget *dialog,*list,*search,*stack,*heading,*spin[10],*color[3],*row[10],*layout,*tools,*titles,*closes,*count,*position,*elements,*adaptive,*minimum,*close_mode,*new_position,*startup,*autosave,*delay,*render,*density,*pref[P_COUNT],*advanced,*download_folder;int selected,busy,category;} SettingsEditor;
 static GtkWidget *editor_label(const char *s){
  GtkWidget *l=gtk_label_new(s);gtk_label_set_xalign(GTK_LABEL(l),0);gtk_label_set_line_wrap(GTK_LABEL(l),TRUE);return l;
 }
@@ -617,10 +635,13 @@ static GtkWidget *editor_row(GtkWidget *box,const char *title,GtkWidget *control
 }
 enum {CAT_LAYOUT=E_COUNT,CAT_BROWSER,CAT_ABOUT,CAT_GENERAL,CAT_TABS,CAT_NAV,CAT_WINDOW,CAT_TOOLS,CAT_START,CAT_WEB,CAT_PRIVACY,CAT_STARTUP,CAT_NAV_BEHAVIOR};
 static const int categories[E_COUNT]={CAT_TABS,CAT_TABS,CAT_TABS,CAT_WINDOW,CAT_NAV,CAT_NAV,CAT_TOOLS,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_TABS,CAT_TABS,CAT_TOOLS,CAT_TOOLS,CAT_WINDOW,CAT_START,CAT_START,CAT_START,CAT_WINDOW,CAT_START,CAT_START,CAT_START,CAT_START};
+static gboolean pref_is_combo(int p){return p==P_SEARCH||p==P_CLOSE_FOCUS;}
+static gboolean pref_is_spin(int p){return p==P_ZOOM||p==P_ZOOM_STEP||p==P_FONT_SIZE||p==P_MIN_FONT||p==P_WINDOW_W||p==P_WINDOW_H;}
 static void editor_sync(SettingsEditor *e){
 
  e->busy=1;int i=e->selected;
- for(int p=0;p<P_COUNT;p++){GtkWidget *w=e->pref[p];if(p==P_SEARCH)gtk_combo_box_set_active(GTK_COMBO_BOX(w),settings_state.prefs[p]);else if(p==P_ZOOM)gtk_spin_button_set_value(GTK_SPIN_BUTTON(w),settings_state.prefs[p]);else gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w),settings_state.prefs[p]);}
+ gtk_entry_set_text(GTK_ENTRY(e->download_folder),settings_state.download_dir);
+ for(int p=0;p<P_COUNT;p++){GtkWidget *w=e->pref[p];if(pref_is_combo(p))gtk_combo_box_set_active(GTK_COMBO_BOX(w),settings_state.prefs[p]);else if(pref_is_spin(p))gtk_spin_button_set_value(GTK_SPIN_BUTTON(w),settings_state.prefs[p]);else gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w),settings_state.prefs[p]);}
  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(e->tools),settings_state.tools);gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(e->titles),settings_state.titles);
  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(e->closes),settings_state.closes);gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(e->count),settings_state.count);
  gtk_combo_box_set_active(GTK_COMBO_BOX(e->position),settings_state.position);
@@ -662,11 +683,23 @@ static void editor_advanced(GtkWidget *w,gpointer data){(void)w;editor_sync(data
 static void editor_pref(GtkWidget *w,gpointer data){
  SettingsEditor *e=data;if(e->busy)return;
  int p=GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w),"pref-index"));
- int n=p==P_SEARCH?gtk_combo_box_get_active(GTK_COMBO_BOX(w)):p==P_ZOOM?gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(w)):gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w));
+ int n=pref_is_combo(p)?gtk_combo_box_get_active(GTK_COMBO_BOX(w)):pref_is_spin(p)?gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(w)):gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w));
  if(n<pref_defs[p].lo||n>pref_defs[p].hi)return;
  settings_state.prefs[p]=n;
- if(p>=P_BACK&&p<=P_GO)chrome_apply(settings_state.tab);
+ if((p>=P_BACK&&p<=P_GO)||p==P_SUBTITLE)chrome_apply(settings_state.tab);
 }
+static void editor_download_folder(GtkWidget *w,gpointer data){
+ SettingsEditor *e=data;GtkWidget *dialog=gtk_file_chooser_dialog_new("Default download folder",GTK_WINDOW(e->dialog),GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER,"Cancel",GTK_RESPONSE_CANCEL,"Choose",GTK_RESPONSE_ACCEPT,NULL);
+ (void)w;
+ if(*settings_state.download_dir)gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog),settings_state.download_dir);
+ if(gtk_dialog_run(GTK_DIALOG(dialog))==GTK_RESPONSE_ACCEPT){
+  char *path=gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+  if(path&&g_path_is_absolute(path)&&strlen(path)<sizeof settings_state.download_dir&&g_file_test(path,G_FILE_TEST_IS_DIR)){g_strlcpy(settings_state.download_dir,path,sizeof settings_state.download_dir);gtk_entry_set_text(GTK_ENTRY(e->download_folder),path);}
+  g_free(path);
+ }
+ gtk_widget_destroy(dialog);
+}
+static void editor_download_reset(GtkWidget *w,gpointer data){(void)w;SettingsEditor *e=data;settings_state.download_dir[0]=0;gtk_entry_set_text(GTK_ENTRY(e->download_folder),"");}
 static void editor_color(GtkWidget *w,gpointer data){
  SettingsEditor *e=data;if(e->busy||e->selected<0||e->selected>=E_COUNT)return;
  ElementStyle *v=&settings_state.style[e->selected];int j=GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w),"property"));GdkRGBA c;
@@ -811,11 +844,18 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
  for(int p=0;p<P_COUNT;p++){
   GtkWidget *w=NULL,*box=pages[pref_defs[p].page];const char *signal="toggled";
   if(p==P_SEARCH){const char *engines[]={"DuckDuckGo","Google","Bing","Brave Search"};w=editor_combo(engines,4);signal="changed";editor_row(box,pref_defs[p].label,w);}
-  else if(p==P_ZOOM){w=gtk_spin_button_new_with_range(50,300,5);signal="value-changed";editor_row(box,pref_defs[p].label,w);}
+  else if(p==P_CLOSE_FOCUS){const char *focus[]={"Browser default","Left neighbor","Right neighbor"};w=editor_combo(focus,3);signal="changed";editor_row(box,pref_defs[p].label,w);}
+  else if(pref_is_spin(p)){w=gtk_spin_button_new_with_range(pref_defs[p].lo,pref_defs[p].hi,1);signal="value-changed";editor_row(box,pref_defs[p].label,w);}
   else{w=gtk_check_button_new_with_label(pref_defs[p].label);gtk_box_pack_start(GTK_BOX(box),w,FALSE,FALSE,0);}
   e.pref[p]=w;g_object_set_data(G_OBJECT(w),"pref-index",GINT_TO_POINTER(p));g_signal_connect(w,signal,G_CALLBACK(editor_pref),&e);
   if(private_mode&&(p==P_DOWNLOAD||p==P_PALETTE))gtk_widget_set_sensitive(w,FALSE);
  }
+ GtkWidget *folder_box=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);e.download_folder=gtk_entry_new();gtk_editable_set_editable(GTK_EDITABLE(e.download_folder),FALSE);gtk_entry_set_placeholder_text(GTK_ENTRY(e.download_folder),"System Downloads");
+ gtk_box_pack_start(GTK_BOX(folder_box),e.download_folder,TRUE,TRUE,0);
+ GtkWidget *choose=gtk_button_new_with_label("Choose"),*clear=gtk_button_new_with_label("Reset");
+ gtk_box_pack_start(GTK_BOX(folder_box),choose,FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(folder_box),clear,FALSE,FALSE,0);
+ g_signal_connect(choose,"clicked",G_CALLBACK(editor_download_folder),&e);g_signal_connect(clear,"clicked",G_CALLBACK(editor_download_reset),&e);
+ gtk_box_pack_start(GTK_BOX(pages[1]),editor_label("Default download folder · every download still asks"),FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(pages[1]),folder_box,FALSE,FALSE,0);gtk_widget_set_sensitive(folder_box,!private_mode);
  for(int j=0;j<4;j++)gtk_box_pack_start(GTK_BOX(pages[j]),editor_label(page_notes[j]),FALSE,FALSE,4);
  GtkWidget *choices[]={e.density,e.close_mode,e.new_position,e.render};for(int j=0;j<4;j++)g_signal_connect(choices[j],"changed",G_CALLBACK(editor_behavior),&e);
  GtkWidget *toggles[]={e.adaptive,e.startup,e.autosave};for(int j=0;j<3;j++)g_signal_connect(toggles[j],"toggled",G_CALLBACK(editor_behavior),&e);
@@ -946,7 +986,12 @@ static void sleep_tab(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=active();i
  t->session=wk.session_get(t->view);release_view(t);t->dormant=1;t->failed=0;home(t);refresh(t);
 }
 static void close_specific(Tab *t){if(!t)return;if(active_downloads&&t->view){say("Wait for active downloads before closing live tabs.");return;}if(t->view&&browser_prefs[P_CONFIRM]&&!confirm("Close this live tab? Unsaved page data may be lost."))return;
- int i=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);if(i<0)return;if(t->session)wk.session_unref(t->session);release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),i);free(t);if(!gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)))new_tab(NULL,1);refresh(active());schedule_session_save();}
+ int i=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);if(i<0)return;
+ int was_active=t==active();if(t->session)wk.session_unref(t->session);release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),i);free(t);
+ int remaining=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook));
+ if(!remaining)new_tab(NULL,1);
+ else if(was_active&&browser_prefs[P_CLOSE_FOCUS])gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),CLAMP(browser_prefs[P_CLOSE_FOCUS]==1?i-1:i,0,remaining-1));
+ refresh(active());schedule_session_save();}
 static void popup_close(void *view,gpointer data){Tab *t=data;if(!t||!t->popup||t->view!=view||active_downloads)return;int n=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);if(n<0)return;release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),n);free(t);if(!gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)))new_tab(NULL,1);refresh(active());schedule_session_save();}
 static void close_tab(GtkWidget *w,gpointer d){(void)w;(void)d;close_specific(active());}
 static void tab_close_click(GtkWidget *w,gpointer data){(void)w;close_specific(data);}
@@ -1092,22 +1137,22 @@ static void paste_image(void){
  gchar *url=g_base64_encode((const guchar*)p->uri,strlen(p->uri));gchar *script=g_strdup_printf(AETHER_PASTE_CAPTURE,url,p->token);g_free(url);
  paste_trace("editor-capture");wk.evaluate(t->view,script,-1,AETHER_PASTE_WORLD,NULL,NULL,image_paste_captured,p);g_free(script);
 }
-static gboolean image_key(GtkWidget *view,GdkEventKey *event,gpointer data){(void)data;if(active()&&active()->view==view&&(event->state&(GDK_CONTROL_MASK|GDK_MOD1_MASK|GDK_SHIFT_MASK))==(GDK_CONTROL_MASK|GDK_MOD1_MASK)&&(event->keyval==GDK_KEY_v||event->keyval==GDK_KEY_V)){paste_image();return TRUE;}return FALSE;}
+static gboolean image_key(GtkWidget *view,GdkEventKey *event,gpointer data){(void)data;if(browser_prefs[P_PASTE]&&active()&&active()->view==view&&(event->state&(GDK_CONTROL_MASK|GDK_MOD1_MASK|GDK_SHIFT_MASK))==(GDK_CONTROL_MASK|GDK_MOD1_MASK)&&(event->keyval==GDK_KEY_v||event->keyval==GDK_KEY_V)){paste_image();return TRUE;}return FALSE;}
 static gboolean shortcuts(GtkWidget *w,GdkEventKey *e,gpointer d){(void)w;(void)d;
 #ifndef TEST_GTK_ABI
- if((e->state&(GDK_CONTROL_MASK|GDK_MOD1_MASK|GDK_SHIFT_MASK))==(GDK_CONTROL_MASK|GDK_MOD1_MASK)&&e->keyval==GDK_KEY_v){paste_image();return TRUE;}
+ if(browser_prefs[P_PASTE]&&(e->state&(GDK_CONTROL_MASK|GDK_MOD1_MASK|GDK_SHIFT_MASK))==(GDK_CONTROL_MASK|GDK_MOD1_MASK)&&e->keyval==GDK_KEY_v){paste_image();return TRUE;}
  #ifndef AETHER_WEB_TEST
  if(update_button&&(e->state&(GDK_CONTROL_MASK|GDK_SHIFT_MASK|GDK_MOD1_MASK))==(GDK_CONTROL_MASK|GDK_SHIFT_MASK)&&(e->keyval==GDK_KEY_u||e->keyval==GDK_KEY_U)){update_click(update_button,NULL);return TRUE;}
 #endif
  if((e->state&(GDK_CONTROL_MASK|GDK_SHIFT_MASK|GDK_MOD1_MASK))==(GDK_CONTROL_MASK|GDK_SHIFT_MASK)&&(e->keyval==GDK_KEY_s||e->keyval==GDK_KEY_S)){chrome_edit(NULL,NULL);return TRUE;}
  if(e->keyval==GDK_KEY_F11){GdkWindow *gw=gtk_widget_get_window(window);if(gw&&(gdk_window_get_state(gw)&GDK_WINDOW_STATE_FULLSCREEN))gtk_window_unfullscreen(GTK_WINDOW(window));else gtk_window_fullscreen(GTK_WINDOW(window));return TRUE;}
  if(e->state&GDK_CONTROL_MASK){Tab *t=active();if(t&&t->view&&(e->keyval==GDK_KEY_plus||e->keyval==GDK_KEY_equal||e->keyval==GDK_KEY_minus||e->keyval==GDK_KEY_0)){
-  double z=e->keyval==GDK_KEY_0?browser_prefs[P_ZOOM]/100.0:wk.zoom_get(t->view)+(e->keyval==GDK_KEY_minus?-.1:.1);if(z<.5)z=.5;if(z>3)z=3;wk.zoom_set(t->view,z);return TRUE;
+  double z=e->keyval==GDK_KEY_0?browser_prefs[P_ZOOM]/100.0:wk.zoom_get(t->view)+(e->keyval==GDK_KEY_minus?-1:1)*browser_prefs[P_ZOOM_STEP]/100.0;if(z<.5)z=.5;if(z>3)z=3;wk.zoom_set(t->view,z);return TRUE;
  }}
 #endif
  if(!(e->state&GDK_CONTROL_MASK))return FALSE;
  if(e->keyval==GDK_KEY_Tab||e->keyval==GDK_KEY_Page_Down||e->keyval==GDK_KEY_Page_Up||e->keyval==GDK_KEY_ISO_Left_Tab){int n=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),i=gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook));if(n>0){int d=(e->keyval==GDK_KEY_Page_Up||e->keyval==GDK_KEY_ISO_Left_Tab||(e->state&GDK_SHIFT_MASK))?-1:1;gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),(i+n+d)%n);}return TRUE;}
- switch(e->keyval){case GDK_KEY_l:gtk_widget_grab_focus(address);gtk_editable_select_region(GTK_EDITABLE(address),0,-1);return TRUE;case GDK_KEY_t:plus(NULL,NULL);return TRUE;case GDK_KEY_w:close_tab(NULL,NULL);return TRUE;case GDK_KEY_r:nav_action(NULL,(void*)3L);return TRUE;default:return FALSE;}}
+ switch(e->keyval){case GDK_KEY_l:gtk_widget_grab_focus(address);if(browser_prefs[P_SELECT_ADDRESS])gtk_editable_select_region(GTK_EDITABLE(address),0,-1);return TRUE;case GDK_KEY_t:plus(NULL,NULL);return TRUE;case GDK_KEY_w:close_tab(NULL,NULL);return TRUE;case GDK_KEY_r:nav_action(NULL,(void*)3L);return TRUE;default:return FALSE;}}
 #ifndef TEST_GTK_ABI
 /* Live appearance accepts only a fixed schema and three RGB colors. */
 #define LIVE_THEME_URL "https://raw.githubusercontent.com/Reblebro/Aether/main/live-theme.txt"
@@ -1324,7 +1369,7 @@ int main(int argc,char **argv){
  if(!private_mode){gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),NULL);gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(header),FALSE);}
  GtkWidget *customize=gtk_button_new_with_label("⚙");gtk_widget_set_name(customize,"settings-button");gtk_widget_set_tooltip_text(customize,"Aether Settings (Ctrl+Shift+S)");g_signal_connect(customize,"clicked",G_CALLBACK(chrome_edit),NULL);gtk_header_bar_pack_start(GTK_HEADER_BAR(header),customize);
  gtk_widget_show_all(tools);
- chrome_load(state_dir);memcpy(browser_prefs,settings_state.prefs,sizeof browser_prefs);committed_autosave=settings_state.autosave;committed_save_delay=settings_state.save_delay;chrome_apply(chrome_layout);
+ chrome_load(state_dir);memcpy(browser_prefs,settings_state.prefs,sizeof browser_prefs);g_strlcpy(preferred_download_dir,settings_state.download_dir,sizeof preferred_download_dir);gtk_window_set_default_size(GTK_WINDOW(window),browser_prefs[P_WINDOW_W],browser_prefs[P_WINDOW_H]);committed_autosave=settings_state.autosave;committed_save_delay=settings_state.save_delay;chrome_apply(chrome_layout);
  #endif
  #ifndef TEST_GTK_ABI
  g_signal_connect(notebook,"size-allocate",G_CALLBACK(chrome_size),NULL);
@@ -1347,7 +1392,7 @@ int main(int argc,char **argv){
 #endif
  gtk_widget_show_all(window);refresh(selected);gtk_widget_grab_focus(address);
 #ifndef TEST_GTK_ABI
- if(browser_prefs[P_FULLSCREEN]&&!test_mode)gtk_window_fullscreen(GTK_WINDOW(window));
+ if(!test_mode){if(browser_prefs[P_FULLSCREEN])gtk_window_fullscreen(GTK_WINDOW(window));else if(browser_prefs[P_MAXIMIZED])gtk_window_maximize(GTK_WINDOW(window));}
 #endif
  session_ready=!private_mode&&!test_mode;
  if(restored&&!initial){if(resume_after_update&&selected&&selected->dormant&&secure_web_url(selected->url)){if(wake(selected))refresh(selected);}else say("Previous tabs restored in standby; select Resume tab to load a page.");}
