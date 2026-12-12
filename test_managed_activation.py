@@ -61,8 +61,8 @@ class DisplayIsolationTests(unittest.TestCase):
         with patch.object(a.shutil,"which",side_effect=lambda n:"/usr/bin/"+n),patch.object(a,"isolated_smoke",side_effect=RuntimeError("probe failed")),patch.object(a,"smoke_on_display") as visible:
             with self.assertRaises(RuntimeError):a.smoke(Path("/tmp/candidate"))
             visible.assert_not_called()
-    def test_no_virtual_display_keeps_health_checks(self):
+    def test_no_virtual_display_refuses_visible_checks(self):
         with patch.object(a.shutil,"which",return_value=None),patch.object(a,"smoke_on_display") as visible:
-            a.smoke(Path("/tmp/candidate"))
-            visible.assert_called_once_with(Path("/tmp/candidate"))
+            with self.assertRaisesRegex(RuntimeError,"Quiet update requires"):a.smoke(Path("/tmp/candidate"))
+            visible.assert_not_called()
 if __name__=="__main__":unittest.main()
