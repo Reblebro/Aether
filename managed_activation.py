@@ -138,16 +138,16 @@ def isolated_smoke(binary, runner):
                 except ProcessLookupError:pass
                 process.wait()
 
+def quiet_display_runner():
+    runner=shutil.which("xvfb-run")
+    if runner and shutil.which("Xvfb") and shutil.which("xauth"):return runner
+    return None
+
 def smoke(binary):
     if "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" in os.environ:raise RuntimeError("sandbox override refused")
-    runner=shutil.which("xvfb-run")
-    if runner and shutil.which("Xvfb") and shutil.which("xauth"):
-        # No fallback to a visible desktop after a failed virtual-display check.
-        return isolated_smoke(binary,runner)
-    # Existing installs without the optional virtual-display packages remain
-    # updatable. Never silently skip a renderer health check.
-    print("Aether: virtual display unavailable; using desktop health checks",file=sys.stderr)
-    return smoke_on_display(binary)
+    runner=quiet_display_runner()
+    if not runner:raise RuntimeError("Quiet update requires Xvfb and xauth; no desktop health windows will be opened")
+    return isolated_smoke(binary,runner)
 
 def smoke_on_display(binary):
     if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):raise RuntimeError("graphical display required for health probe")
