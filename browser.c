@@ -64,7 +64,7 @@ static void schedule_session_save(void);
 static int engine_failed=0, test_mode=0, private_mode=0, software_rendering=0, calibrated_text=0, renderer_report=0, scheduler_report=0;
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;} Tab;
 static Tab *active(void){GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)));return p?g_object_get_data(G_OBJECT(p),"tab"):NULL;}
 static void label_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_label_get_text(GTK_LABEL(w)),s))gtk_label_set_text(GTK_LABEL(w),s);}
 static void name_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_widget_get_name(w),s))gtk_widget_set_name(w,s);}
@@ -73,9 +73,12 @@ static void say(const char *s){if(strcmp(gtk_label_get_text(GTK_LABEL(status)),s
 static void tooltip_if_changed(GtkWidget *w,const char *s){const char *old=g_object_get_data(G_OBJECT(w),"aether-tooltip");if(old&&!strcmp(old,s)){if(scheduler_report)tooltip_skips++;return;}gtk_widget_set_tooltip_text(w,s);g_object_set_data_full(G_OBJECT(w),"aether-tooltip",g_strdup(s),g_free);if(scheduler_report)tooltip_changes++;}
 static void entry_if_changed(GtkWidget *w,const char *s){if(!strcmp(gtk_entry_get_text(GTK_ENTRY(w)),s)){if(scheduler_report)entry_skips++;return;}gtk_entry_set_text(GTK_ENTRY(w),s);if(scheduler_report)entry_changes++;}
 static void sensitive_if_changed(GtkWidget *w,gboolean enabled){enabled=!!enabled;if(gtk_widget_get_sensitive(w)==enabled){if(scheduler_report)sensitivity_skips++;return;}gtk_widget_set_sensitive(w,enabled);if(scheduler_report)sensitivity_changes++;}
-enum {P_SEARCH,P_ZOOM,P_DOWNLOAD,P_IMAGES,P_JS,P_PALETTE,P_FULLSCREEN,P_BLANK,P_CONFIRM,P_BACK,P_FORWARD,P_STOP,P_HOME,P_GO,P_FOCUS,P_ZOOM_STEP,P_FONT_SIZE,P_MIN_FONT,P_PASTE,P_SELECT_ADDRESS,P_WINDOW_W,P_WINDOW_H,P_MAXIMIZED,P_SUBTITLE,P_CLOSE_FOCUS,P_COUNT};
-static int browser_prefs[P_COUNT]={0,100,1,1,1,0,0,0,1,1,1,0,1,0,1,10,16,0,1,1,1100,720,0,0,0};
+enum {P_SEARCH,P_ZOOM,P_DOWNLOAD,P_IMAGES,P_JS,P_PALETTE,P_FULLSCREEN,P_BLANK,P_CONFIRM,P_BACK,P_FORWARD,P_STOP,P_HOME,P_GO,P_FOCUS,P_ZOOM_STEP,P_FONT_SIZE,P_MIN_FONT,P_PASTE,P_SELECT_ADDRESS,P_WINDOW_W,P_WINDOW_H,P_MAXIMIZED,P_SUBTITLE,P_CLOSE_FOCUS,P_PIN_WIDTH,P_TITLE_THRESHOLD,P_CLOSE_THRESHOLD,P_TAB_MENU,P_REMEMBER_CLOSED,P_COUNT};
+static int browser_prefs[P_COUNT]={0,100,1,1,1,0,0,0,1,1,1,0,1,0,1,10,16,0,1,1,1100,720,0,0,0,38,80,80,0,1};
 static char preferred_download_dir[PATH_MAX];
+#ifndef TEST_GTK_ABI
+static char closed_tab_urls[20][URL_MAX];static unsigned closed_tab_count;
+#endif
 static unsigned active_downloads=0;
 #ifdef AETHER_WEB_TEST
 static const char *fixture_phase;
@@ -165,7 +168,7 @@ static void update_tab(Tab *t){
  if(title&&*title&&strcmp(title,t->remembered_title)&&g_utf8_validate(title,-1,NULL)){glong chars=g_utf8_strlen(title,-1);char *safe=g_utf8_substring(title,0,chars<80?chars:80);snprintf(t->remembered_title,sizeof t->remembered_title,"%s",safe);g_free(safe);while(!g_utf8_validate(t->remembered_title,-1,NULL)&&*t->remembered_title)t->remembered_title[strlen(t->remembered_title)-1]=0;}
  const char *label=t->alias&&same_public_origin(t->url)?names[t->alias]:*t->remembered_title?t->remembered_title:same_public_origin(t->url)?"Project Observatory":*t->url?t->url:"New tab";
  label_if_changed(t->label,label);
- label_if_changed(t->indicator,t->dormant?"◐":t->view?(wk.audio(t->view)?"♪":t->software?"S":t->intent==AETHER_MEDIA?"M":"●"):t->intent==AETHER_AUTO_TEXT?"A":"✧");
+ label_if_changed(t->indicator,t->view&&wk.audio(t->view)?"♪":t->pinned?"◆":t->dormant?"◐":t->view?(t->software?"S":t->intent==AETHER_MEDIA?"M":"●"):t->intent==AETHER_AUTO_TEXT?"A":"✧");
  name_if_changed(t->indicator,t->dormant?"tab-dormant":t->view?"tab-live":"tab-blank");
  tooltip_if_changed(t->tab_box,*t->url?t->url:label);
  char policy_tip[160];snprintf(policy_tip,sizeof policy_tip,"%s | effective setting: %s%s",t->intent==AETHER_AUTO_TEXT?"Calibrated text intent":t->intent==AETHER_EXPLICIT_TEXT?"Explicit text":t->intent==AETHER_MEDIA?"Media (system compositor)":"General",*t->effective?t->effective:"not initialized",t->software?"; video may stall":"");tooltip_if_changed(t->indicator,policy_tip);
@@ -393,7 +396,7 @@ static SettingsState settings_state;
 static int committed_autosave=1,committed_save_delay=1200;
 static ChromeLayout chrome_layout={1,132,30};
 static GtkCssProvider *chrome_provider;
-static GtkWidget *settings_header,*settings_nav,*settings_tools,*settings_actions,*settings_stop,*settings_home,*settings_go;
+static GtkWidget *settings_header,*settings_nav,*settings_tools,*settings_actions,*settings_stop,*settings_home,*settings_go,*settings_tab_menu;
 static int effective_tab_width=132;
 static GtkWidget *selected_tab_page;
 static char chrome_path[PATH_MAX];
@@ -406,6 +409,10 @@ static void save_tabs(GtkWidget*,gpointer);
 static void load_tabs(GtkWidget*,gpointer);
 static void refresh_live_theme(GtkWidget*,gpointer);
 static void palette_preference_changed(void);
+static void pin_current(GtkWidget*,gpointer);
+static void duplicate_current(GtkWidget*,gpointer);
+static void reopen_closed(GtkWidget*,gpointer);
+static void tab_menu_clicked(GtkWidget*,gpointer);
 static const struct {const char *key,*label;int def,lo,hi,page;} pref_defs[P_COUNT]={
  {"search","Search engine for ? queries",0,0,3,0},
  {"zoom","Default page zoom (%)",100,50,300,0},
@@ -431,12 +438,18 @@ static const struct {const char *key,*label;int def,lo,hi,page;} pref_defs[P_COU
  {"window-height","Startup window height (px)",720,360,2160,2},
  {"maximized","Launch maximized",0,0,1,2},
  {"subtitle","Show version / renderer subtitle",0,0,1,2},
- {"close-focus","Focus after closing active tab",0,0,2,2}
+ {"close-focus","Focus after closing active tab",0,0,2,2},
+ {"pinned-width","Pinned tab width (px)",38,24,160,4},
+ {"title-threshold","Hide titles below width (px)",80,32,240,4},
+ {"close-threshold","Hide close buttons below width (px)",80,32,240,4},
+ {"tab-menu","Show tab actions menu button",0,0,1,4},
+ {"remember-closed","Remember last 20 closed URLs in memory",1,0,1,4}
 };
 static void commit_browser_prefs(void){
  int previous=browser_prefs[P_PALETTE];
  memcpy(browser_prefs,settings_state.prefs,sizeof browser_prefs);
  g_strlcpy(preferred_download_dir,settings_state.download_dir,sizeof preferred_download_dir);
+ if(!browser_prefs[P_REMEMBER_CLOSED]){memset(closed_tab_urls,0,sizeof closed_tab_urls);closed_tab_count=0;}
  if(previous!=browser_prefs[P_PALETTE])palette_preference_changed();
 }
 static gboolean chrome_valid(ChromeLayout v){
@@ -551,11 +564,10 @@ static int tab_width_for(int available,int n,int preferred,int minimum,int gap){
 }
 static void chrome_tab(Tab *t){
  GtkWidget *close=g_object_get_data(G_OBJECT(t->tab_box),"chrome-close");
- int width=effective_tab_width;
- gboolean compact=chrome_layout.enabled&&width<80;
- gboolean titles=settings_state.titles&&!compact;
- gboolean closes=settings_state.closes&&!compact&&(settings_state.close_mode==0||(settings_state.close_mode==1&&t->page==selected_tab_page));
- gtk_widget_set_size_request(t->tab_box,chrome_layout.enabled?width:-1,chrome_layout.enabled?chrome_layout.height:-1);
+ int width=t->pinned?settings_state.prefs[P_PIN_WIDTH]:effective_tab_width;
+ gboolean titles=settings_state.titles&&!t->pinned&&(!chrome_layout.enabled||width>=settings_state.prefs[P_TITLE_THRESHOLD]);
+ gboolean closes=settings_state.closes&&!t->pinned&&(!chrome_layout.enabled||width>=settings_state.prefs[P_CLOSE_THRESHOLD])&&(settings_state.close_mode==0||(settings_state.close_mode==1&&t->page==selected_tab_page));
+ gtk_widget_set_size_request(t->tab_box,chrome_layout.enabled||t->pinned?width:-1,chrome_layout.enabled?chrome_layout.height:-1);
  gtk_box_set_spacing(GTK_BOX(t->tab_box),settings_state.style[E_TAB].gap);
  int chars=chrome_layout.enabled?MAX(1,(width-45)/8):19;
  gtk_label_set_width_chars(GTK_LABEL(t->label),chrome_layout.enabled?1:19);
@@ -569,7 +581,12 @@ static void chrome_refresh_tabs(gboolean force){
  int next=chrome_layout.width;
  if(settings_state.adaptive&&chrome_layout.enabled&&(settings_state.position==0||settings_state.position==3)){
   int available=gtk_widget_get_allocated_width(notebook);
-  if(available>120)next=tab_width_for(available-84,gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),next,settings_state.min_tab,settings_state.style[E_TAB].pad+settings_state.style[E_TAB].margin);
+  if(available>120){
+   int count=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),pinned=0;
+   for(int i=0;i<count;i++){Tab *t=g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i)),"tab");if(t&&t->pinned)pinned++;}
+   int gap=settings_state.style[E_TAB].pad+settings_state.style[E_TAB].margin;
+   next=tab_width_for(available-84-pinned*(settings_state.prefs[P_PIN_WIDTH]+gap),count-pinned,next,settings_state.min_tab,gap);
+  }
  }
  if(!force&&next==effective_tab_width)return;
  effective_tab_width=next;
@@ -620,7 +637,7 @@ static void chrome_apply(ChromeLayout v){
  if(settings_tools)gtk_box_set_spacing(GTK_BOX(settings_tools),settings_state.style[E_TOOLS].gap);
  if(settings_actions)gtk_box_set_spacing(GTK_BOX(settings_actions),settings_state.style[E_STRIP].gap);
  setting_visible(settings_tools,settings_state.tools);setting_visible(tab_count,settings_state.count);
- setting_visible(back_button,settings_state.prefs[P_BACK]);setting_visible(forward_button,settings_state.prefs[P_FORWARD]);setting_visible(settings_stop,settings_state.prefs[P_STOP]);setting_visible(settings_home,settings_state.prefs[P_HOME]);setting_visible(settings_go,settings_state.prefs[P_GO]);
+ setting_visible(back_button,settings_state.prefs[P_BACK]);setting_visible(forward_button,settings_state.prefs[P_FORWARD]);setting_visible(settings_stop,settings_state.prefs[P_STOP]);setting_visible(settings_home,settings_state.prefs[P_HOME]);setting_visible(settings_go,settings_state.prefs[P_GO]);setting_visible(settings_tab_menu,settings_state.prefs[P_TAB_MENU]);
  static const GtkPositionType pos[]={GTK_POS_TOP,GTK_POS_LEFT,GTK_POS_RIGHT,GTK_POS_BOTTOM};
  gtk_notebook_set_tab_pos(GTK_NOTEBOOK(notebook),pos[settings_state.position]);
  chrome_refresh_tabs(TRUE);
@@ -633,10 +650,10 @@ static GtkWidget *editor_row(GtkWidget *box,const char *title,GtkWidget *control
  GtkWidget *r=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,10),*l=editor_label(title);
  gtk_box_pack_start(GTK_BOX(r),l,TRUE,TRUE,0);gtk_box_pack_end(GTK_BOX(r),control,FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(box),r,FALSE,FALSE,0);return r;
 }
-enum {CAT_LAYOUT=E_COUNT,CAT_BROWSER,CAT_ABOUT,CAT_GENERAL,CAT_TABS,CAT_NAV,CAT_WINDOW,CAT_TOOLS,CAT_START,CAT_WEB,CAT_PRIVACY,CAT_STARTUP,CAT_NAV_BEHAVIOR};
+enum {CAT_LAYOUT=E_COUNT,CAT_BROWSER,CAT_ABOUT,CAT_GENERAL,CAT_TABS,CAT_NAV,CAT_WINDOW,CAT_TOOLS,CAT_START,CAT_WEB,CAT_PRIVACY,CAT_STARTUP,CAT_NAV_BEHAVIOR,CAT_TAB_ACTIONS,CAT_THEME};
 static const int categories[E_COUNT]={CAT_TABS,CAT_TABS,CAT_TABS,CAT_WINDOW,CAT_NAV,CAT_NAV,CAT_TOOLS,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_TABS,CAT_TABS,CAT_TOOLS,CAT_TOOLS,CAT_WINDOW,CAT_START,CAT_START,CAT_START,CAT_WINDOW,CAT_START,CAT_START,CAT_START,CAT_START};
 static gboolean pref_is_combo(int p){return p==P_SEARCH||p==P_CLOSE_FOCUS;}
-static gboolean pref_is_spin(int p){return p==P_ZOOM||p==P_ZOOM_STEP||p==P_FONT_SIZE||p==P_MIN_FONT||p==P_WINDOW_W||p==P_WINDOW_H;}
+static gboolean pref_is_spin(int p){return p==P_ZOOM||p==P_ZOOM_STEP||p==P_FONT_SIZE||p==P_MIN_FONT||p==P_WINDOW_W||p==P_WINDOW_H||p==P_PIN_WIDTH||p==P_TITLE_THRESHOLD||p==P_CLOSE_THRESHOLD;}
 static void editor_sync(SettingsEditor *e){
 
  e->busy=1;int i=e->selected;
@@ -686,7 +703,7 @@ static void editor_pref(GtkWidget *w,gpointer data){
  int n=pref_is_combo(p)?gtk_combo_box_get_active(GTK_COMBO_BOX(w)):pref_is_spin(p)?gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(w)):gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w));
  if(n<pref_defs[p].lo||n>pref_defs[p].hi)return;
  settings_state.prefs[p]=n;
- if((p>=P_BACK&&p<=P_GO)||p==P_SUBTITLE)chrome_apply(settings_state.tab);
+ if((p>=P_BACK&&p<=P_GO)||p==P_SUBTITLE||(p>=P_PIN_WIDTH&&p<=P_TAB_MENU))chrome_apply(settings_state.tab);
 }
 static void editor_download_folder(GtkWidget *w,gpointer data){
  SettingsEditor *e=data;GtkWidget *dialog=gtk_file_chooser_dialog_new("Default download folder",GTK_WINDOW(e->dialog),GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER,"Cancel",GTK_RESPONSE_CANCEL,"Choose",GTK_RESPONSE_ACCEPT,NULL);
@@ -766,7 +783,7 @@ static void editor_select(GtkListBox *list,GtkListBoxRow *row,gpointer data){
   }
   gtk_combo_box_set_active(GTK_COMBO_BOX(e->elements),0);e->busy=0;
   gtk_stack_set_visible_child_name(GTK_STACK(e->stack),"appearance");
- }else gtk_stack_set_visible_child_name(GTK_STACK(e->stack),cat==CAT_LAYOUT?"layout":cat==CAT_BROWSER?"browser":cat==CAT_GENERAL?"general":cat==CAT_WEB?"web":cat==CAT_PRIVACY?"privacy":cat==CAT_STARTUP?"startup":cat==CAT_NAV_BEHAVIOR?"navigation-behavior":"about");
+ }else gtk_stack_set_visible_child_name(GTK_STACK(e->stack),cat==CAT_LAYOUT?"layout":cat==CAT_BROWSER?"browser":cat==CAT_GENERAL?"general":cat==CAT_WEB?"web":cat==CAT_PRIVACY?"privacy":cat==CAT_STARTUP?"startup":cat==CAT_NAV_BEHAVIOR?"navigation-behavior":cat==CAT_TAB_ACTIONS?"tab-actions":cat==CAT_THEME?"themes":"about");
  editor_sync(e);
 }
 static void editor_add_item(SettingsEditor *e,int index,const char *title,const char *keywords){
@@ -781,6 +798,32 @@ static void editor_reset_element(GtkWidget *w,gpointer data){
  (void)w;SettingsEditor *e=data;int i=e->selected;if(i<0||i>=E_COUNT)return;
  settings_state.style[i]=settings_defaults().style[i];
  if(i==E_TAB)settings_state.tab=(ChromeLayout){1,132,26};
+ chrome_apply(settings_state.tab);editor_sync(e);
+}
+static void apply_theme_preset(int preset){
+ SettingsState defaults=settings_defaults();
+ static const char *const palettes[][5]={
+  {"#0B0B0D","#161619","#303034","#E5E5E8","#888891"},
+  {"#07131E","#102539","#21455C","#DCEFFC","#72B4E0"},
+  {"#0D1814","#162820","#285443","#E0F4E8","#80CAA5"},
+  {"#140E1E","#291C3A","#503363","#F0E4FF","#BD9AE0"}
+ };
+ for(int i=0;i<E_COUNT;i++){
+  ElementStyle *v=&settings_state.style[i];
+  if(preset==0){g_strlcpy(v->bg,defaults.style[i].bg,8);g_strlcpy(v->fg,defaults.style[i].fg,8);g_strlcpy(v->border,defaults.style[i].border,8);continue;}
+  const char *const *p=palettes[preset-1];
+  int role=i==E_ACTIVE||i==E_GO||i==E_LINK||i==E_CHAT?2:i==E_ROOT||i==E_HEADER||i==E_STRIP||i==E_NAV||i==E_TOOLS?0:1;
+  g_strlcpy(v->bg,p[role],8);g_strlcpy(v->fg,p[3],8);g_strlcpy(v->border,p[4],8);
+ }
+}
+static void editor_theme(GtkWidget *w,gpointer data){
+ SettingsEditor *e=data;int preset=GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w),"preset"));
+ if(preset<0||preset>4)return;
+ apply_theme_preset(preset);chrome_apply(settings_state.tab);editor_sync(e);
+}
+static void editor_reset_appearance(GtkWidget *w,gpointer data){
+ (void)w;SettingsEditor *e=data;SettingsState d=settings_defaults();
+ memcpy(settings_state.style,d.style,sizeof d.style);settings_state.tab=d.tab;
  chrome_apply(settings_state.tab);editor_sync(e);
 }
 static void chrome_edit(GtkWidget *widget,gpointer data){
@@ -836,11 +879,11 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
  gtk_widget_set_sensitive(e.startup,!private_mode);gtk_widget_set_sensitive(e.autosave,!private_mode);
  gtk_box_pack_start(GTK_BOX(general),editor_label("Session changes apply after Save. Restored tabs stay suspended. Renderer choice applies to new tabs, never to an existing live page."),FALSE,FALSE,0);
  gtk_stack_add_named(GTK_STACK(e.stack),general,"general");
- const char *page_names[]={"web","privacy","startup","navigation-behavior"};
- const char *page_titles[]={"Web content & search","Privacy, downloads & network activity","Startup & tab actions","Navigation controls"};
- const char *page_notes[]={"Search is explicit: prefix a query with ?. Default zoom applies to newly opened web views.","Changes apply after Save; existing pages keep their content settings. Private downloads remain blocked, and TLS and origin protections are unchanged.","Fullscreen applies next launch. Blank start pages apply to newly created tabs. Disabling close confirmation may discard unsaved forms.","Hide redundant buttons; the address bar, connection indicator and Settings remain available. Enter navigates, Ctrl+L focuses the address."};
- GtkWidget *pages[4];
- for(int j=0;j<4;j++){pages[j]=gtk_box_new(GTK_ORIENTATION_VERTICAL,10);gtk_container_set_border_width(GTK_CONTAINER(pages[j]),10);GtkWidget *heading=editor_label(page_titles[j]);gtk_widget_set_name(heading,"settings-heading");gtk_box_pack_start(GTK_BOX(pages[j]),heading,FALSE,FALSE,0);gtk_stack_add_named(GTK_STACK(e.stack),pages[j],page_names[j]);}
+ const char *page_names[]={"web","privacy","startup","navigation-behavior","tab-actions"};
+ const char *page_titles[]={"Web content & search","Privacy, downloads & network activity","Startup & tab actions","Navigation controls","Tab management"};
+ const char *page_notes[]={"Search is explicit: prefix a query with ?. Default zoom applies to newly opened web views.","Changes apply after Save; existing pages keep their content settings. Private downloads remain blocked, and TLS and origin protections are unchanged.","Fullscreen applies next launch. Blank start pages apply to newly created tabs. Disabling close confirmation may discard unsaved forms.","Hide redundant buttons; the address bar, connection indicator and Settings remain available. Enter navigates, Ctrl+L focuses the address.","Pin and reopen state is session-only. Reopen retains URLs in memory, not page contents or form data. Private mode never records closed URLs."};
+ GtkWidget *pages[5];
+ for(int j=0;j<5;j++){pages[j]=gtk_box_new(GTK_ORIENTATION_VERTICAL,10);gtk_container_set_border_width(GTK_CONTAINER(pages[j]),10);GtkWidget *heading=editor_label(page_titles[j]);gtk_widget_set_name(heading,"settings-heading");gtk_box_pack_start(GTK_BOX(pages[j]),heading,FALSE,FALSE,0);gtk_stack_add_named(GTK_STACK(e.stack),pages[j],page_names[j]);}
  for(int p=0;p<P_COUNT;p++){
   GtkWidget *w=NULL,*box=pages[pref_defs[p].page];const char *signal="toggled";
   if(p==P_SEARCH){const char *engines[]={"DuckDuckGo","Google","Bing","Brave Search"};w=editor_combo(engines,4);signal="changed";editor_row(box,pref_defs[p].label,w);}
@@ -848,7 +891,7 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
   else if(pref_is_spin(p)){w=gtk_spin_button_new_with_range(pref_defs[p].lo,pref_defs[p].hi,1);signal="value-changed";editor_row(box,pref_defs[p].label,w);}
   else{w=gtk_check_button_new_with_label(pref_defs[p].label);gtk_box_pack_start(GTK_BOX(box),w,FALSE,FALSE,0);}
   e.pref[p]=w;g_object_set_data(G_OBJECT(w),"pref-index",GINT_TO_POINTER(p));g_signal_connect(w,signal,G_CALLBACK(editor_pref),&e);
-  if(private_mode&&(p==P_DOWNLOAD||p==P_PALETTE))gtk_widget_set_sensitive(w,FALSE);
+  if(private_mode&&(p==P_DOWNLOAD||p==P_PALETTE||p==P_REMEMBER_CLOSED))gtk_widget_set_sensitive(w,FALSE);
  }
  GtkWidget *folder_box=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);e.download_folder=gtk_entry_new();gtk_editable_set_editable(GTK_EDITABLE(e.download_folder),FALSE);gtk_entry_set_placeholder_text(GTK_ENTRY(e.download_folder),"System Downloads");
  gtk_box_pack_start(GTK_BOX(folder_box),e.download_folder,TRUE,TRUE,0);
@@ -856,7 +899,22 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
  gtk_box_pack_start(GTK_BOX(folder_box),choose,FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(folder_box),clear,FALSE,FALSE,0);
  g_signal_connect(choose,"clicked",G_CALLBACK(editor_download_folder),&e);g_signal_connect(clear,"clicked",G_CALLBACK(editor_download_reset),&e);
  gtk_box_pack_start(GTK_BOX(pages[1]),editor_label("Default download folder · every download still asks"),FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(pages[1]),folder_box,FALSE,FALSE,0);gtk_widget_set_sensitive(folder_box,!private_mode);
- for(int j=0;j<4;j++)gtk_box_pack_start(GTK_BOX(pages[j]),editor_label(page_notes[j]),FALSE,FALSE,4);
+ for(int j=0;j<5;j++)gtk_box_pack_start(GTK_BOX(pages[j]),editor_label(page_notes[j]),FALSE,FALSE,4);
+ editor_action_add(pages[4],e.dialog,active()&&active()->pinned?"Unpin active tab":"Pin active tab",108,active()!=NULL);
+ editor_action_add(pages[4],e.dialog,"Duplicate active tab URL",109,active()&&secure_web_url(active()->url));
+ editor_action_add(pages[4],e.dialog,"Reopen last closed tab",110,!private_mode&&closed_tab_count>0);
+ GtkWidget *themes=gtk_box_new(GTK_ORIENTATION_VERTICAL,10);gtk_container_set_border_width(GTK_CONTAINER(themes),10);
+ GtkWidget *theme_heading=editor_label("Appearance palettes");gtk_widget_set_name(theme_heading,"settings-heading");gtk_box_pack_start(GTK_BOX(themes),theme_heading,FALSE,FALSE,0);
+ gtk_box_pack_start(GTK_BOX(themes),editor_label("Change colors without resetting dimensions, tab behavior or browser preferences. Fine-tune every element afterwards."),FALSE,FALSE,0);
+ const char *theme_names[]={"Original Aether","Obsidian","Deep Ocean","Emerald","Nebula"};
+ const char *swatches[]={"#392b52","#303034","#21455C","#285443","#503363"};
+ for(int j=0;j<5;j++){
+  GtkWidget *b=gtk_button_new_with_label("Apply palette"),*row=editor_row(themes,theme_names[j],b);
+  GtkWidget *sample=gtk_label_new(NULL);char *markup=g_markup_printf_escaped("<span foreground='%s' size='xx-large'>●</span>",swatches[j]);gtk_label_set_markup(GTK_LABEL(sample),markup);g_free(markup);gtk_box_pack_start(GTK_BOX(row),sample,FALSE,FALSE,2);
+  g_object_set_data(G_OBJECT(b),"preset",GINT_TO_POINTER(j));g_signal_connect(b,"clicked",G_CALLBACK(editor_theme),&e);
+ }
+ GtkWidget *reset_appearance=gtk_button_new_with_label("Reset appearance only");gtk_box_pack_start(GTK_BOX(themes),reset_appearance,FALSE,FALSE,0);g_signal_connect(reset_appearance,"clicked",G_CALLBACK(editor_reset_appearance),&e);
+ gtk_stack_add_named(GTK_STACK(e.stack),themes,"themes");
  GtkWidget *choices[]={e.density,e.close_mode,e.new_position,e.render};for(int j=0;j<4;j++)g_signal_connect(choices[j],"changed",G_CALLBACK(editor_behavior),&e);
  GtkWidget *toggles[]={e.adaptive,e.startup,e.autosave};for(int j=0;j<3;j++)g_signal_connect(toggles[j],"toggled",G_CALLBACK(editor_behavior),&e);
  g_signal_connect(e.minimum,"value-changed",G_CALLBACK(editor_behavior),&e);g_signal_connect(e.delay,"value-changed",G_CALLBACK(editor_behavior),&e);
@@ -877,6 +935,8 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
  editor_add_item(&e,CAT_STARTUP,"Startup & tabs","fullscreen blank new tab confirm close");
  editor_add_item(&e,CAT_NAV_BEHAVIOR,"Navigation controls","hide show back forward stop home go focus address");
  editor_add_item(&e,CAT_LAYOUT,"Layout & tab behavior","small compact adaptive density close button width position visibility");
+ editor_add_item(&e,CAT_TAB_ACTIONS,"Tab management","pin pinned duplicate reopen closed tabs menu titles threshold");
+ editor_add_item(&e,CAT_THEME,"Themes & colors","palette obsidian black ocean emerald nebula appearance reset");
  editor_add_item(&e,CAT_TABS,"Tab appearance","normal selected strip new close width height color radius padding");
  editor_add_item(&e,CAT_NAV,"Navigation","back forward reload stop home go address toolbar color button");
  editor_add_item(&e,CAT_WINDOW,"Window","title header settings button size color");
@@ -906,7 +966,7 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
   }
  }else{settings_state=before;chrome_apply(before.tab);}
  gtk_widget_destroy(e.dialog);gtk_style_context_remove_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(skin));g_object_unref(skin);
- switch(response){case 100:sleep_tab(NULL,NULL);break;case 101:plus(NULL,NULL);break;case 102:text_plus(NULL,NULL);break;case 103:auto_plus(NULL,NULL);break;case 104:default_plus(NULL,NULL);break;case 105:save_tabs(NULL,NULL);break;case 106:load_tabs(NULL,NULL);break;case 107:refresh_live_theme(NULL,NULL);break;default:break;}
+ switch(response){case 100:sleep_tab(NULL,NULL);break;case 101:plus(NULL,NULL);break;case 102:text_plus(NULL,NULL);break;case 103:auto_plus(NULL,NULL);break;case 104:default_plus(NULL,NULL);break;case 105:save_tabs(NULL,NULL);break;case 106:load_tabs(NULL,NULL);break;case 107:refresh_live_theme(NULL,NULL);break;case 108:pin_current(NULL,NULL);break;case 109:duplicate_current(NULL,NULL);break;case 110:reopen_closed(NULL,NULL);break;default:break;}
 }
 #endif
 
@@ -987,7 +1047,14 @@ static void sleep_tab(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=active();i
 }
 static void close_specific(Tab *t){if(!t)return;if(active_downloads&&t->view){say("Wait for active downloads before closing live tabs.");return;}if(t->view&&browser_prefs[P_CONFIRM]&&!confirm("Close this live tab? Unsaved page data may be lost."))return;
  int i=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);if(i<0)return;
- int was_active=t==active();if(t->session)wk.session_unref(t->session);release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),i);free(t);
+ int was_active=t==active();
+#ifndef TEST_GTK_ABI
+ if(!private_mode&&browser_prefs[P_REMEMBER_CLOSED]&&secure_web_url(t->url)){
+  if(closed_tab_count==20){memmove(closed_tab_urls,closed_tab_urls+1,19*sizeof closed_tab_urls[0]);closed_tab_count--;}
+  g_strlcpy(closed_tab_urls[closed_tab_count++],t->url,URL_MAX);
+ }
+#endif
+ if(t->session)wk.session_unref(t->session);release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),i);free(t);
  int remaining=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook));
  if(!remaining)new_tab(NULL,1);
  else if(was_active&&browser_prefs[P_CLOSE_FOCUS])gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),CLAMP(browser_prefs[P_CLOSE_FOCUS]==1?i-1:i,0,remaining-1));
@@ -995,6 +1062,30 @@ static void close_specific(Tab *t){if(!t)return;if(active_downloads&&t->view){sa
 static void popup_close(void *view,gpointer data){Tab *t=data;if(!t||!t->popup||t->view!=view||active_downloads)return;int n=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);if(n<0)return;release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),n);free(t);if(!gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)))new_tab(NULL,1);refresh(active());schedule_session_save();}
 static void close_tab(GtkWidget *w,gpointer d){(void)w;(void)d;close_specific(active());}
 static void tab_close_click(GtkWidget *w,gpointer data){(void)w;close_specific(data);}
+#ifndef TEST_GTK_ABI
+static void pin_current(GtkWidget *w,gpointer d){
+ (void)w;(void)d;Tab *t=active();if(!t)return;
+ t->pinned=!t->pinned;update_tab(t);chrome_refresh_tabs(TRUE);
+ say(t->pinned?"Tab pinned for this session.":"Tab unpinned.");
+}
+static void duplicate_current(GtkWidget *w,gpointer d){
+ (void)w;(void)d;Tab *t=active();if(!t||!secure_web_url(t->url)){say("No web address to duplicate.");return;}
+ Tab *copy=new_tab(t->url,1);if(copy){copy->intent=t->intent;copy->software=t->software;refresh(copy);say("URL duplicated as a suspended tab.");}
+}
+static void reopen_closed(GtkWidget *w,gpointer d){
+ (void)w;(void)d;if(private_mode||!browser_prefs[P_REMEMBER_CLOSED]||!closed_tab_count){say("No recently closed tab in memory.");return;}
+ if(new_tab(closed_tab_urls[closed_tab_count-1],1)){memset(closed_tab_urls[--closed_tab_count],0,URL_MAX);say("Closed URL restored as a suspended tab.");}
+}
+static void tab_menu_clicked(GtkWidget *w,gpointer d){
+ (void)d;GtkWidget *menu=gtk_menu_new();Tab *t=active();
+ GtkWidget *pin=gtk_menu_item_new_with_label(t&&t->pinned?"Unpin active tab":"Pin active tab"),*dup=gtk_menu_item_new_with_label("Duplicate URL"),*reopen=gtk_menu_item_new_with_label("Reopen closed tab"),*close=gtk_menu_item_new_with_label("Close active tab");
+ gtk_widget_set_sensitive(pin,t!=NULL);gtk_widget_set_sensitive(dup,t&&secure_web_url(t->url));gtk_widget_set_sensitive(reopen,!private_mode&&closed_tab_count>0);
+ gtk_menu_shell_append(GTK_MENU_SHELL(menu),pin);gtk_menu_shell_append(GTK_MENU_SHELL(menu),dup);gtk_menu_shell_append(GTK_MENU_SHELL(menu),reopen);gtk_menu_shell_append(GTK_MENU_SHELL(menu),close);
+ g_signal_connect(pin,"activate",G_CALLBACK(pin_current),NULL);g_signal_connect(dup,"activate",G_CALLBACK(duplicate_current),NULL);g_signal_connect(reopen,"activate",G_CALLBACK(reopen_closed),NULL);g_signal_connect(close,"activate",G_CALLBACK(close_tab),NULL);
+ gtk_menu_attach_to_widget(GTK_MENU(menu),w,NULL);g_signal_connect_swapped(menu,"selection-done",G_CALLBACK(gtk_widget_destroy),menu);
+ gtk_widget_show_all(menu);gtk_menu_popup_at_widget(GTK_MENU(menu),w,GDK_GRAVITY_SOUTH_EAST,GDK_GRAVITY_NORTH_EAST,NULL);
+}
+#endif
 /* Independent crash-recovery URL list; manual saved sessions are never overwritten. */
 static gboolean save_open_session(gpointer unused){
  (void)unused;session_timer=0;
@@ -1145,6 +1236,7 @@ static gboolean shortcuts(GtkWidget *w,GdkEventKey *e,gpointer d){(void)w;(void)
  if(update_button&&(e->state&(GDK_CONTROL_MASK|GDK_SHIFT_MASK|GDK_MOD1_MASK))==(GDK_CONTROL_MASK|GDK_SHIFT_MASK)&&(e->keyval==GDK_KEY_u||e->keyval==GDK_KEY_U)){update_click(update_button,NULL);return TRUE;}
 #endif
  if((e->state&(GDK_CONTROL_MASK|GDK_SHIFT_MASK|GDK_MOD1_MASK))==(GDK_CONTROL_MASK|GDK_SHIFT_MASK)&&(e->keyval==GDK_KEY_s||e->keyval==GDK_KEY_S)){chrome_edit(NULL,NULL);return TRUE;}
+ if((e->state&(GDK_CONTROL_MASK|GDK_SHIFT_MASK|GDK_MOD1_MASK))==(GDK_CONTROL_MASK|GDK_SHIFT_MASK)&&(e->keyval==GDK_KEY_t||e->keyval==GDK_KEY_T)){reopen_closed(NULL,NULL);return TRUE;}
  if(e->keyval==GDK_KEY_F11){GdkWindow *gw=gtk_widget_get_window(window);if(gw&&(gdk_window_get_state(gw)&GDK_WINDOW_STATE_FULLSCREEN))gtk_window_unfullscreen(GTK_WINDOW(window));else gtk_window_fullscreen(GTK_WINDOW(window));return TRUE;}
  if(e->state&GDK_CONTROL_MASK){Tab *t=active();if(t&&t->view&&(e->keyval==GDK_KEY_plus||e->keyval==GDK_KEY_equal||e->keyval==GDK_KEY_minus||e->keyval==GDK_KEY_0)){
   double z=e->keyval==GDK_KEY_0?browser_prefs[P_ZOOM]/100.0:wk.zoom_get(t->view)+(e->keyval==GDK_KEY_minus?-1:1)*browser_prefs[P_ZOOM_STEP]/100.0;if(z<.5)z=.5;if(z>3)z=3;wk.zoom_set(t->view,z);return TRUE;
@@ -1287,6 +1379,8 @@ static gboolean ui_test(gpointer d){(void)d;
  char search_result[URL_MAX];int search_alias=0;int previous_search=browser_prefs[P_SEARCH];
  for(int p=0;p<4;p++){static const char *const domains[]={"https://duckduckgo.com/","https://www.google.com/","https://www.bing.com/","https://search.brave.com/"};browser_prefs[P_SEARCH]=p;assert(resolve_browser_input("?aether test",search_result,sizeof search_result,&search_alias));assert(g_str_has_prefix(search_result,domains[p]));assert(resolve_browser_input("https://example.org/",search_result,sizeof search_result,&search_alias));assert(!strcmp(search_result,"https://example.org/"));}
  browser_prefs[P_SEARCH]=previous_search;puts("PASS default hidden controls, opt-in palette polling, explicit search engine routing");
+ SettingsState saved_style=settings_state;apply_theme_preset(1);assert(!strcmp(settings_state.style[E_ROOT].bg,"#0B0B0D")&&settings_state.tab.width==saved_style.tab.width&&settings_state.prefs[P_ZOOM]==saved_style.prefs[P_ZOOM]);chrome_apply(settings_state.tab);settings_state=saved_style;chrome_apply(settings_state.tab);
+ pin_current(NULL,NULL);assert(ct->pinned&&!gtk_widget_get_visible(ct->label));gtk_widget_get_size_request(ct->tab_box,&cw,&ch);assert(cw==38);pin_current(NULL,NULL);assert(!ct->pinned&&gtk_widget_get_visible(ct->label));puts("PASS color-only presets and session-local pin geometry");
 #endif
  assert(!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *t=new_tab(SETH_ORIGIN "/",1);assert(t&&t->dormant&&t->placeholder&&!t->view&&!wk.handle);scheduler_report=1;unsigned long events=info_events,coalesced=info_coalesced,skips=tooltip_skips;for(int j=0;j<100;j++)info_changed(NULL,NULL,t);assert(t->info_idle&&info_events==events+100&&info_coalesced==coalesced+99);cancel_tab_info(t);assert(!t->info_idle);unsigned long flushes=info_flushes;info_changed(NULL,NULL,t);for(int i=0;i<100&&t->info_idle;i++)g_main_context_iteration(NULL,FALSE);assert(!t->info_idle&&info_flushes==flushes+1);update_tab(t);update_tab(t);assert(tooltip_skips>=skips+4);puts("PASS scheduler burst coalescing, cancellation and unchanged tooltip guards");assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==2);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);unsigned long homes=home_builds;Tab *direct_test=new_tab_internal(NULL,1,1);assert(direct_test&&!direct_test->placeholder&&home_builds==homes&&!wk.handle);home(direct_test);assert(direct_test->placeholder&&home_builds==homes+1);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);puts("PASS direct-launch lazy home and fallback; pending metadata flush delivered");Tab *other=new_tab(SETH_ORIGIN "/",0);assert(other&&active()!=other&&!other->placeholder);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(other->placeholder&&!other->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,other);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);for(int i=0;i<499;i++){Tab *idle=new_tab(SETH_ORIGIN "/",0);assert(idle&&!idle->placeholder&&!idle->view); }assert(!new_tab(NULL,0));assert(!wk.handle);puts("GTK native shell: 500 tabs, no WebKit loaded, limit enforced");gtk_main_quit();return FALSE;}
 #ifdef AETHER_WEB_TEST
@@ -1366,6 +1460,7 @@ int main(int argc,char **argv){
  GtkWidget *actions=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,7);gtk_widget_set_name(actions,"tab-actions");tab_count=gtk_label_new("0 / 500");gtk_widget_set_name(tab_count,"tab-count");gtk_box_pack_start(GTK_BOX(actions),tab_count,FALSE,FALSE,0);GtkWidget *add=button(actions,"+",G_CALLBACK(plus),NULL);gtk_widget_set_name(add,"new-tab");gtk_widget_set_tooltip_text(add,"New tab (Ctrl+T)");gtk_widget_show_all(actions);gtk_notebook_set_action_widget(GTK_NOTEBOOK(notebook),actions,GTK_PACK_END);g_signal_connect(notebook,"page-added",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-removed",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-reordered",G_CALLBACK(tabs_reordered),NULL);
  #ifndef TEST_GTK_ABI
  settings_header=header;settings_nav=bar;settings_tools=tools;settings_actions=actions;settings_stop=stop_button;settings_home=home_button;settings_go=go;
+ settings_tab_menu=button(actions,"⋯",G_CALLBACK(tab_menu_clicked),NULL);gtk_widget_set_tooltip_text(settings_tab_menu,"Tab actions");
  if(!private_mode){gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),NULL);gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(header),FALSE);}
  GtkWidget *customize=gtk_button_new_with_label("⚙");gtk_widget_set_name(customize,"settings-button");gtk_widget_set_tooltip_text(customize,"Aether Settings (Ctrl+Shift+S)");g_signal_connect(customize,"clicked",G_CALLBACK(chrome_edit),NULL);gtk_header_bar_pack_start(GTK_HEADER_BAR(header),customize);
  gtk_widget_show_all(tools);
