@@ -4,7 +4,7 @@ Only a verified staged receipt may be applied. Real native/live smoke uses fresh
 profiles, never the owner's web content. The production launcher is not wired
 to this prototype. All callers must hold the update/profile locks.
 """
-import contextlib,fcntl,hashlib,http.server,os,pathlib,platform,re,shutil,signal,stat,subprocess,tempfile,threading,time
+import contextlib,fcntl,hashlib,http.server,os,pathlib,platform,re,shutil,signal,stat,subprocess,sys,tempfile,threading,time
 import preview_channel as preview
 P=pathlib.Path
 JOURNAL="activation-journal.json"
@@ -110,7 +110,46 @@ def require_idle(binary):
             exe=os.readlink(p/"exe").removesuffix(" (deleted)")
             if exe==str(binary) or P(exe).name in ("aether","aether-linux-x86_64"):raise RuntimeError("Close all Aether windows normally before applying update")
         except (FileNotFoundError,PermissionError,ProcessLookupError):pass
+def isolated_smoke(binary, runner):
+    # Run ALL four checks on a single disposable, authenticated X server.
+    # Do not let Wayland or a caller's GDK preference select the owner display.
+    env=dict(os.environ,GDK_BACKEND="x11",NO_AT_BRIDGE="1")
+    for name in ("WAYLAND_DISPLAY","WAYLAND_SOCKET","GDK_DISPLAY"):
+        env.pop(name,None)
+    original=env.pop("DISPLAY","")
+    module_dir=str(P(__file__).resolve().parent)
+    code=("import sys,signal,pathlib,os;"
+          "sys.path.insert(0,sys.argv[1]);"
+          "import managed_activation as a;"
+          "assert os.environ.get('DISPLAY') and os.environ['DISPLAY']!=sys.argv[3];"
+          "signal.signal(signal.SIGTERM,lambda *_:sys.exit(143));"
+          "a.smoke_on_display(pathlib.Path(sys.argv[2]))")
+    command=[runner,"-a","-s","-screen 0 1280x800x24 -nolisten tcp",sys.executable,"-I","-B","-c",code,module_dir,str(P(binary).resolve()),original]
+    process=subprocess.Popen(command,env=env,start_new_session=True)
+    try:
+        if process.wait(timeout=180)!=0:raise RuntimeError("isolated display health failed")
+    finally:
+        if process.poll() is None:
+            try:os.killpg(process.pid,signal.SIGTERM)
+            except ProcessLookupError:pass
+            try:process.wait(8)
+            except subprocess.TimeoutExpired:
+                try:os.killpg(process.pid,signal.SIGKILL)
+                except ProcessLookupError:pass
+                process.wait()
+
 def smoke(binary):
+    if "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" in os.environ:raise RuntimeError("sandbox override refused")
+    runner=shutil.which("xvfb-run")
+    if runner and shutil.which("Xvfb") and shutil.which("xauth"):
+        # No fallback to a visible desktop after a failed virtual-display check.
+        return isolated_smoke(binary,runner)
+    # Existing installs without the optional virtual-display packages remain
+    # updatable. Never silently skip a renderer health check.
+    print("Aether: virtual display unavailable; using desktop health checks",file=sys.stderr)
+    return smoke_on_display(binary)
+
+def smoke_on_display(binary):
     if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):raise RuntimeError("graphical display required for health probe")
     if "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" in os.environ:raise RuntimeError("sandbox override refused")
     with tempfile.TemporaryDirectory(prefix="aether-health-") as d:
