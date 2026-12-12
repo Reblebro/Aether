@@ -1,5 +1,6 @@
 import hashlib,os,tempfile,unittest
 from pathlib import Path
+from unittest.mock import patch
 import preview_channel as p
 import managed_activation as a
 def payload(n):return b"\x7fELF\x02\x01"+b"\0"*12+b"\x3e\x00"+n.encode()
@@ -50,4 +51,18 @@ class ActivationTests(unittest.TestCase):
         self.spec["tag"]="v0.3.7-preview.1";self.spec["url"]=f"https://github.com/{p.REPO}/releases/download/{self.spec['tag']}/{p.ASSET}";p.write_json(self.r/a.RECEIPT,self.spec)
         with self.assertRaises(ValueError):a.activate(self.r,self.version,self.health)
         self.assertEqual(self.b.read_bytes(),OLD)
+class DisplayIsolationTests(unittest.TestCase):
+    def test_virtual_display_selected(self):
+        with patch.object(a.shutil,"which",side_effect=lambda n:"/usr/bin/"+n),patch.object(a,"isolated_smoke") as quiet,patch.object(a,"smoke_on_display") as visible:
+            a.smoke(Path("/tmp/candidate"))
+            quiet.assert_called_once_with(Path("/tmp/candidate"),"/usr/bin/xvfb-run")
+            visible.assert_not_called()
+    def test_no_visible_retry_when_isolation_fails(self):
+        with patch.object(a.shutil,"which",side_effect=lambda n:"/usr/bin/"+n),patch.object(a,"isolated_smoke",side_effect=RuntimeError("probe failed")),patch.object(a,"smoke_on_display") as visible:
+            with self.assertRaises(RuntimeError):a.smoke(Path("/tmp/candidate"))
+            visible.assert_not_called()
+    def test_no_virtual_display_keeps_health_checks(self):
+        with patch.object(a.shutil,"which",return_value=None),patch.object(a,"smoke_on_display") as visible:
+            a.smoke(Path("/tmp/candidate"))
+            visible.assert_called_once_with(Path("/tmp/candidate"))
 if __name__=="__main__":unittest.main()
