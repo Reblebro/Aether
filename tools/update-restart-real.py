@@ -15,9 +15,11 @@ def wait(fn,seconds=45):
 def x(*args):return subprocess.check_output(["xdotool",*args],text=True,timeout=8).strip()
 def main():
     old,new=map(lambda s:P(s).resolve(),sys.argv[1:3])
-    current=(SOURCE/"VERSION").read_text().strip()
+    source_version=(SOURCE/"VERSION").read_text().strip()
+    current=sys.argv[3] if len(sys.argv)>3 else source_version
     major,minor,patch=map(int,current.split("."))
-    successor=f"{major}.{minor}.{patch+1}"
+    successor=source_version if len(sys.argv)>3 else f"{major}.{minor}.{patch+1}"
+    assert p.tag_key("v"+successor)>p.tag_key("v"+current)
     assert u.binary_version(old)==current and u.binary_version(new)==successor
     assert os.getuid()!=0 and "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" not in os.environ
     class Handler(http.server.BaseHTTPRequestHandler):
