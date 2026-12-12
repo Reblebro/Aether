@@ -85,14 +85,15 @@ AETHER_EMBEDDED_HELPERS
 "  result=apply_approved(wanted)\n"
 "  if not result.startswith('Activated '):raise RuntimeError('activation not completed')\n"
 "  notify(result)\n"
-" except Exception:\n"
-"  notify('Update failed or busy; previous version retained. Check update status.')\n"
+" except Exception as exc:\n"
+"  notify('Update failed; previous version retained. '+str(exc)[:240])\n"
 " if (root/a.JOURNAL).exists() or (root/a.JOURNAL).is_symlink():sys.exit(3)\n"
 " os.execv(str(root/'aether'),[str(root/'aether'),*flags,'--resume-after-update'])\n"
 "try:\n"
 " if mode=='check':stage_only()\n"
 " s=pending()\n"
-" if mode=='prepare' and not no_other_browser():print('BUSY')\n"
+" if mode=='prepare' and not a.quiet_display_runner():print('DISPLAY_REQUIRED')\n"
+" elif mode=='prepare' and not no_other_browser():print('BUSY')\n"
 " elif s:print('READY '+identity(s))\n"
 " else:print('CURRENT')\n"
 "except Exception:print('UNAVAILABLE')\n";
@@ -168,6 +169,7 @@ static void update_result(GObject *object,GAsyncResult *res,gpointer data){
    session_ready=FALSE;gtk_widget_destroy(window);
   }
  }else if(ok&&out&&!strcmp(out,"BUSY")){update_label("Restart to update","Close other Aether windows before restarting.",TRUE);say("Close other Aether windows first; no update applied.");}
+ else if(ok&&out&&!strcmp(out,"DISPLAY_REQUIRED")){update_label("Restart to update","Quiet update requires Xvfb and xauth.",TRUE);GtkWidget *dlg=gtk_message_dialog_new(GTK_WINDOW(window),GTK_DIALOG_MODAL,GTK_MESSAGE_INFO,GTK_BUTTONS_CLOSE,"%s","Quiet update requires Xvfb and xauth. Install these system packages before restarting. No verification windows will be opened.");gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);}
  else if(ok&&out&&!strcmp(out,"CURRENT"))update_label("Update","Check for an update now.",FALSE);
  else update_label("Update","Update check unavailable; click to retry.",FALSE);
 end:
