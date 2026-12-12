@@ -398,6 +398,7 @@ static ChromeLayout chrome_layout={1,132,30};
 static GtkCssProvider *chrome_provider;
 static GtkWidget *settings_header,*settings_nav,*settings_tools,*settings_actions,*settings_stop,*settings_home,*settings_go,*settings_tab_menu;
 static int effective_tab_width=132;
+static int chrome_pinned_count;
 static GtkWidget *selected_tab_page;
 static char chrome_path[PATH_MAX];
 static void plus(GtkWidget*,gpointer);
@@ -582,8 +583,7 @@ static void chrome_refresh_tabs(gboolean force){
  if(settings_state.adaptive&&chrome_layout.enabled&&(settings_state.position==0||settings_state.position==3)){
   int available=gtk_widget_get_allocated_width(notebook);
   if(available>120){
-   int count=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),pinned=0;
-   for(int i=0;i<count;i++){Tab *t=g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i)),"tab");if(t&&t->pinned)pinned++;}
+   int count=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),pinned=CLAMP(chrome_pinned_count,0,count);
    int gap=settings_state.style[E_TAB].pad+settings_state.style[E_TAB].margin;
    next=tab_width_for(available-84-pinned*(settings_state.prefs[P_PIN_WIDTH]+gap),count-pinned,next,settings_state.min_tab,gap);
   }
@@ -1054,18 +1054,26 @@ static void close_specific(Tab *t){if(!t)return;if(active_downloads&&t->view){sa
   g_strlcpy(closed_tab_urls[closed_tab_count++],t->url,URL_MAX);
  }
 #endif
- if(t->session)wk.session_unref(t->session);release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),i);free(t);
+#ifndef TEST_GTK_ABI
+ if(t->pinned)chrome_pinned_count--;
+#endif
+ if(t->session){wk.session_unref(t->session);}
+ release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),i);free(t);
  int remaining=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook));
  if(!remaining)new_tab(NULL,1);
  else if(was_active&&browser_prefs[P_CLOSE_FOCUS])gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),CLAMP(browser_prefs[P_CLOSE_FOCUS]==1?i-1:i,0,remaining-1));
  refresh(active());schedule_session_save();}
-static void popup_close(void *view,gpointer data){Tab *t=data;if(!t||!t->popup||t->view!=view||active_downloads)return;int n=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);if(n<0)return;release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),n);free(t);if(!gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)))new_tab(NULL,1);refresh(active());schedule_session_save();}
+static void popup_close(void *view,gpointer data){Tab *t=data;if(!t||!t->popup||t->view!=view||active_downloads)return;int n=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);if(n<0)return;
+#ifndef TEST_GTK_ABI
+ if(t->pinned)chrome_pinned_count--;
+#endif
+ release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),n);free(t);if(!gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)))new_tab(NULL,1);refresh(active());schedule_session_save();}
 static void close_tab(GtkWidget *w,gpointer d){(void)w;(void)d;close_specific(active());}
 static void tab_close_click(GtkWidget *w,gpointer data){(void)w;close_specific(data);}
 #ifndef TEST_GTK_ABI
 static void pin_current(GtkWidget *w,gpointer d){
  (void)w;(void)d;Tab *t=active();if(!t)return;
- t->pinned=!t->pinned;update_tab(t);chrome_refresh_tabs(TRUE);
+ t->pinned=!t->pinned;chrome_pinned_count+=t->pinned?1:-1;update_tab(t);chrome_refresh_tabs(TRUE);
  say(t->pinned?"Tab pinned for this session.":"Tab unpinned.");
 }
 static void duplicate_current(GtkWidget *w,gpointer d){
@@ -1083,7 +1091,7 @@ static void tab_menu_clicked(GtkWidget *w,gpointer d){
  gtk_menu_shell_append(GTK_MENU_SHELL(menu),pin);gtk_menu_shell_append(GTK_MENU_SHELL(menu),dup);gtk_menu_shell_append(GTK_MENU_SHELL(menu),reopen);gtk_menu_shell_append(GTK_MENU_SHELL(menu),close);
  g_signal_connect(pin,"activate",G_CALLBACK(pin_current),NULL);g_signal_connect(dup,"activate",G_CALLBACK(duplicate_current),NULL);g_signal_connect(reopen,"activate",G_CALLBACK(reopen_closed),NULL);g_signal_connect(close,"activate",G_CALLBACK(close_tab),NULL);
  gtk_menu_attach_to_widget(GTK_MENU(menu),w,NULL);g_signal_connect_swapped(menu,"selection-done",G_CALLBACK(gtk_widget_destroy),menu);
- gtk_widget_show_all(menu);gtk_menu_popup_at_widget(GTK_MENU(menu),w,GDK_GRAVITY_SOUTH_EAST,GDK_GRAVITY_NORTH_EAST,NULL);
+ gtk_widget_show_all(menu);GdkEvent *event=gtk_get_current_event();gtk_menu_popup_at_widget(GTK_MENU(menu),w,GDK_GRAVITY_SOUTH_EAST,GDK_GRAVITY_NORTH_EAST,event);if(event)gdk_event_free(event);
 }
 #endif
 /* Independent crash-recovery URL list; manual saved sessions are never overwritten. */
