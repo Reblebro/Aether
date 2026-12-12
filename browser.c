@@ -746,7 +746,7 @@ static void editor_action_add(GtkWidget *box,GtkWidget *dialog,const char *title
 }
 static void editor_reset_element(GtkWidget *w,gpointer data){
  (void)w;SettingsEditor *e=data;int i=e->selected;if(i<0||i>=E_COUNT)return;
- settings_state.style[i]=element_defs[i].defaults;
+ settings_state.style[i]=settings_defaults().style[i];
  if(i==E_TAB)settings_state.tab=(ChromeLayout){1,132,26};
  chrome_apply(settings_state.tab);editor_sync(e);
 }
@@ -1100,7 +1100,7 @@ static gboolean shortcuts(GtkWidget *w,GdkEventKey *e,gpointer d){(void)w;(void)
  if(update_button&&(e->state&(GDK_CONTROL_MASK|GDK_SHIFT_MASK|GDK_MOD1_MASK))==(GDK_CONTROL_MASK|GDK_SHIFT_MASK)&&(e->keyval==GDK_KEY_u||e->keyval==GDK_KEY_U)){update_click(update_button,NULL);return TRUE;}
 #endif
  if((e->state&(GDK_CONTROL_MASK|GDK_SHIFT_MASK|GDK_MOD1_MASK))==(GDK_CONTROL_MASK|GDK_SHIFT_MASK)&&(e->keyval==GDK_KEY_s||e->keyval==GDK_KEY_S)){chrome_edit(NULL,NULL);return TRUE;}
- if(e->keyval==GDK_KEY_F11){static int full=0;full=!full;if(full)gtk_window_fullscreen(GTK_WINDOW(window));else gtk_window_unfullscreen(GTK_WINDOW(window));return TRUE;}
+ if(e->keyval==GDK_KEY_F11){GdkWindow *gw=gtk_widget_get_window(window);if(gw&&(gdk_window_get_state(gw)&GDK_WINDOW_STATE_FULLSCREEN))gtk_window_unfullscreen(GTK_WINDOW(window));else gtk_window_fullscreen(GTK_WINDOW(window));return TRUE;}
  if(e->state&GDK_CONTROL_MASK){Tab *t=active();if(t&&t->view&&(e->keyval==GDK_KEY_plus||e->keyval==GDK_KEY_equal||e->keyval==GDK_KEY_minus||e->keyval==GDK_KEY_0)){
   double z=e->keyval==GDK_KEY_0?browser_prefs[P_ZOOM]/100.0:wk.zoom_get(t->view)+(e->keyval==GDK_KEY_minus?-.1:.1);if(z<.5)z=.5;if(z>3)z=3;wk.zoom_set(t->view,z);return TRUE;
  }}
@@ -1238,6 +1238,10 @@ static gboolean ui_test(gpointer d){(void)d;
  chrome_apply((ChromeLayout){1,50,50});Tab *ct=active();int cw=0,ch=0;gtk_widget_get_size_request(ct->tab_box,&cw,&ch);assert(cw==50&&ch==50&&!gtk_widget_get_visible(ct->label));
  settings_state=settings_defaults();chrome_apply(settings_state.tab);gtk_widget_get_size_request(ct->tab_box,&cw,&ch);assert(cw==132&&ch==26&&gtk_widget_get_visible(ct->label));assert(tab_width_for(500,1,132,48,2)==132);assert(tab_width_for(500,10,132,48,2)==48);assert(tab_width_for(500,10,50,80,2)==50);assert(!gtk_widget_get_visible(settings_tools));assert(valid_hex("#102030")&&!valid_hex("#abc")&&!valid_hex("#zzzzzz"));puts("PASS tab dimension validation, compact defaults, hidden tools and color bounds");
  gboolean dialog_found=FALSE;g_idle_add(cancel_test_settings,&dialog_found);chrome_edit(NULL,NULL);assert(dialog_found&&settings_state.tab.width==132);puts("PASS actual Settings dialog opens and cancels without changing preferences");
+ assert(!settings_state.prefs[P_PALETTE]&&!settings_state.prefs[P_STOP]&&!settings_state.prefs[P_GO]);assert(!gtk_widget_get_visible(settings_stop)&&!gtk_widget_get_visible(settings_go));
+ char search_result[URL_MAX];int search_alias=0;int previous_search=browser_prefs[P_SEARCH];
+ for(int p=0;p<4;p++){static const char *const domains[]={"https://duckduckgo.com/","https://www.google.com/","https://www.bing.com/","https://search.brave.com/"};browser_prefs[P_SEARCH]=p;assert(resolve_browser_input("?aether test",search_result,sizeof search_result,&search_alias));assert(g_str_has_prefix(search_result,domains[p]));assert(resolve_browser_input("https://example.org/",search_result,sizeof search_result,&search_alias));assert(!strcmp(search_result,"https://example.org/"));}
+ browser_prefs[P_SEARCH]=previous_search;puts("PASS default hidden controls, opt-in palette polling, explicit search engine routing");
 #endif
  assert(!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *t=new_tab(SETH_ORIGIN "/",1);assert(t&&t->dormant&&t->placeholder&&!t->view&&!wk.handle);scheduler_report=1;unsigned long events=info_events,coalesced=info_coalesced,skips=tooltip_skips;for(int j=0;j<100;j++)info_changed(NULL,NULL,t);assert(t->info_idle&&info_events==events+100&&info_coalesced==coalesced+99);cancel_tab_info(t);assert(!t->info_idle);unsigned long flushes=info_flushes;info_changed(NULL,NULL,t);for(int i=0;i<100&&t->info_idle;i++)g_main_context_iteration(NULL,FALSE);assert(!t->info_idle&&info_flushes==flushes+1);update_tab(t);update_tab(t);assert(tooltip_skips>=skips+4);puts("PASS scheduler burst coalescing, cancellation and unchanged tooltip guards");assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==2);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);unsigned long homes=home_builds;Tab *direct_test=new_tab_internal(NULL,1,1);assert(direct_test&&!direct_test->placeholder&&home_builds==homes&&!wk.handle);home(direct_test);assert(direct_test->placeholder&&home_builds==homes+1);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);puts("PASS direct-launch lazy home and fallback; pending metadata flush delivered");Tab *other=new_tab(SETH_ORIGIN "/",0);assert(other&&active()!=other&&!other->placeholder);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(other->placeholder&&!other->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,other);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);for(int i=0;i<499;i++){Tab *idle=new_tab(SETH_ORIGIN "/",0);assert(idle&&!idle->placeholder&&!idle->view); }assert(!new_tab(NULL,0));assert(!wk.handle);puts("GTK native shell: 500 tabs, no WebKit loaded, limit enforced");gtk_main_quit();return FALSE;}
 #ifdef AETHER_WEB_TEST
