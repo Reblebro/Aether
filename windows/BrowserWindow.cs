@@ -19,6 +19,12 @@ internal sealed class BrowserWindow : Window
     private readonly string? phase;
     private readonly Session session;
     private readonly TabControl tabs=new();
+    private readonly Grid workspace=new();
+    private readonly System.Windows.Controls.Primitives.UniformGrid workerGrid=new(){Columns=4,Rows=2,Visibility=Visibility.Collapsed};
+    private readonly List<Page> workers=[];
+    private Button? workerButton;
+    private bool arrangingWorkers;
+    private const int WorkerCapacity=8;
     private readonly TextBox address=new();
     private readonly TextBlock status=new(){Text="Ready to explore"};
     private readonly DispatcherTimer checkpoint=new(){Interval=TimeSpan.FromSeconds(1)};
@@ -26,7 +32,7 @@ internal sealed class BrowserWindow : Window
     private Task<CoreWebView2Environment>? environmentTask;
     private bool starting=true,closing,checkingUpdate;
     private static readonly Dictionary<string,BitmapImage> artworks=new();
-    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Loading;internal bool LoadedSuccessfully;internal int Downloads;internal double Zoom=1;}
+    private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Loading;internal bool LoadedSuccessfully;internal int Downloads;internal double Zoom=1;internal Button? WorkerSelector;}
     private readonly List<Page> pages=[];
     private Page? Active=>pages.FirstOrDefault(x=>x.Tab==tabs.SelectedItem);
     private static Brush Color(string s)=>(Brush)new BrushConverter().ConvertFromString(s)!;
@@ -57,14 +63,17 @@ internal sealed class BrowserWindow : Window
         address.ToolTip="Search or enter HTTPS address";address.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){NavigateActive();e.Handled=true;}};nav.Children.Add(address);
         var tools=new StackPanel{Orientation=Orientation.Horizontal,Background=Color("#151326")};DockPanel.SetDock(tools,Dock.Top);shell.Children.Add(tools);
         tools.Children.Add(Button("+ New tab",()=>AddPage("",true)));
+        workerButton=Button("Workers",ToggleWorkers);workerButton.ToolTip="Eight tabs in one window (Ctrl+Shift+G)";tools.Children.Add(workerButton);
         tools.Children.Add(Button("Suspend",()=>{if(Active is Page p)Suspend(p);}));
         if(!priv){tools.Children.Add(Button("Bookmark",()=>{if(Active is Page p){session.Bookmark(p.Url);Save();}}));tools.Children.Add(Button("Bookmarks",()=>ShowList(session.Data.Bookmarks)));tools.Children.Add(Button("History",()=>ShowList(session.Data.History)));tools.Children.Add(Button("Check updates",()=>CheckUpdates()));}
         status.Margin=new Thickness(12,8,0,0);status.Foreground=Color("#D5B5FF");tools.Children.Add(status);
-        tabs.Background=Color("#100E20");tabs.BorderThickness=new Thickness(0);tabs.SelectionChanged+=(_,e)=>{if(e.Source==tabs&&Active is Page p){if(p.View==null&&p.Host.Children.Count==0)Home(p);address.Text=p.Url;status.Text=p.View is null?(p.Url==""?"Ready to explore":"Suspended tab"):"Page ready";QueueSave();}};shell.Children.Add(tabs);
+        tabs.Background=Color("#100E20");tabs.BorderThickness=new Thickness(0);tabs.SelectionChanged+=(_,e)=>{if(e.Source==tabs&&Active is Page p){if(!arrangingWorkers&&workers.Count>0&&!workers.Contains(p))ExitWorkers();if(p.View==null&&p.Host.Children.Count==0)Home(p);address.Text=p.Url;status.Text=p.View is null?(p.Url==""?"Ready to explore":"Suspended tab"):"Page ready";HighlightWorkers();QueueSave();}};
+        workspace.Children.Add(tabs);workspace.Children.Add(workerGrid);shell.Children.Add(workspace);
         PreviewKeyDown+=(_,e)=>{
             if(e.Key==Key.F11){WindowStyle=WindowStyle==WindowStyle.None?WindowStyle.SingleBorderWindow:WindowStyle.None;WindowState=WindowStyle==WindowStyle.None?WindowState.Maximized:WindowState.Normal;e.Handled=true;return;}
             if((Keyboard.Modifiers&ModifierKeys.Control)!=0){
-                if(e.Key==Key.R){Active?.View?.Reload();e.Handled=true;}
+                if(e.Key==Key.G&&(Keyboard.Modifiers&ModifierKeys.Shift)!=0){ToggleWorkers();e.Handled=true;}
+                else if(e.Key==Key.R){Active?.View?.Reload();e.Handled=true;}
                 else if(e.Key is Key.OemPlus or Key.Add or Key.OemMinus or Key.Subtract or Key.D0 or Key.NumPad0){if(Active is Page z&&z.View!=null){z.Zoom=e.Key is Key.D0 or Key.NumPad0?1:Math.Clamp(z.Zoom+(e.Key is Key.OemMinus or Key.Subtract?-.1:.1),.5,3);z.View.ZoomFactor=z.Zoom;}e.Handled=true;}
                 else if(e.Key==Key.L){address.Focus();address.SelectAll();e.Handled=true;}
                 else if(e.Key==Key.T){AddPage("",true);e.Handled=true;}
@@ -82,6 +91,46 @@ internal sealed class BrowserWindow : Window
             if(test)await RunTest();
             else if(!priv)_=CheckUpdatesAsync();
         };
+    }
+    private void HighlightWorkers(){
+        foreach(var p in workers)if(p.WorkerSelector!=null)p.WorkerSelector.Background=Color(p==Active?"#68509A":"#302441");
+    }
+    private void SelectWorker(Page p){
+        if(!arrangingWorkers&&workers.Contains(p)&&!p.Closed&&Active!=p)tabs.SelectedItem=p.Tab;
+        HighlightWorkers();
+    }
+    private void ExitWorkers(){
+        if(workers.Count==0)return;
+        arrangingWorkers=true;
+        foreach(var p in workers){
+            if(p.Host.Parent is Panel panel)panel.Children.Remove(p.Host);
+            p.Tab.Content=p.Host;p.WorkerSelector=null;
+            if(p.View==null)Home(p);
+        }
+        workers.Clear();workerGrid.Children.Clear();workerGrid.Visibility=Visibility.Collapsed;
+        tabs.Visibility=Visibility.Visible;arrangingWorkers=false;
+        if(workerButton!=null)workerButton.Content="Workers";
+    }
+    private void ToggleWorkers(){
+        if(closing||arrangingWorkers)return;
+        if(workers.Count>0){ExitWorkers();return;}
+        if(pages.Any(p=>p.Busy)){status.Text="Wait for renderer initialization";return;}
+        int start=Math.Max(0,tabs.SelectedIndex);
+        arrangingWorkers=true;
+        while(pages.Count<WorkerCapacity)AddPage("",false);
+        for(int i=0;i<WorkerCapacity;i++){
+            var p=pages[(start+i)%pages.Count];workers.Add(p);p.Tab.Content=null;
+            var card=new DockPanel{Margin=new Thickness(2),Background=Color("#151326"),LastChildFill=true};
+            var head=new DockPanel();DockPanel.SetDock(head,Dock.Top);card.Children.Add(head);
+            var selector=Button($"W{i+1:00}",()=>{SelectWorker(p);p.View?.Focus();});p.WorkerSelector=selector;
+            DockPanel.SetDock(selector,Dock.Left);head.Children.Add(selector);
+            var title=Text(p.Url==""?"New tab":new Uri(p.Url).Host,12);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;head.Children.Add(title);
+            card.Children.Add(p.Host);workerGrid.Children.Add(card);
+            if(p.View==null)Home(p);
+        }
+        tabs.Visibility=Visibility.Collapsed;workerGrid.Visibility=Visibility.Visible;
+        arrangingWorkers=false;HighlightWorkers();
+        if(workerButton!=null)workerButton.Content="Tabs";
     }
     private Page AddPage(string url,bool select)
     {
@@ -103,6 +152,10 @@ internal sealed class BrowserWindow : Window
     {
         p.Host.Children.Clear();
         p.Host.Background=Color("#080912");
+        if(workers.Contains(p)&&p.View==null){
+            var open=Button(p.Url==""?"Open ChatGPT":"Resume tab",()=>{SelectWorker(p);_=Navigate(p,p.Url==""?"https://chatgpt.com/":p.Url);});
+            open.HorizontalAlignment=HorizontalAlignment.Center;open.VerticalAlignment=VerticalAlignment.Center;p.Host.Children.Add(open);return;
+        }
         if(p.Url!=""){
             var stack=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
             stack.Children.Add(Text("Resting in orbit.",32));stack.Children.Add(Text(p.Url));
@@ -130,6 +183,7 @@ internal sealed class BrowserWindow : Window
         try{
             if(p.View==null){
                 var view=new WebView2();p.View=view;p.Host.Children.Clear();p.Host.Children.Add(view);
+                view.GotKeyboardFocus+=(_,_)=>SelectWorker(p);
                 var env=await Engine();
                 if(p.Closed||closing)return;
                 var options=env.CreateCoreWebView2ControllerOptions();options.IsInPrivateModeEnabled=priv;
@@ -166,7 +220,7 @@ internal sealed class BrowserWindow : Window
         return p.View==null||test||MessageBox.Show(this,"Live forms, scripts and media state may be lost. Continue?","Aether",MessageBoxButton.OKCancel,MessageBoxImage.Warning)==MessageBoxResult.OK;
     }
     private void Suspend(Page p){if(!CanRelease(p))return;p.View?.Dispose();p.View=null;Home(p);QueueSave();}
-    private void ClosePage(Page p){if(!CanRelease(p))return;p.Closed=true;p.View?.Dispose();pages.Remove(p);tabs.Items.Remove(p.Tab);if(pages.Count==0&&!closing)AddPage("",true);QueueSave();}
+    private void ClosePage(Page p){if(!CanRelease(p))return;if(workers.Count>0)ExitWorkers();p.Closed=true;p.View?.Dispose();pages.Remove(p);tabs.Items.Remove(p.Tab);if(pages.Count==0&&!closing)AddPage("",true);QueueSave();}
     private void QueueSave(){if(starting||closing||priv||checkpoint.IsEnabled)return;checkpoint.Start();}
     private void Save(){if(priv||starting)return;try{session.Save(pages.Select(x=>x.Url),tabs.SelectedIndex);}catch(Exception e){status.Text="Session could not be saved: "+e.Message;}}
     private void ShowList(string[] urls){
@@ -232,6 +286,25 @@ internal sealed class BrowserWindow : Window
                 for(int i=0;i<30;i++){try{if(File.Exists(downloaded)&&File.ReadAllText(downloaded)=="aether download fixture")break;}catch(IOException){}await Task.Delay(100);}
                 Require(File.ReadAllText(downloaded)=="aether download fixture","download content");
                 for(int i=0;i<50&&p.Downloads>0;i++)await Task.Delay(100);Require(p.Downloads==0,"download completion");
+                // Exercise the actual eight WebView2 instances before returning to the
+                // established session/upgrade smoke fixture.
+                var original=p.View;var originalCore=p.View!.CoreWebView2;
+                await originalCore.ExecuteScriptAsync("window.__workerProof=17");
+                tabs.SelectedItem=p.Tab;ToggleWorkers();
+                Require(workers.Count==8&&workerGrid.Visibility==Visibility.Visible,"eight worker slots in one window");
+                var extra=workers.Where(w=>w!=p).ToArray();
+                foreach(var w in extra)await Navigate(w,uri);
+                for(int i=0;i<150&&workers.Any(w=>!w.LoadedSuccessfully);i++)await Task.Delay(100);
+                Require(workers.All(w=>w.LoadedSuccessfully&&w.View!=null&&w.View.IsVisible),"eight visible live WebView2 pages");
+                for(int i=0;i<extra.Length;i++)await extra[i].View!.CoreWebView2.ExecuteScriptAsync("window.__workerProof="+(i+20));
+                SelectWorker(extra[4]);Require(Active==extra[4],"independent worker selection");
+                ExitWorkers();Require(workers.Count==0&&tabs.Visibility==Visibility.Visible&&p.View==original,"return to tabs with original renderer");
+                Require(await originalCore.ExecuteScriptAsync("window.__workerProof")=="17","original page state preserved");
+                for(int i=0;i<extra.Length;i++){
+                    Require(await extra[i].View!.CoreWebView2.ExecuteScriptAsync("window.__workerProof")== (i+20).ToString(),"worker state preserved "+i);
+                    ClosePage(extra[i]);
+                }
+                tabs.SelectedItem=p.Tab;
                 var external=AddPage("",true);await Navigate(external,"https://example.com/");
                 for(int i=0;i<100;i++){await Task.Delay(200);if(external.LoadedSuccessfully&&!external.Loading&&await external.View!.CoreWebView2.ExecuteScriptAsync("document.title")=="\"Example Domain\"")break;}
                 Require(external.LoadedSuccessfully&&!external.Loading&&await external.View!.CoreWebView2.ExecuteScriptAsync("document.title")=="\"Example Domain\"","external HTTPS browsing");
