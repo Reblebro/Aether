@@ -8,6 +8,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="UpdateWorker.ps1" LogicalName="Aether.UpdateWorker.ps1" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4022.49" />
     <Content Include="assets\*.png;assets\aether-policy.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

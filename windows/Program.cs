@@ -16,6 +16,10 @@ internal static class Program
         FileStream? profileLock=null;
         string? transient=null;
         try{
+            if(!test&&UpdateHandoff.IsInstalling()&&(priv||UpdateHandoff.PendingHealth(args) is null)){
+                MessageBox.Show("Aether is finishing an update. It will reopen when it is ready.","Aether");
+                return 2;
+            }
             if(!priv)profileLock=new FileStream(Path.Combine(root,"profile.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
             else{transient=Path.Combine(root,"private-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(transient);}
             var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};

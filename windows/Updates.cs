@@ -8,10 +8,12 @@ using System.Text.RegularExpressions;
 internal static class Updates
 {
     // Existing unsigned clients cannot establish a publisher trust anchor.
-    // Signed staging is deliberately separate from installation/rollback.
+    // Signed staging stays separate from the user-approved install handoff.
     internal const int MaxMetadata=2*1024*1024;
     internal const long MaxInstaller=256L*1024*1024;
     internal sealed record Asset(string Tag,Uri Url,long Length,string Digest);
+    internal sealed record Ready(Asset Asset,string Installer,string Publisher);
+    internal sealed record Result(string Message,Ready? Update=null);
     internal static async Task<byte[]> ReadBounded(Stream stream,int limit,CancellationToken cancellation)
     {
         using var mem=new MemoryStream();
@@ -121,9 +123,9 @@ internal static class Updates
         if(await TrustedSigner(target,token)!=signer)throw new InvalidDataException("Untrusted staged publisher");
         return true;
     }
-    internal static async Task<string> Check(string installed,CancellationToken cancellation=default)
+    internal static async Task<Result> Check(string installed,bool prepare,CancellationToken cancellation=default)
     {
-        if(!OperatingSystem.IsWindows()||System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture!=System.Runtime.InteropServices.Architecture.X64)return "Unsupported update platform";
+        if(!OperatingSystem.IsWindows()||System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture!=System.Runtime.InteropServices.Architecture.X64)return new("Unsupported update platform");
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         deadline.CancelAfter(TimeSpan.FromSeconds(8));var token=deadline.Token;
         using var handler=new HttpClientHandler{AllowAutoRedirect=false};
@@ -136,11 +138,11 @@ internal static class Updates
             using var stream=await response.Content.ReadAsStreamAsync(token);
             asset=Select(await ReadBounded(stream,MaxMetadata,token),installed,out message);
         }
-        if(asset is null)return message;
+        if(asset is null||!prepare)return new(message);
         // Never fetch or stage an executable for an unsigned installed client.
         deadline.CancelAfter(TimeSpan.FromSeconds(120));
         var signer=Environment.ProcessPath is string exe?await TrustedSigner(exe,token):null;
-        if(signer is null)return message;
+        if(signer is null)return new("One-click updates need a signed Aether install. This copy updates manually.");
         string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Aether");
         SafeDirectory(root);
         string directory=Path.Combine(root,"update-stage");SafeDirectory(directory);
@@ -151,6 +153,6 @@ internal static class Updates
             using var stream=await response.Content.ReadAsStreamAsync(token);
             await StageVerified(directory,asset,stream,signer,TrustedSigner,token);
         }
-        return "Verified Windows update "+asset.Tag+" staged; installation requires supported signed upgrade";
+        return new("Verified Windows update "+asset.Tag+" is ready",new(asset,target,signer));
     }
 }

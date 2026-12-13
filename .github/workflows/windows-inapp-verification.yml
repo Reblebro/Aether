@@ -1,0 +1,87 @@
+name: Windows click-to-update verification
+on:
+  push:
+    branches: [john/windows-inapp-update]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aether-windows-inapp-update
+  cancel-in-progress: false
+jobs:
+  artwork:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libcairo2-dev
+      - run: |
+          mkdir -p artwork
+          cc -std=c11 -Wall -Wextra -Werror tools/export-art.c -o export-art $(pkg-config --cflags --libs cairo)
+          ./export-art artwork/scene.png artwork/orb.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-celestial-art
+          path: artwork
+          if-no-files-found: error
+  windows:
+    needs: artwork
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-celestial-art
+          path: windows/assets
+      - name: Compile shared native C navigation policy
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /LD /O2 /W4 /MT /D_CRT_SECURE_NO_WARNINGS /D_WIN32_WINNT=0x0A00 core.c /link ws2_32.lib /OUT:windows\assets\aether-policy.dll /EXPORT:resolve_input /EXPORT:resolve /EXPORT:navigation_allowed /EXPORT:secure_web_url
+          if errorlevel 1 exit /b 1
+          cl /nologo /O2 /W4 /MT /D_CRT_SECURE_NO_WARNINGS /D_WIN32_WINNT=0x0A00 test_core.c core.c /Fe:policy-test.exe /link ws2_32.lib
+          if errorlevel 1 exit /b 1
+          policy-test.exe
+      - name: Test Windows update metadata bounds and cancellation
+        run: dotnet run --project tools/windows-update-tests/Tests.csproj -c Release
+      - name: Compile baseline and successor from the same updater source
+        shell: pwsh
+        run: |
+          dotnet publish windows/Aether.csproj -c Release -r win-x64 --self-contained true -p:Version=0.3.36 -o windows/previous
+          if($LASTEXITCODE -ne 0){throw 'Old Windows build failed'}
+          dotnet publish windows/Aether.csproj -c Release -r win-x64 --self-contained true -p:Version=0.3.970 -o windows/publish
+          if($LASTEXITCODE -ne 0){throw 'New Windows build failed'}
+      - name: Sign disposable successor executable and package installer
+        shell: pwsh
+        run: |
+          $cert=New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Aether CI Test Publisher, O=Aether Disposable Fixture' -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddHours(4)
+          $env:AETHER_FIXTURE_CERT=$cert.Thumbprint
+          "AETHER_FIXTURE_CERT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Set-AuthenticodeSignature windows/publish/Aether.exe -Certificate $cert -HashAlgorithm SHA256 | Out-Null
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile windows/MicrosoftEdgeWebview2Setup.exe
+          $sig=Get-AuthenticodeSignature windows/MicrosoftEdgeWebview2Setup.exe
+          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation'){throw 'Runtime signature invalid'}
+          $iscc="C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if(!(Test-Path $iscc)){choco install innosetup -y --no-progress; if($LASTEXITCODE -ne 0){throw 'Inno Setup installation failed'}}
+          & $iscc /DAppVersion=0.3.970 windows/installer.iss
+          if($LASTEXITCODE -ne 0){throw 'Fixture installer build failed'}
+      - name: Signed install, healthy restart and rollback on real Windows
+        shell: pwsh
+        run: ./tools/windows-inapp-fixture/run.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-inapp-evidence
+          path: |
+            ${{ env.LOCALAPPDATA }}/Aether/update-stage/tx-*/setup.log
+            ${{ env.LOCALAPPDATA }}/Aether/update-stage/tx-*/*.txt
+            ${{ env.LOCALAPPDATA }}/Aether/assertions-*.txt
+          if-no-files-found: ignore
