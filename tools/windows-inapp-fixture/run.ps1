@@ -2,6 +2,14 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Disposable hosted runner required'}
+$evidence=Join-Path $env:RUNNER_TEMP 'aether-inapp-evidence'
+New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+function Write-FixturePhase([string]$Message) {
+    $line=[DateTime]::UtcNow.ToString('o')+' '+$Message
+    Write-Host $line
+    Add-Content -LiteralPath (Join-Path $evidence 'fixture-progress.txt') -Value $line -Encoding utf8
+}
+Write-FixturePhase 'Checking clean hosted Windows profile'
 $root=Join-Path $env:LOCALAPPDATA 'Aether'
 $install=Join-Path $env:LOCALAPPDATA 'Programs\Aether'
 if((Test-Path $root) -or (Test-Path $install)){throw 'Fixture requires blank test paths'}
@@ -10,14 +18,46 @@ $workerPath=Join-Path $workspace 'windows\UpdateWorker.ps1'
 . $workerPath
 $installer=(Resolve-Path 'dist/Aether-v0.3.970-Windows-x86_64.exe').Path
 $certificate=Get-Item ('Cert:\CurrentUser\My\'+$env:AETHER_FIXTURE_CERT)
+if(!$certificate.HasPrivateKey -or $certificate.Subject -ne $certificate.Issuer -or
+   $certificate.Subject -notmatch 'CN=Aether CI Test Publisher') {
+    throw 'Disposable fixture signer required'
+}
 $thumb=$certificate.Thumbprint
 $public=Join-Path $env:RUNNER_TEMP 'aether-ci-only.cer'
 $tracked=@()
+function Add-FixtureTrust([ValidateSet('Root','TrustedPublisher')][string]$Store) {
+    Write-FixturePhase "Installing the disposable signer in CurrentUser\$Store"
+    # The interactive PowerShell provider can wait for a root approval dialog
+    # in this unattended VM. Use the supported command-line store operation.
+    $info=[Diagnostics.ProcessStartInfo]::new()
+    $info.FileName=Join-Path $env:SystemRoot 'System32\certutil.exe'
+    $info.UseShellExecute=$false
+    $info.CreateNoWindow=$true
+    $info.RedirectStandardOutput=$true
+    $info.RedirectStandardError=$true
+    foreach($arg in @('-f','-user','-addstore',$Store,$public)) { $info.ArgumentList.Add($arg) }
+    $proc=[Diagnostics.Process]::Start($info)
+    try {
+        $stdout=$proc.StandardOutput.ReadToEndAsync()
+        $stderr=$proc.StandardError.ReadToEndAsync()
+        if(!$proc.WaitForExit(30000)) {
+            $proc.Kill($true)
+            throw "Certificate store operation timed out: $Store"
+        }
+        $stdout.GetAwaiter().GetResult() | Write-Host
+        $stderr.GetAwaiter().GetResult() | Write-Host
+        if($proc.ExitCode -ne 0 -or !(Test-Path "Cert:\CurrentUser\$Store\$thumb")) {
+            throw "Disposable signer was not installed in $Store"
+        }
+    } finally { $proc.Dispose() }
+}
 try {
+    Write-FixturePhase 'Exporting the disposable public certificate'
     Export-Certificate -Cert $certificate -FilePath $public | Out-Null
-    Import-Certificate -FilePath $public -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
-    Import-Certificate -FilePath $public -CertStoreLocation Cert:\CurrentUser\TrustedPublisher | Out-Null
+    Add-FixtureTrust Root
+    Add-FixtureTrust TrustedPublisher
     foreach($item in @('windows/previous/Aether.exe',$installer)) {
+        Write-FixturePhase ('Signing '+[IO.Path]::GetFileName($item))
         $signed=Set-AuthenticodeSignature -FilePath $item -Certificate $certificate -HashAlgorithm SHA256
         if($signed.Status -ne 'Valid'){throw "CI fixture could not be signed: $($signed.Status)"}
     }
@@ -26,6 +66,7 @@ try {
     New-Item -ItemType Directory -Path $install | Out-Null
     Copy-Item 'windows/previous/*' $install -Recurse
     $exe=Join-Path $install 'Aether.exe'
+    Write-FixturePhase 'Checking exact signer and rejection of a different publisher'
     Assert-AetherPublisher $exe $pin
     Assert-AetherPublisher $installer $pin
     try{Assert-AetherPublisher $installer ('f'*64);throw 'Wrong publisher incorrectly accepted'}
@@ -34,6 +75,7 @@ try {
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
     $env:AETHER_TEST_PROFILE=$root
     function Run-AetherSmoke([string]$Phase) {
+        Write-FixturePhase "Running WebView2 smoke: $Phase"
         $p=Start-Process -FilePath $exe -ArgumentList "--self-test=$Phase" -PassThru
         try {
             if(!$p.WaitForExit(120000)){throw "WebView2 smoke timed out: $Phase"}
@@ -45,6 +87,7 @@ try {
         } finally { if(!$p.HasExited){$p.Kill()};$p.Dispose() }
     }
     function Invoke-FixtureUpgrade([string]$From,[string]$Tag,[Diagnostics.Process]$App) {
+        Write-FixturePhase "Staging $Tag from $From"
         $id=[Guid]::NewGuid().ToString('N')
         $tx=Join-Path $stage ('tx-'+$id)
         New-Item -ItemType Directory -Path $tx | Out-Null
@@ -71,10 +114,16 @@ try {
                 }
                 Start-Sleep -Milliseconds 125
             }
+            Write-FixturePhase "Worker verified bytes and signer for $Tag; closing previous browser"
             [IO.File]::WriteAllBytes((Join-Path $tx 'commit'),[byte[]]@(0x41))
             if(!$App.CloseMainWindow()){throw 'Old Aether did not have a window'}
             if(!$App.WaitForExit(30000)){throw 'Old Aether did not close'}
             if(!$proc.WaitForExit(150000)){throw 'Installer worker did not finish'}
+            if($proc.ExitCode -ne 0) {
+                Get-Content (Join-Path $tx 'stderr.txt') | Write-Host
+                throw 'Installer worker exited unsuccessfully'
+            }
+            Write-FixturePhase "Installer worker finished: $Tag"
             if(Test-Path (Join-Path $tx 'update-error.txt')){
                 Get-Content (Join-Path $tx 'update-error.txt') | Write-Host
                 throw 'Worker reported an unrecovered error'
@@ -110,6 +159,20 @@ try {
     Run-AetherSmoke 'read'
     Write-Host 'PASS rollback preserved exact prior executable, tabs and test sign-in cookie'
 } finally {
+    $fixtureStage=Join-Path $root 'update-stage'
+    if(Test-Path -LiteralPath $fixtureStage) {
+        foreach($txDir in @(Get-ChildItem -LiteralPath $fixtureStage -Directory -Filter 'tx-*')) {
+            foreach($name in @('setup.log','stderr.txt','update-error.txt','awaiting-health','healthy','installed')) {
+                $record=Join-Path $txDir.FullName $name
+                if(Test-Path -LiteralPath $record -PathType Leaf) {
+                    Copy-Item -LiteralPath $record -Destination (Join-Path $evidence ($txDir.Name+'-'+$name)) -ErrorAction Continue
+                }
+            }
+        }
+    }
+    if(Test-Path -LiteralPath (Join-Path $root 'failure.txt')) {
+        Copy-Item -LiteralPath (Join-Path $root 'failure.txt') -Destination $evidence -ErrorAction Continue
+    }
     foreach($p in $tracked){try{if(!$p.HasExited){$p.CloseMainWindow() | Out-Null}}catch{}}
     foreach($store in @('My','Root','TrustedPublisher')) {
         Remove-Item "Cert:\CurrentUser\$store\$thumb" -ErrorAction SilentlyContinue

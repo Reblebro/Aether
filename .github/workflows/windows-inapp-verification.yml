@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: aether-windows-inapp-update
+  group: aether-windows-inapp-update-isolated
   cancel-in-progress: false
 jobs:
   artwork:
@@ -74,14 +74,12 @@ jobs:
           & $iscc /DAppVersion=0.3.970 windows/installer.iss
           if($LASTEXITCODE -ne 0){throw 'Fixture installer build failed'}
       - name: Signed install, healthy restart and rollback on real Windows
+        timeout-minutes: 12
         shell: pwsh
         run: ./tools/windows-inapp-fixture/run.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: windows-inapp-evidence
-          path: |
-            ${{ env.LOCALAPPDATA }}/Aether/update-stage/tx-*/setup.log
-            ${{ env.LOCALAPPDATA }}/Aether/update-stage/tx-*/*.txt
-            ${{ env.LOCALAPPDATA }}/Aether/assertions-*.txt
-          if-no-files-found: ignore
+          path: ${{ runner.temp }}/aether-inapp-evidence/
+          if-no-files-found: error
