@@ -19,6 +19,8 @@ def main():
                 with lock: events.add(path)
                 self.send_response(204); self.end_headers(); return
             if path == "/":
+                if "Aether/0.3.32" in self.headers.get("User-Agent",""):
+                    with lock: events.add("/identified")
                 body = f"""<!doctype html><meta charset=utf-8><title>Local opener fixture</title>
 <style>html,body{{margin:0;height:100%}}button{{position:absolute;inset:10%;width:80%;height:80%;font:32px sans-serif}}</style>
 <button id="open">Open local sign-in fixture</button>
@@ -79,11 +81,11 @@ if(window.opener && document.cookie.includes('aether_fixture=ok')) {{
                     subprocess.run(["xdotool","mousemove","--window",win,str(int(dims["WIDTH"])//2),str(int(dims["HEIGHT"])//2),"click","1"],check=True)
                     deadline=time.monotonic()+25
                     while time.monotonic()<deadline:
-                        with lock: done={"/popup-ready","/complete"} <= events
+                        with lock: done={"/popup-ready","/complete","/identified"} <= events
                         receipt=log.read_text()
-                        if done and "AETHER_POPUP_READY" in receipt and "AETHER_POPUP_CLOSED" in receipt:
+                        if done and "AETHER_POPUP_READY" in receipt and "AETHER_POPUP_CLOSED" in receipt and "AETHER_POPUP_OPENER_RESTORED" in receipt:
                             with lock: assert "/unexpected" not in events
-                            print("PASS real click, related popup, first-party fixture cookie, cross-origin opener message and popup close")
+                            print("PASS real click, related popup, first-party fixture cookie, cross-origin opener message, genuine browser identity and opener address restoration")
                             return
                         if child.poll() is not None: raise RuntimeError("Aether exited")
                         time.sleep(.1)
