@@ -44,7 +44,7 @@ static inline gpointer checkpoint_run(gpointer data){
 static inline gboolean checkpoint_submit(CheckpointQueue *q,CheckpointSnapshot *s){
  if(!s)return FALSE;
  g_mutex_lock(&q->lock);
- if(checkpoint_equal(q->pending,s)||(!q->pending&&!q->active&&checkpoint_equal(q->durable,s))){
+ if((q->running&&checkpoint_equal(q->pending,s))||(!q->pending&&!q->active&&checkpoint_equal(q->durable,s))){
   g_mutex_unlock(&q->lock);checkpoint_free(s);return FALSE;
  }
  if(checkpoint_equal(q->active,s)){
