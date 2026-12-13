@@ -1,7 +1,7 @@
 name: Settings Studio
 on:
   push:
-    branches: [john/customization-studio]
+    branches: [john/customization-studio, john/performance-render-intent]
   workflow_dispatch:
 permissions:
   contents: read
