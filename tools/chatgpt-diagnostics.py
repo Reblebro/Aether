@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Local Aether startup + ChatGPT performance capture. No third-party upload."""
+import argparse
+import collections
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import threading
+import time
+
+P = pathlib.Path
+CLOCK = os.sysconf("SC_CLK_TCK")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+EVENT = re.compile(r"AETHER_PERF ([a-z_]+) ms=([0-9.]+)(?: gap_ms=([0-9.]+))?$")
+NUMERIC = re.compile(r"(?:[a-z0-9_]+=[0-9.]+)(?: [a-z0-9_]+=[0-9.]+)*$")
+RENDER = re.compile(r"AETHER_RENDER intent=\d+ calibrated=\d+ selected=[a-z-]+ effective=[a-z-]+ engine=\d+\.\d+\.\d+ decoder=unknown gpu_work=unknown$")
+ALLOWED = {"startup_begin","gtk_ready","profile_ready","shell_built","shell_shown","main_loop_enter","engine_begin","engine_dlopen_end","context_begin","context_end","engine_ready","view_begin","view_created","view_configured","view_attached","load_started","load_redirected","load_committed","load_finished","main_gap"}
+PAGE_KEYS = {"ms","dns_ms","connect_ms","ttfb_ms","dom_ms","load_ms","sample_ms","frames","p95_ms","max_ms","slow_frames","long_tasks","hidden"}
+def read(path):
+    try: return P(path).read_text().strip()
+    except (OSError,UnicodeError): return ""
+def number(path):
+    value=read(path)
+    try: return int(value)
+    except ValueError: return None
+def command(args):
+    try: return subprocess.check_output(args,stderr=subprocess.DEVNULL,text=True,timeout=5).strip()
+    except (OSError,subprocess.SubprocessError): return ""
+def gpu_info():
+    out=[]
+    for p in sorted(P("/sys/class/drm").glob("card[0-9]*")):
+        if not re.fullmatch(r"card\d+",p.name): continue
+        d=p/"device"
+        if not d.exists(): continue
+        driver=d/"driver"
+        out.append({"card":p.name,"vendor":read(d/"vendor"),"device":read(d/"device"),
+                    "driver":driver.resolve().name if driver.exists() else None,
+                    "busy_percent":number(d/"gpu_busy_percent"),
+                    "frequency_mhz":number(p/"gt_cur_freq_mhz") or number(p/"gt"/"gt0"/"rps_act_freq_mhz"),
+                    "runtime_status":read(d/"power/runtime_status")})
+    return out
+def system():
+    mem={}
+    for line in read("/proc/meminfo").splitlines():
+        if ":" not in line: continue
+        key,val=line.split(":",1)
+        if key in ("MemTotal","MemAvailable","SwapTotal","SwapFree"): mem[key]=int(val.split()[0])
+    pressure={}
+    for k in ("cpu","memory","io"):
+        pressure[k]=read("/proc/pressure/"+k)
+    return {"memory_kib":mem,"pressure":pressure,"gpu":gpu_info()}
+def hardware():
+    cpu=next((x.split(":",1)[1].strip() for x in read("/proc/cpuinfo").splitlines() if x.startswith("model name")),None)
+    version=command(["dpkg-query","-W","-f=${Version}","libwebkit2gtk-4.1-0"])
+    return {"cpu":cpu,"logical_cpus":os.cpu_count(),"kernel":os.uname().release,
+            "session_type":os.environ.get("XDG_SESSION_TYPE","unknown"),
+            "webkit_package":version,"gpu":gpu_info(),
+            "gtk_package":command(["dpkg-query","-W","-f=${Version}","libgtk-3-0t64"])}
+def process_tree(pid):
+    proc={}
+    for p in P("/proc").iterdir():
+        if not p.name.isdigit(): continue
+        s=read(p/"stat")
+        if not s: continue
+        try:
+            end=s.rfind(")")
+            f=s[end+2:].split()
+            proc[int(p.name)]=(int(f[1]),int(f[19]),int(f[11])+int(f[12]),int(f[21]),s[s.find("(")+1:end])
+        except (ValueError,IndexError): pass
+    members={pid} if pid in proc else set()
+    while True:
+        new=members|{k for k,v in proc.items() if v[0] in members}
+        if new==members: break
+        members=new
+    data={}
+    for k in members:
+        _,start,ticks,rss,name=proc[k]
+        role="browser" if k==pid else "web" if "WebKitWebProcess" in name or name.startswith("WebKitWebProces") else "network" if name.startswith("WebKitNetwork") else "gpu" if name.startswith("WebKitGPU") else "helper"
+        pss=None
+        for line in read(f"/proc/{k}/smaps_rollup").splitlines():
+            if line.startswith("Pss:"):
+                pss=int(line.split()[1]);break
+        io={}
+        for line in read(f"/proc/{k}/io").splitlines():
+            if ":" not in line: continue
+            key,val=line.split(":",1)
+            if key in ("read_bytes","write_bytes"): io[key]=int(val)
+        data[(k,start)]={"role":role,"ticks":ticks,"rss_kib":max(0,rss)*PAGE//1024,"pss_kib":pss,"io":io}
+    return data
+def sample(pid,previous,dt):
+    current=process_tree(pid)
+    groups={}
+    for identity,d in current.items():
+        g=groups.setdefault(d["role"],{"processes":0,"cpu_percent_one_core":0.,"rss_kib":0,"pss_kib":0,"pss_complete":True,"read_bytes":0,"write_bytes":0})
+        g["processes"]+=1;g["rss_kib"]+=d["rss_kib"]
+        if d["pss_kib"] is None: g["pss_complete"]=False
+        else: g["pss_kib"]+=d["pss_kib"]
+        old=previous.get(identity)
+        if old and dt>0:
+            g["cpu_percent_one_core"]+=max(0,d["ticks"]-old["ticks"])*100/CLOCK/dt
+            for key in ("read_bytes","write_bytes"):
+                g[key]+=max(0,d["io"].get(key,0)-old["io"].get(key,0))
+    return groups,current
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--binary",default=str(P.home()/".local/share/aether/aether"))
+    p.add_argument("--seconds",type=int,default=90,choices=range(20,301),metavar="20-300")
+    p.add_argument("--out",default="aether-chatgpt-diagnostics.json")
+    args=p.parse_args()
+    binary=str(P(args.binary).expanduser().resolve())
+    if not P(binary).is_file(): p.error("Aether binary not found; use --binary /path/to/aether")
+    version=command([binary,"--version"])
+    if not re.fullmatch(r"Aether \d+\.\d+\.\d+",version): p.error("unrecognized Aether binary version")
+    help_text=command([binary,"--help"])
+    native="--perf-trace" in help_text
+    if not native: print("Older binary: OS and renderer capture only; native timings require 0.3.34.")
+    print("Close other normal Aether windows first. This uses your existing local profile.")
+    print("During capture, open a conversation and generate a response. Close Aether when finished.")
+    traces=[];lock=threading.Lock();collect=True
+    child=subprocess.Popen([binary,"--perf-trace" if native else "--renderer-report","--open","https://chatgpt.com/"],
+                           stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True,errors="replace",start_new_session=True)
+    started=time.monotonic()
+    def drain():
+        for raw in child.stderr:
+            line=raw.strip()
+            entry=None
+            m=EVENT.fullmatch(line)
+            if m and m[1] in ALLOWED:
+                entry={"event":m[1],"ms":float(m[2])}
+                if m[3]: entry["gap_ms"]=float(m[3])
+            elif line.startswith("AETHER_PAGE ") and NUMERIC.fullmatch(line[12:]):
+                try:
+                    values={k:float(v) for k,v in (x.split("=") for x in line[12:].split())}
+                    if set(values)==PAGE_KEYS: entry={"event":"page_sample",**values}
+                except ValueError: pass
+            elif RENDER.fullmatch(line): entry={"event":"renderer","receipt":line}
+            if entry is not None:
+                with lock:
+                    if collect and len(traces)<3000: traces.append(entry)
+    reader=threading.Thread(target=drain,daemon=True);reader.start()
+    report={"schema":1,"version":version,"native_trace_available":native,"hardware":hardware(),"samples":[]}
+    previous={};last=started
+    try:
+        while child.poll() is None and time.monotonic()-started<args.seconds:
+            now=time.monotonic()
+            groups,previous=sample(child.pid,previous,now-last)
+            report["samples"].append({"elapsed_ms":round((now-started)*1000),"processes":groups,"system":system()})
+            last=now
+            time.sleep(max(.05,1-(time.monotonic()-now)))
+    except KeyboardInterrupt: pass
+    with lock:
+        collect=False
+        report["trace"]=list(traces)
+    report["capture_seconds"]=round(time.monotonic()-started,2)
+    report["browser_exit_code"]=child.poll()
+    report["notes"]=["CPU counters cover observed live processes; exits between samples can be missed.",
+        "PSS is reliable only where pss_complete is true; RSS can double count shared memory.",
+        "Frame samples measure page requestAnimationFrame scheduling, not actual displayed GPU FPS. Hidden samples are not comparable.",
+        "Long-task count can be zero when the engine does not implement that API.",
+        "No raw browser output, cookies, page contents, credentials, URL paths, process command lines or environment dumps are included."]
+    out=P(args.out).expanduser()
+    fd=os.open(out,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,"w") as f: json.dump(report,f,indent=2);f.write("\n")
+    print("Report saved:",out.resolve(),flush=True)
+    if child.poll() is None:
+        print("Capture complete. Close the browser normally to finish this collector.",flush=True)
+        try: child.wait()
+        except KeyboardInterrupt: print("Browser remains open; report already saved.")
+    else:
+        reader.join(timeout=1)
+if __name__=="__main__":main()
