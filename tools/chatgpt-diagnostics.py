@@ -17,7 +17,7 @@ PAGE = os.sysconf("SC_PAGE_SIZE")
 EVENT = re.compile(r"AETHER_PERF ([a-z_]+) ms=([0-9.]+)(?: gap_ms=([0-9.]+))?$")
 NUMERIC = re.compile(r"(?:[a-z0-9_]+=[0-9.]+)(?: [a-z0-9_]+=[0-9.]+)*$")
 RENDER = re.compile(r"AETHER_RENDER intent=\d+ calibrated=\d+ selected=[a-z-]+ effective=[a-z-]+ engine=\d+\.\d+\.\d+ decoder=unknown gpu_work=unknown$")
-ALLOWED = {"startup_begin","gtk_ready","profile_ready","shell_built","shell_shown","main_loop_enter","engine_begin","engine_dlopen_end","context_begin","context_end","engine_ready","view_begin","view_created","view_configured","view_attached","load_started","load_redirected","load_committed","load_finished","main_gap"}
+ALLOWED = {"launch_queued","launch_dispatched","startup_begin","gtk_ready","profile_ready","shell_built","shell_shown","main_loop_enter","engine_begin","engine_dlopen_end","context_begin","context_end","engine_ready","view_begin","view_created","view_configured","view_attached","load_started","load_redirected","load_committed","load_finished","main_gap"}
 PAGE_KEYS = {"ms","dns_ms","connect_ms","ttfb_ms","dom_ms","load_ms","sample_ms","frames","p95_ms","max_ms","slow_frames","long_tasks","hidden"}
 def read(path):
     try: return P(path).read_text().strip()
@@ -96,6 +96,55 @@ def process_tree(pid):
         except (ValueError,IndexError): pass
         data[(k,start)]={"role":role,"ticks":ticks,"main_ticks":main_ticks,"rss_kib":max(0,rss)*PAGE//1024,"pss_kib":pss,"io":io}
     return data
+def parse_drm_fdinfo(raw):
+    """Return only PCI DRM client identity and standard cumulative ns counters."""
+    fields={}
+    for line in raw.splitlines():
+        if ":" in line:
+            key,value=line.split(":",1);fields[key]=value.strip()
+    device=fields.get("drm-pdev","")
+    client=fields.get("drm-client-id","")
+    driver=fields.get("drm-driver","")
+    if not re.fullmatch(r"[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-7]",device) or not client.isdecimal() or not re.fullmatch(r"[a-zA-Z0-9_-]+",driver):
+        return None
+    engines={}
+    for key,value in fields.items():
+        if not re.fullmatch(r"drm-engine-[a-zA-Z0-9_-]+",key): continue
+        match=re.fullmatch(r"(\d+)\s+ns",value)
+        if match: engines[key[11:]]=int(match[1])
+    return ((device,driver,client),engines) if engines else None
+
+def drm_sample(processes,previous,dt):
+    clients={};readable=0;limited=0
+    for pid,_ in processes:
+        try: descriptors=list(P(f"/proc/{pid}/fdinfo").iterdir())
+        except OSError: continue
+        if len(descriptors)>512: limited+=1
+        for descriptor in descriptors[:512]:
+            try:
+                with descriptor.open() as f: raw=f.read(16384)
+            except (OSError,UnicodeError): continue
+            readable+=1
+            parsed=parse_drm_fdinfo(raw)
+            if parsed is None: continue
+            identity,engines=parsed
+            # The same DRM file can be held by multiple processes/descriptors.
+            # Deduplicate before differencing to avoid inflated utilization.
+            record=clients.setdefault(identity,{})
+            for key,value in engines.items(): record[key]=max(value,record.get(key,0))
+    totals={};matched=0
+    for identity,engines in clients.items():
+        old=previous.get(identity,{})
+        common=old.keys()&engines.keys()
+        if common: matched+=1
+        for key in common:
+            if engines[key]<old[key]: continue
+            totals[key]=totals.get(key,0)+engines[key]-old[key]
+    return {"clients":len(clients),"matched_clients":matched,"readable_fdinfo":readable,
+        "processes_over_descriptor_cap":limited,
+        "observed_engine_busy_ms":{k:v/1e6 for k,v in totals.items()} if totals else None,
+        "interval_ms":dt*1000},clients
+
 def sample(pid,previous,dt):
     current=process_tree(pid)
     groups={}
@@ -120,6 +169,7 @@ def main():
     p.add_argument("--out",default="aether-chatgpt-diagnostics.json")
     p.add_argument("--single-tab",action="store_true",help="skip saved tabs without replacing their checkpoint; requires instrumented Aether")
     p.add_argument("--compositor",choices=("default","software"),default="default",help="request a compositor for this run only")
+    p.add_argument("--gpu-counters",action="store_true",help="sample available DRM client engine counters; adds measurement overhead")
     p.add_argument("--self-test",action="store_true",help="check local resource sampling without launching a browser")
     args=p.parse_args()
     if args.self_test:
@@ -130,6 +180,8 @@ def main():
         result,previous=sample(os.getpid(),{},1)
         assert result["browser"]["processes"]==1 and previous
         assert system()["memory_kib"]["MemTotal"]>0
+        assert parse_drm_fdinfo("drm-driver: i915\ndrm-pdev: 0000:00:02.0\ndrm-client-id: 19\ndrm-engine-render: 123 ns\n")==(("0000:00:02.0","i915","19"),{"render":123})
+        assert parse_drm_fdinfo("drm-engine-render: 123 ns\n") is None
         print("PASS sanitized trace patterns and Linux resource sampler")
         return
     out=P(args.out).expanduser()
@@ -169,13 +221,16 @@ def main():
                 with lock:
                     if collect and len(traces)<3000: traces.append(entry)
     reader=threading.Thread(target=drain,daemon=True);reader.start()
-    report={"schema":2,"version":version,"native_trace_available":native,"single_tab_startup":args.single_tab,"compositor_request":args.compositor,"hardware":hardware(),"samples":[]}
-    previous={};last=started
+    report={"schema":2,"version":version,"native_trace_available":native,"single_tab_startup":args.single_tab,"compositor_request":args.compositor,"gpu_counters_requested":args.gpu_counters,"hardware":hardware(),"samples":[]}
+    previous={};previous_drm={};last=started
     try:
         while child.poll() is None and time.monotonic()-started<args.seconds:
             now=time.monotonic()
             groups,previous=sample(child.pid,previous,now-last)
-            report["samples"].append({"elapsed_ms":round((now-started)*1000),"processes":groups,"system":system()})
+            record={"elapsed_ms":round((now-started)*1000),"processes":groups,"system":system()}
+            if args.gpu_counters:
+                record["drm"],previous_drm=drm_sample(previous,previous_drm,now-last)
+            report["samples"].append(record)
             last=now
             time.sleep(max(.05,1-(time.monotonic()-now)))
     except KeyboardInterrupt: pass
@@ -190,6 +245,7 @@ def main():
         "PSS is reliable only where pss_complete is true; RSS can double count shared memory.",
         "Frame samples measure page requestAnimationFrame scheduling, not actual displayed GPU FPS. Hidden samples are not comparable.",
         "Long-task count can be zero when the engine does not implement that API.",
+        "DRM engine busy time is observed only for matched accessible clients, not whole-system GPU utilization. Missing counters are unknown, not zero; parallel engines may overlap.",
         "No raw browser output, cookies, page contents, credentials, URL paths, process command lines or environment dumps are included."]
     fd=os.open(out,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
     with os.fdopen(fd,"w") as f: json.dump(report,f,indent=2);f.write("\n")
