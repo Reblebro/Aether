@@ -390,6 +390,9 @@ static int wake(Tab *t){
  if(!engine())return 0;
  GtkWidget *v=wk.view_new(wk.ctx);if(!v){say("Could not create renderer.");return 0;}
  void *settings=wk.settings(v);if(!settings){g_object_unref(g_object_ref_sink(v));say("Cannot configure renderer safely.");return 0;}
+ /* Identify the actual browser, retaining WebKit\'s standard engine identity. No impersonation or provider-specific overrides. */
+ void (*identity)(void *,const char *,const char *)=dlsym(wk.handle,"webkit_settings_set_user_agent_with_application_details");
+ if(identity)identity(settings,"Aether","0.3.32");
  wk.audit(settings,FALSE);wk.autoplay(settings,TRUE);
  g_object_set(G_OBJECT(settings),"auto-load-images",!!browser_prefs[P_IMAGES],"enable-javascript",!!browser_prefs[P_JS],"default-font-size",(guint)browser_prefs[P_FONT_SIZE],"minimum-font-size",(guint)browser_prefs[P_MIN_FONT],NULL);
  /* Resolve policy only before a new WebKit view navigates. Never mutate a live view. */
@@ -1790,7 +1793,7 @@ static void popup_close(void *view,gpointer data){Tab *t=data;if(!t||!t->popup||
  gboolean returned=selected&&opener&&active()&&active()->page==opener;
  if(opener)g_object_unref(opener);
  refresh(active());if(selected&&active()&&active()->view)gtk_widget_grab_focus(active()->view);
- if(renderer_report&&returned)fputs("AETHER_POPUP_OPENER_RESTORED\n",stderr);
+ if(renderer_report&&returned&&!strcmp(gtk_entry_get_text(GTK_ENTRY(address)),active()->url))fputs("AETHER_POPUP_OPENER_RESTORED\n",stderr);
  if(renderer_report)fputs("AETHER_POPUP_CLOSED\n",stderr);
  schedule_session_save();
 }
