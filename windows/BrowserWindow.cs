@@ -102,12 +102,13 @@ internal sealed class BrowserWindow : Window
     private void ExitWorkers(){
         if(workers.Count==0)return;
         arrangingWorkers=true;
-        foreach(var p in workers){
+        var previous=workers.ToArray();workers.Clear();
+        foreach(var p in previous){
             if(p.Host.Parent is Panel panel)panel.Children.Remove(p.Host);
             p.Tab.Content=p.Host;p.WorkerSelector=null;
             if(p.View==null)Home(p);
         }
-        workers.Clear();workerGrid.Children.Clear();workerGrid.Visibility=Visibility.Collapsed;
+        workerGrid.Children.Clear();workerGrid.Visibility=Visibility.Collapsed;
         tabs.Visibility=Visibility.Visible;arrangingWorkers=false;
         if(workerButton!=null)workerButton.Content="Workers";
     }
@@ -120,6 +121,10 @@ internal sealed class BrowserWindow : Window
         while(pages.Count<WorkerCapacity)AddPage("",false);
         for(int i=0;i<WorkerCapacity;i++){
             var p=pages[(start+i)%pages.Count];workers.Add(p);p.Tab.Content=null;
+        }
+        tabs.UpdateLayout();
+        for(int i=0;i<workers.Count;i++){
+            var p=workers[i];
             var card=new DockPanel{Margin=new Thickness(2),Background=Color("#151326"),LastChildFill=true};
             var head=new DockPanel();DockPanel.SetDock(head,Dock.Top);card.Children.Add(head);
             var selector=Button($"W{i+1:00}",()=>{SelectWorker(p);p.View?.Focus();});p.WorkerSelector=selector;
