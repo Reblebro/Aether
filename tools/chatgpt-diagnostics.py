@@ -88,19 +88,28 @@ def process_tree(pid):
             if ":" not in line: continue
             key,val=line.split(":",1)
             if key in ("read_bytes","write_bytes"): io[key]=int(val)
-        data[(k,start)]={"role":role,"ticks":ticks,"rss_kib":max(0,rss)*PAGE//1024,"pss_kib":pss,"io":io}
+        main_ticks=None
+        try:
+            task_stat=read(f"/proc/{k}/task/{k}/stat")
+            fields=task_stat[task_stat.rfind(")")+2:].split()
+            main_ticks=int(fields[11])+int(fields[12])
+        except (ValueError,IndexError): pass
+        data[(k,start)]={"role":role,"ticks":ticks,"main_ticks":main_ticks,"rss_kib":max(0,rss)*PAGE//1024,"pss_kib":pss,"io":io}
     return data
 def sample(pid,previous,dt):
     current=process_tree(pid)
     groups={}
     for identity,d in current.items():
-        g=groups.setdefault(d["role"],{"processes":0,"cpu_percent_one_core":0.,"rss_kib":0,"pss_kib":0,"pss_complete":True,"read_bytes":0,"write_bytes":0})
+        g=groups.setdefault(d["role"],{"processes":0,"cpu_percent_one_core":0.,"main_thread_cpu_percent_one_core":0.,"main_thread_samples":0,"rss_kib":0,"pss_kib":0,"pss_complete":True,"read_bytes":0,"write_bytes":0})
         g["processes"]+=1;g["rss_kib"]+=d["rss_kib"]
         if d["pss_kib"] is None: g["pss_complete"]=False
         else: g["pss_kib"]+=d["pss_kib"]
         old=previous.get(identity)
         if old and dt>0:
             g["cpu_percent_one_core"]+=max(0,d["ticks"]-old["ticks"])*100/CLOCK/dt
+            if d["main_ticks"] is not None and old["main_ticks"] is not None:
+                g["main_thread_samples"]+=1
+                g["main_thread_cpu_percent_one_core"]+=max(0,d["main_ticks"]-old["main_ticks"])*100/CLOCK/dt
             for key in ("read_bytes","write_bytes"):
                 g[key]+=max(0,d["io"].get(key,0)-old["io"].get(key,0))
     return groups,current
@@ -109,6 +118,8 @@ def main():
     p.add_argument("--binary",default=str(P.home()/".local/share/aether/aether"))
     p.add_argument("--seconds",type=int,default=90,choices=range(20,301),metavar="20-300")
     p.add_argument("--out",default="aether-chatgpt-diagnostics.json")
+    p.add_argument("--single-tab",action="store_true",help="skip saved tabs without replacing their checkpoint; requires instrumented Aether")
+    p.add_argument("--compositor",choices=("default","software"),default="default",help="request a compositor for this run only")
     p.add_argument("--self-test",action="store_true",help="check local resource sampling without launching a browser")
     args=p.parse_args()
     if args.self_test:
@@ -130,10 +141,14 @@ def main():
     help_text=command([binary,"--help"])
     native="--perf-trace" in help_text
     if not native: print("Older binary: OS and renderer capture only; native timings require 0.3.34.")
+    if args.single_tab and "--perf-single-tab" not in help_text: p.error("single-tab capture requires the corrected diagnostic build")
     print("This uses your existing local profile. Other normal Aether windows must be closed.")
     print("During capture, open a conversation and generate a response. Close Aether when finished.")
     traces=[];lock=threading.Lock();collect=True
-    child=subprocess.Popen([binary,"--perf-trace" if native else "--renderer-report","--open","https://chatgpt.com/"],
+    launch=[binary,"--perf-single-tab" if args.single_tab else "--perf-trace" if native else "--renderer-report"]
+    if args.compositor=="software": launch.append("--software-rendering")
+    launch.extend(["--open","https://chatgpt.com/"])
+    child=subprocess.Popen(launch,
                            stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True,errors="replace",start_new_session=True)
     started=time.monotonic()
     def drain():
@@ -154,7 +169,7 @@ def main():
                 with lock:
                     if collect and len(traces)<3000: traces.append(entry)
     reader=threading.Thread(target=drain,daemon=True);reader.start()
-    report={"schema":1,"version":version,"native_trace_available":native,"hardware":hardware(),"samples":[]}
+    report={"schema":2,"version":version,"native_trace_available":native,"single_tab_startup":args.single_tab,"compositor_request":args.compositor,"hardware":hardware(),"samples":[]}
     previous={};last=started
     try:
         while child.poll() is None and time.monotonic()-started<args.seconds:
