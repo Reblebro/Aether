@@ -187,7 +187,8 @@ jobs:
           $p=Start-Process $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -PassThru -Wait
           if($p.ExitCode -ne 0){throw "Installation failed: $($p.ExitCode)"}
           $exe=Join-Path $env:LOCALAPPDATA 'Programs\Aether\Aether.exe'
-          if((Get-Item $exe).VersionInfo.ProductVersion -notmatch '^0\.3\.37(?:[+.].*)?$'){throw 'Wrong installed product version'}
+          $actual=(Get-Item $exe).VersionInfo.ProductVersion
+          if($actual -notmatch ('^'+[regex]::Escape($version)+'(?:[+.].*)?$')){throw "Wrong installed product version: expected $version, got $actual"}
           $p=Start-Process $exe -ArgumentList '--self-test=read' -PassThru
           if(!$p.WaitForExit(120000)){$p.Kill();throw 'Upgrade WebView2 test timed out'}
           if($p.ExitCode -ne 0 -or !(Test-Path "$env:AETHER_TEST_PROFILE/result-read.txt")){throw 'Upgrade did not recover tab state and cookie'}

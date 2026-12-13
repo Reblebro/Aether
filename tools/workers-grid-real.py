@@ -35,7 +35,10 @@ def main():
                 </style><textarea aria-label="Worker {n}"></textarea><script>
                 const report=()=>{{if(!document.hidden&&innerWidth>50&&innerHeight>50)fetch('/visible/{n}').catch(()=>{{}})}};
                 setInterval(report,200);addEventListener('resize',report);document.addEventListener('visibilitychange',report);
-                document.querySelector('textarea').addEventListener('input',()=>fetch('/typed/{n}'));
+                const field=document.querySelector('textarea');
+                field.addEventListener('pointerdown',e=>{{if(e.isTrusted)fetch('/clicked/{n}')}});
+                field.addEventListener('focus',()=>fetch('/focused/{n}'));
+                field.addEventListener('input',e=>{{if(e.isTrusted)fetch('/typed/{n}')}});
                 report();</script>""".encode()
             else: body = b"ok"
             self.send_response(200)
@@ -70,17 +73,22 @@ def main():
                     x("key","ctrl+l","ctrl+shift+g")
                     wait(lambda:"AETHER_WORKERS enter slots=8 live=8" in log.read_text(),child,log)
                     wait(lambda:visible <= seen(),child,log)
-                    def worker_point():
-                        lines=[line.split() for line in log.read_text().splitlines() if line.startswith("AETHER_WORKER_POINT 6 ")]
+                    def point(kind):
+                        lines=[line.split() for line in log.read_text().splitlines() if line.startswith("AETHER_WORKER_"+kind+" 6 ")]
                         return lines[-1][2:] if lines else None
-                    wait(worker_point,child,log)
-                    px,py=worker_point()
-                    x("mousemove",px,py,"click","1")
-                    x("type","worker-six")
                     try:
+                        wait(lambda:point("HEADER") and point("POINT"),child,log)
+                        x("windowactivate","--sync",win)
+                        x("mousemove","--sync",*point("HEADER"))
+                        x("click","1")
+                        wait(lambda:"AETHER_WORKER_SELECTED slot=6" in log.read_text(),child,log)
+                        x("mousemove","--sync",*point("POINT"))
+                        x("click","1")
+                        wait(lambda:"/clicked/6" in seen() and "/focused/6" in seen(),child,log)
+                        x("type","--clearmodifiers","--delay","80","worker-six")
                         wait(lambda:"/typed/6" in seen(),child,log)
                     except RuntimeError:
-                        print("Observed input endpoints:",sorted(p for p in seen() if p.startswith("/typed/")),flush=True)
+                        print("Observed input endpoints:",sorted(p for p in seen() if p.startswith(("/typed/","/clicked/","/focused/"))),flush=True)
                         raise
                     assert not any(p.startswith("/typed/") and p!="/typed/6" for p in seen()),seen()
                     x("key","ctrl+l","ctrl+shift+g")

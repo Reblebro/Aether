@@ -450,6 +450,10 @@ static gboolean worker_view_focus(GtkWidget *w,GdkEvent *event,gpointer data){
  Tab *t=data;if(!worker_grid||!t->worker_body)return FALSE;
  worker_select(t);
  if(event&&event->type==GDK_BUTTON_PRESS&&!gtk_widget_has_focus(w))gtk_widget_grab_focus(w);
+ if(renderer_report&&event){
+  for(int i=0;i<WORKER_CAPACITY;i++)if(worker_tabs[i]==t)
+   fprintf(stderr,"AETHER_WORKER_EVENT slot=%d type=%d focused=%d\n",i+1,event->type,gtk_widget_has_focus(w));
+ }
  return FALSE;
 }
 #endif
@@ -1901,7 +1905,9 @@ static void worker_select(Tab *t){
 }
 static void worker_select_click(GtkWidget *w,gpointer data){
  (void)w;Tab *t=data;worker_select(t);
- if(t->view)gtk_widget_grab_focus(t->view);
+ if(t->view){gtk_window_set_focus(GTK_WINDOW(window),t->view);gtk_widget_grab_focus(t->view);}
+ if(renderer_report)for(int i=0;i<WORKER_CAPACITY;i++)if(worker_tabs[i]==t)
+  fprintf(stderr,"AETHER_WORKER_SELECTED slot=%d focused=%d\n",i+1,t->view&&gtk_widget_has_focus(t->view));
 }
 static void worker_exit(void){
  if(!worker_grid)return;
@@ -1931,6 +1937,9 @@ static void worker_geometry(GtkWidget *grid,GtkAllocation *allocation,gpointer u
   int x=0,y=0,width=gtk_widget_get_allocated_width(t->view),height=gtk_widget_get_allocated_height(t->view);
   if(width>50&&height>50&&gtk_widget_translate_coordinates(t->view,window,0,0,&x,&y))
    fprintf(stderr,"AETHER_WORKER_POINT %d %d %d\n",i+1,ox+x+width/2,oy+y+height/2);
+  GtkWidget *selector=t->worker_select_button;
+  if(selector&&gtk_widget_translate_coordinates(selector,window,0,0,&x,&y))
+   fprintf(stderr,"AETHER_WORKER_HEADER %d %d %d\n",i+1,ox+x+gtk_widget_get_allocated_width(selector)/2,oy+y+gtk_widget_get_allocated_height(selector)/2);
  }
 }
 static void worker_toggle(GtkWidget *w,gpointer data){
@@ -2531,6 +2540,8 @@ static gboolean test_studio_navigation(gpointer data){
   assert(test_named_widget(w,"studio-save")&&test_named_widget(w,"studio-apply")&&test_named_widget(w,"studio-cancel"));
   const char *capture=g_getenv("AETHER_TEST_STUDIO_SCREENSHOT");if(capture&&*capture&&!private_mode){GdkWindow *surface=gtk_widget_get_window(w);assert(surface);GdkPixbuf *pix=gdk_pixbuf_get_from_window(surface,0,0,gtk_widget_get_allocated_width(w),gtk_widget_get_allocated_height(w));assert(pix);assert(gdk_pixbuf_save(pix,capture,"png",NULL,NULL));g_object_unref(pix);}
   gtk_entry_set_text(GTK_ENTRY(search),"javascript");assert(!strcmp(gtk_label_get_text(GTK_LABEL(title)),"Privacy & downloads")&&!gtk_widget_get_visible(preview));
+ gtk_entry_set_text(GTK_ENTRY(search),"resolution");assert(!strcmp(gtk_label_get_text(GTK_LABEL(title)),"Display, resolution & startup"));
+ gtk_entry_set_text(GTK_ENTRY(search),"clipboard paste");assert(!strcmp(gtk_label_get_text(GTK_LABEL(title)),"Privacy & downloads"));
   gtk_entry_set_text(GTK_ENTRY(search),"");gtk_list_box_select_row(GTK_LIST_BOX(nav),first);assert(gtk_widget_get_visible(preview));
   *done=TRUE;gtk_dialog_response(GTK_DIALOG(w),GTK_RESPONSE_CANCEL);break;
  }
