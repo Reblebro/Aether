@@ -327,7 +327,10 @@ static void open_chatgpt(GtkWidget *w,gpointer data){(void)w;Tab *t=data;
 #ifndef TEST_GTK_ABI
  worker_select(t);
 #endif
- if(active()!=t)return;gtk_entry_set_text(GTK_ENTRY(address),"https://chatgpt.com/");navigate(NULL,NULL);}
+ if(active()!=t){return;}
+ gtk_entry_set_text(GTK_ENTRY(address),"https://chatgpt.com/");
+ navigate(NULL,NULL);
+}
 static GtkWidget *home_label(GtkWidget *box,const char *value,const char *style){GtkWidget *l=gtk_label_new(value);gtk_widget_set_name(l,style);gtk_label_set_xalign(GTK_LABEL(l),0);gtk_label_set_line_wrap(GTK_LABEL(l),TRUE);gtk_box_pack_start(GTK_BOX(box),l,FALSE,FALSE,0);return l;}
 #ifndef TEST_GTK_ABI
 #include "celestial.h"
@@ -1922,7 +1925,15 @@ static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(
 #ifndef TEST_GTK_ABI
  if(worker_grid&&!worker_building){if(!t->worker_body)worker_exit();else worker_highlight();}
 #endif
- if(!t->defer_home&&!t->placeholder&&!t->view&&!auto_resume_eligible(t)&&(!t->dormant||auto_resume_ready||test_mode))home(t);if(t->info_idle){cancel_tab_info(t);update_tab(t);}entry_if_changed(address,t->url);sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);connection_status(t);schedule_session_save();queue_auto_resume(t);}}
+ if(!t->defer_home&&!t->placeholder&&!t->view&&!auto_resume_eligible(t)&&(!t->dormant||auto_resume_ready||test_mode)){home(t);}
+ if(t->info_idle){cancel_tab_info(t);update_tab(t);}
+ entry_if_changed(address,t->url);
+ sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));
+ sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));
+ sensitive_if_changed(reload_button,t->view!=NULL);
+ sensitive_if_changed(sleep_button,t->view!=NULL);
+ connection_status(t);schedule_session_save();queue_auto_resume(t);
+ }}
 static int resolve_browser_input(const char *input,char *out,size_t cap,int *alias){
  if(!resolve_input(input,out,cap,alias))return 0;
  const char *q=input;while(g_ascii_isspace(*q))q++;
