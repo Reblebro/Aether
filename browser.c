@@ -1787,9 +1787,12 @@ static void popup_close(void *view,gpointer data){Tab *t=data;if(!t||!t->popup||
  gboolean selected=active()==t;forget_opener(t);release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),n);free(t);
  if(!gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)))new_tab(NULL,1);
  else if(selected&&opener){int i=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),opener);if(i>=0)gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),i);}
+ gboolean returned=selected&&opener&&active()&&active()->page==opener;
  if(opener)g_object_unref(opener);
  refresh(active());if(selected&&active()&&active()->view)gtk_widget_grab_focus(active()->view);
- if(renderer_report)fputs("AETHER_POPUP_CLOSED\n",stderr);schedule_session_save();
+ if(renderer_report&&returned)fputs("AETHER_POPUP_OPENER_RESTORED\n",stderr);
+ if(renderer_report)fputs("AETHER_POPUP_CLOSED\n",stderr);
+ schedule_session_save();
 }
 static void close_tab(GtkWidget *w,gpointer d){(void)w;(void)d;close_specific(active());}
 static void tab_close_click(GtkWidget *w,gpointer data){(void)w;close_specific(data);}
