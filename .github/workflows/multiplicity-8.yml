@@ -174,9 +174,23 @@ jobs:
         run: |
           $version=(Get-Content VERSION -Raw).Trim()
           $installer=Resolve-Path "dist/Aether-v$version-Windows-x86_64.exe"
+          $legacy=Join-Path $env:RUNNER_TEMP 'Aether-v0.3.36-Windows-x86_64.exe'
+          Invoke-WebRequest 'https://github.com/Reblebro/Aether/releases/download/v0.3.36-windows-preview.1/Aether-v0.3.36-Windows-x86_64.exe' -OutFile $legacy
+          if((Get-FileHash $legacy -Algorithm SHA256).Hash.ToLowerInvariant() -ne '5497518e626f58e0c5cf04deeb37cb50a9b1e7e9a27e7fea506727de3cafff8e'){throw 'Predecessor installer hash mismatch'}
+          $p=Start-Process $legacy -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=legacy-install.log' -PassThru -Wait
+          if($p.ExitCode -ne 0){throw 'Predecessor installation failed'}
+          $exe=Join-Path $env:LOCALAPPDATA 'Programs\Aether\Aether.exe'
+          $env:AETHER_TEST_PROFILE=Join-Path $env:RUNNER_TEMP 'AetherUpgrade'
+          $p=Start-Process $exe -ArgumentList '--self-test=write' -PassThru
+          if(!$p.WaitForExit(120000)){$p.Kill();throw 'Predecessor WebView2 test timed out'}
+          if($p.ExitCode -ne 0 -or !(Test-Path "$env:AETHER_TEST_PROFILE/result-write.txt")){throw 'Predecessor WebView2 test failed'}
           $p=Start-Process $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -PassThru -Wait
           if($p.ExitCode -ne 0){throw "Installation failed: $($p.ExitCode)"}
           $exe=Join-Path $env:LOCALAPPDATA 'Programs\Aether\Aether.exe'
+          if((Get-Item $exe).VersionInfo.ProductVersion -notmatch '^0\.3\.37(?:[+.].*)?$'){throw 'Wrong installed product version'}
+          $p=Start-Process $exe -ArgumentList '--self-test=read' -PassThru
+          if(!$p.WaitForExit(120000)){$p.Kill();throw 'Upgrade WebView2 test timed out'}
+          if($p.ExitCode -ne 0 -or !(Test-Path "$env:AETHER_TEST_PROFILE/result-read.txt")){throw 'Upgrade did not recover tab state and cookie'}
           $env:AETHER_TEST_PROFILE=Join-Path $env:RUNNER_TEMP 'AetherSmoke'
           foreach($phase in @('write','read')){
             $p=Start-Process $exe -ArgumentList "--self-test=$phase" -PassThru
@@ -195,6 +209,8 @@ jobs:
           name: windows-diagnostics
           path: |
             install.log
+            legacy-install.log
+            ${{ runner.temp }}/AetherUpgrade/*.txt
             ${{ runner.temp }}/AetherSmoke/result-*.txt
             ${{ runner.temp }}/AetherSmoke/assertions-*.txt
             ${{ runner.temp }}/AetherSmoke/failure.txt
@@ -214,7 +230,7 @@ jobs:
 
   publish-preview:
     if: github.ref == 'refs/heads/john/multiplicity-8' && github.event_name == 'push'
-    needs: [linux, linux-upgrade, windows]
+    needs: [linux, linux-upgrade]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -224,11 +240,7 @@ jobs:
         with:
           name: settings-studio-linux
           path: dist
-      - uses: actions/download-artifact@v4
-        with:
-          name: windows-candidate
-          path: dist
-      - name: Publish immutable opt-in cross-platform preview
+      - name: Publish immutable opt-in Linux preview
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -237,8 +249,7 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS.txt
           mv aether aether-linux-x86_64
-          test -s Aether-v0.3.37-Windows-x86_64.exe
-          sha256sum aether-linux-x86_64 Aether-v0.3.37-Windows-x86_64.exe > SHA256SUMS.txt
+          sha256sum aether-linux-x86_64 > SHA256SUMS.txt
           version=$(cat candidate-version)
           test "$version" = 0.3.37
           tag="v${version}-preview.1"
@@ -246,13 +257,56 @@ jobs:
             echo "Versioned preview already exists; refusing to replace it."
             exit 1
           fi
-          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether 0.3.37 | Multiplicity Eight-Worker Preview" --notes "Opt-in Linux and Windows x86_64 preview. Workers button or Ctrl+Shift+G displays eight real tabs in one window, using the existing WebKit views and shared profile. Clicking a worker selects its tab; Tabs returns to normal view. Missing slots are blank, suspended tabs require selection or resume. No prompt automation or additional model allowance. Native UI, real eight-view visibility, input isolation, no-reload layout switch, and actual upgrade/restart gates required. Physical ThinkPad performance is not yet certified. Windows uses WebView2, and the installer is unsigned; automatic Windows update remains unavailable. Stable releases unchanged."
-          gh release upload "$tag" aether-linux-x86_64 Aether-v0.3.37-Windows-x86_64.exe SHA256SUMS.txt
+          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether 0.3.37 | Multiplicity Eight-Worker Preview" --notes "Opt-in Linux x86_64 preview. Workers button or Ctrl+Shift+G displays eight real tabs in one window, using the existing WebKit views and shared profile. Clicking a worker selects its tab; Tabs returns to normal view. Missing slots are blank, suspended tabs require selection or resume. No prompt automation or additional model allowance. Native UI, real eight-view visibility, input isolation, no-reload layout switch, and actual upgrade/restart gates required. Physical ThinkPad performance is not yet certified. Windows preview is independently gated and published separately. Stable releases unchanged."
+          gh release upload "$tag" aether-linux-x86_64 SHA256SUMS.txt
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp | jq --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("ambiguous release") end' > release-meta.json
           python3 - <<'PY'
           import hashlib, json, pathlib
           assets=json.load(open("release-meta.json"))["assets"]
-          for name in ("aether-linux-x86_64","Aether-v0.3.37-Windows-x86_64.exe","SHA256SUMS.txt"):
+          for name in ("aether-linux-x86_64","SHA256SUMS.txt"):
+              matches=[a for a in assets if a["name"]==name]
+              payload=pathlib.Path(name).read_bytes()
+              assert len(matches)==1
+              a=matches[0]
+              assert a["state"]=="uploaded" and a["size"]==len(payload)
+              assert a["digest"]=="sha256:"+hashlib.sha256(payload).hexdigest()
+          PY
+          gh release edit "$tag" --draft=false --prerelease --latest=false
+
+  publish-windows-preview:
+    if: github.ref == 'refs/heads/john/multiplicity-8' && github.event_name == 'push'
+    needs: [windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-candidate
+          path: dist
+      - name: Publish immutable manual Windows preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd dist
+          tag=v0.3.37-windows-preview.1
+          asset=Aether-v0.3.37-Windows-x86_64.exe
+          test -s "$asset"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Windows preview already exists; refusing to replace it."
+            exit 1
+          fi
+          sha256sum "$asset" > SHA256SUMS-Windows.txt
+          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether 0.3.37 | Multiplicity Windows preview" --notes "Manual unsigned Windows x64 preview. Native WebView2 eight-worker grid. Installed application, previous 0.3.36 upgrade, session/cookie preservation and eight live-view assertions are mandatory. Physical-device performance remains unverified. Automatic installation and stable publication are unchanged."
+          gh release upload "$tag" "$asset" SHA256SUMS-Windows.txt
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp | jq --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("ambiguous release") end' > release-meta.json
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          assets=json.load(open("release-meta.json"))["assets"]
+          for name in ("Aether-v0.3.37-Windows-x86_64.exe","SHA256SUMS-Windows.txt"):
               matches=[a for a in assets if a["name"]==name]
               payload=pathlib.Path(name).read_bytes()
               assert len(matches)==1
