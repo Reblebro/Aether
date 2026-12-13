@@ -64,7 +64,7 @@ static void schedule_session_save(void);
 static int engine_failed=0, test_mode=0, private_mode=0, software_rendering=0, calibrated_text=0, renderer_report=0, scheduler_report=0;
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 static Tab *active(void){GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)));return p?g_object_get_data(G_OBJECT(p),"tab"):NULL;}
 static void label_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_label_get_text(GTK_LABEL(w)),s))gtk_label_set_text(GTK_LABEL(w),s);}
 static void name_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_widget_get_name(w),s))gtk_widget_set_name(w,s);}
@@ -418,6 +418,10 @@ static SettingsState settings_state;
 static int committed_autosave=1,committed_save_delay=1200;
 static ChromeLayout chrome_layout={1,132,30};
 static GtkCssProvider *chrome_provider;
+static ElementStyle applied_styles[E_COUNT];static gboolean applied_styles_valid;
+static unsigned long chrome_css_builds,chrome_css_skips,chrome_tab_updates,chrome_tab_skips,chrome_tab_passes;
+static unsigned chrome_batch_depth;
+static int applied_tab_policy[12];static gboolean applied_tab_policy_valid;
 static GtkWidget *settings_header,*settings_nav,*settings_tools,*settings_actions,*settings_stop,*settings_home,*settings_go,*settings_tab_menu;
 static int effective_tab_width=132;
 static int chrome_pinned_count;
@@ -657,9 +661,25 @@ static char *settings_encode(const SettingsState *v,gsize *size){
  write_appearance_slots(k,v);
  char *b=g_key_file_to_data(k,size,NULL);g_key_file_free(k);return b;
 }
+static gboolean layout_equal(ChromeLayout a,ChromeLayout b){return a.enabled==b.enabled&&a.width==b.width&&a.height==b.height;}
+static gboolean element_equal(const ElementStyle *a,const ElementStyle *b){
+ return a->w==b->w&&a->h==b->h&&a->pad==b->pad&&a->radius==b->radius&&a->font==b->font&&a->gap==b->gap&&a->margin==b->margin&&a->border_width==b->border_width&&a->alpha==b->alpha&&a->bold==b->bold&&!strcmp(a->bg,b->bg)&&!strcmp(a->fg,b->fg)&&!strcmp(a->border,b->border);
+}
+static gboolean styles_equal(const ElementStyle *a,const ElementStyle *b){
+ for(int i=0;i<E_COUNT;i++)if(!element_equal(&a[i],&b[i]))return FALSE;
+ return TRUE;
+}
+static gboolean slot_equal(const AppearanceSlot *a,const AppearanceSlot *b){
+ if(a->used!=b->used)return FALSE;
+ if(!a->used)return TRUE;
+ return !strcmp(a->name,b->name)&&layout_equal(a->tab,b->tab)&&a->tools==b->tools&&a->position==b->position&&a->titles==b->titles&&a->closes==b->closes&&a->count==b->count&&a->adaptive==b->adaptive&&a->min_tab==b->min_tab&&a->close_mode==b->close_mode&&!memcmp(a->visibility,b->visibility,sizeof a->visibility)&&styles_equal(a->style,b->style);
+}
 static gboolean settings_differ(const SettingsState *a,const SettingsState *b){
- gsize na=0,nb=0;char *sa=settings_encode(a,&na),*sb=settings_encode(b,&nb);
- gboolean changed=na!=nb||memcmp(sa,sb,na)!=0;g_free(sa);g_free(sb);return changed;
+ /* Compare precisely the persisted fields, without allocations, serialization
+  * or reliance on padding bytes. */
+ if(!layout_equal(a->tab,b->tab)||a->tools!=b->tools||a->position!=b->position||a->titles!=b->titles||a->closes!=b->closes||a->count!=b->count||a->adaptive!=b->adaptive||a->min_tab!=b->min_tab||a->close_mode!=b->close_mode||a->startup!=b->startup||a->autosave!=b->autosave||a->save_delay!=b->save_delay||a->new_position!=b->new_position||a->render_mode!=b->render_mode||memcmp(a->prefs,b->prefs,sizeof a->prefs)||strcmp(a->download_dir,b->download_dir)||!styles_equal(a->style,b->style))return TRUE;
+ for(int i=0;i<APPEARANCE_SLOTS;i++)if(!slot_equal(&a->slots[i],&b->slots[i]))return TRUE;
+ return FALSE;
 }
 static gboolean chrome_save(void){
  if(private_mode||test_mode)return TRUE;
@@ -668,7 +688,7 @@ static gboolean chrome_save(void){
  gboolean ok=g_file_set_contents(chrome_path,b,(gssize)n,NULL);g_free(b);return ok;
 }
 static void setting_visible(GtkWidget *w,gboolean show){
- if(w){gtk_widget_set_no_show_all(w,!show);gtk_widget_set_visible(w,show);}
+ if(w){show=!!show;if(gtk_widget_get_no_show_all(w)==show)gtk_widget_set_no_show_all(w,!show);if(gtk_widget_get_visible(w)!=show)gtk_widget_set_visible(w,show);}
 }
 static int tab_width_for(int available,int n,int preferred,int minimum,int gap){
  int floor=MIN(preferred,minimum);
@@ -680,10 +700,14 @@ static void chrome_tab(Tab *t){
  int width=t->pinned?settings_state.prefs[P_PIN_WIDTH]:effective_tab_width;
  gboolean titles=settings_state.titles&&!t->pinned&&(!chrome_layout.enabled||width>=settings_state.prefs[P_TITLE_THRESHOLD]);
  gboolean closes=settings_state.closes&&!t->pinned&&(!chrome_layout.enabled||width>=settings_state.prefs[P_CLOSE_THRESHOLD])&&(settings_state.close_mode==0||(settings_state.close_mode==1&&t->page==selected_tab_page));
- gtk_widget_set_size_request(t->tab_box,chrome_layout.enabled||t->pinned?width:-1,chrome_layout.enabled?chrome_layout.height:-1);
- gtk_box_set_spacing(GTK_BOX(t->tab_box),settings_state.style[E_TAB].gap);
- int chars=chrome_layout.enabled?MAX(1,(width-45)/8):19;
- gtk_label_set_width_chars(GTK_LABEL(t->label),chrome_layout.enabled?1:19);
+ int requested_width=chrome_layout.enabled||t->pinned?width:-1,requested_height=chrome_layout.enabled?chrome_layout.height:-1;
+ int gap=settings_state.style[E_TAB].gap,chars=chrome_layout.enabled?MAX(1,(width-45)/8):19,min_chars=chrome_layout.enabled?1:19;
+ if(t->chrome_valid_cache&&t->chrome_width==requested_width&&t->chrome_height==requested_height&&t->chrome_gap==gap&&t->chrome_chars==chars&&t->chrome_min_chars==min_chars&&t->chrome_titles==titles&&t->chrome_closes==closes){chrome_tab_skips++;return;}
+ chrome_tab_updates++;
+ t->chrome_valid_cache=1;t->chrome_width=requested_width;t->chrome_height=requested_height;t->chrome_gap=gap;t->chrome_chars=chars;t->chrome_min_chars=min_chars;t->chrome_titles=titles;t->chrome_closes=closes;
+ gtk_widget_set_size_request(t->tab_box,requested_width,requested_height);
+ gtk_box_set_spacing(GTK_BOX(t->tab_box),gap);
+ gtk_label_set_width_chars(GTK_LABEL(t->label),min_chars);
  gtk_label_set_max_width_chars(GTK_LABEL(t->label),chars);
  setting_visible(t->label,titles);setting_visible(close,closes);
  gtk_widget_set_halign(t->indicator,titles||closes?GTK_ALIGN_FILL:GTK_ALIGN_CENTER);
@@ -691,6 +715,7 @@ static void chrome_tab(Tab *t){
  gtk_box_set_child_packing(GTK_BOX(t->tab_box),t->indicator,!titles&&!closes,!titles&&!closes,0,GTK_PACK_START);
 }
 static void chrome_refresh_tabs(gboolean force){
+ if(chrome_batch_depth&&!force)return;
  int next=chrome_layout.width;
  if(settings_state.adaptive&&chrome_layout.enabled&&(settings_state.position==0||settings_state.position==3)){
   int available=gtk_widget_get_allocated_width(notebook);
@@ -701,12 +726,13 @@ static void chrome_refresh_tabs(gboolean force){
   }
  }
  if(!force&&next==effective_tab_width)return;
- effective_tab_width=next;
- for(int i=0;i<gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook));i++){
-  GtkWidget *page=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i);
-  Tab *tab=g_object_get_data(G_OBJECT(page),"tab");if(tab)chrome_tab(tab);
- }
+ effective_tab_width=next;chrome_tab_passes++;
+ GList *pages=gtk_container_get_children(GTK_CONTAINER(notebook));
+ for(GList *it=pages;it;it=it->next){Tab *tab=g_object_get_data(G_OBJECT(it->data),"tab");if(tab)chrome_tab(tab);}
+ g_list_free(pages);
 }
+static void chrome_batch_begin(void){chrome_batch_depth++;}
+static void chrome_batch_end(void){g_assert(chrome_batch_depth);if(!--chrome_batch_depth)chrome_refresh_tabs(FALSE);}
 static void chrome_size(GtkWidget *w,GtkAllocation *allocation,gpointer d){(void)w;(void)allocation;(void)d;chrome_refresh_tabs(FALSE);}
 static void chrome_count(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)n;(void)page;(void)index;(void)d;chrome_refresh_tabs(FALSE);}
 static void chrome_selection(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){
@@ -739,9 +765,10 @@ static void chrome_apply(ChromeLayout v){
  settings_state.tab=v;chrome_layout=v;
  int old_scene=preview_scene;gboolean redraw=old_scene!=settings_state.prefs[P_SCENE]||strcmp(preview_base,settings_state.style[E_ROOT].bg)||strcmp(preview_accent,settings_state.style[E_ACTIVE].border);
  preview_scene=settings_state.prefs[P_SCENE];g_strlcpy(preview_base,settings_state.style[E_ROOT].bg,8);g_strlcpy(preview_accent,settings_state.style[E_ACTIVE].border,8);
+ ElementStyle *t=&settings_state.style[E_TAB],*a=&settings_state.style[E_ACTIVE],*h=&settings_state.style[E_HEADER];
+ if(!applied_styles_valid||!styles_equal(applied_styles,settings_state.style)){
  GString *css=g_string_new("");
  for(int i=0;i<E_COUNT;i++)append_style(css,i,&settings_state.style[i]);
- ElementStyle *t=&settings_state.style[E_TAB],*a=&settings_state.style[E_ACTIVE],*h=&settings_state.style[E_HEADER];
  g_string_append_printf(css,"#orbit-notebook > header > tabs > tab {margin:0 %dpx 0 0;padding:0;} #orbit-notebook > header > tabs > tab:checked {margin:0 %dpx 0 0;padding:0;box-shadow:inset 0 0 0 %dpx %s;} #orbit-tab label {color:inherit;font-size:%dpx;} #aether-header .title,#aether-header .subtitle {color:%s;font-size:%dpx;} #tab-actions {padding:0 2px;} #signal-idle,#signal-https,#signal-warning,#signal-danger {padding:1px 4px;} #aether-root #tab-close {margin:0;} #nav-bar button:disabled,#session-bar button:disabled {opacity:0.45;} #aether-header button:hover,#nav-bar button:hover,#session-bar button:hover {box-shadow:inset 0 0 0 1px %s;} ",
  t->pad+t->margin,t->pad+t->margin,a->border_width,a->border,t->font,h->fg,h->font,a->border);
  ElementStyle *root=&settings_state.style[E_ROOT],*panel=&settings_state.style[E_PANEL],*button_style=&settings_state.style[E_BUTTON];
@@ -777,9 +804,10 @@ static void chrome_apply(ChromeLayout v){
  gboolean ok=gtk_css_provider_load_from_data(next,css->str,-1,&error);g_string_free(css,TRUE);
  if(ok){
   if(chrome_provider){gtk_style_context_remove_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(chrome_provider));g_object_unref(chrome_provider);}
-  chrome_provider=next;gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(next),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION+2);
+  chrome_provider=next;gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(next),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION+2);memcpy(applied_styles,settings_state.style,sizeof applied_styles);applied_styles_valid=TRUE;chrome_css_builds++;
  }else{g_warning("Settings CSS rejected: %s",error?error->message:"unknown");g_object_unref(next);}
  g_clear_error(&error);
+ }else chrome_css_skips++;
  if(settings_header){g_object_set(settings_header,"spacing",h->gap,NULL);
   if(!private_mode){gboolean show=settings_state.prefs[P_SUBTITLE];gtk_header_bar_set_subtitle(GTK_HEADER_BAR(settings_header),show?(software_rendering?"SOFTWARE · 0.3.26":"0.3.26"):NULL);gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(settings_header),show);}
  }
@@ -789,8 +817,13 @@ static void chrome_apply(ChromeLayout v){
  setting_visible(settings_tools,settings_state.tools);setting_visible(tab_count,settings_state.count);
  setting_visible(back_button,settings_state.prefs[P_BACK]);setting_visible(forward_button,settings_state.prefs[P_FORWARD]);setting_visible(settings_stop,settings_state.prefs[P_STOP]);setting_visible(settings_home,settings_state.prefs[P_HOME]);setting_visible(settings_go,settings_state.prefs[P_GO]);setting_visible(settings_tab_menu,settings_state.prefs[P_TAB_MENU]);
  static const GtkPositionType pos[]={GTK_POS_TOP,GTK_POS_LEFT,GTK_POS_RIGHT,GTK_POS_BOTTOM};
- gtk_notebook_set_tab_pos(GTK_NOTEBOOK(notebook),pos[settings_state.position]);
- chrome_refresh_tabs(TRUE);
+ if(gtk_notebook_get_tab_pos(GTK_NOTEBOOK(notebook))!=pos[settings_state.position])gtk_notebook_set_tab_pos(GTK_NOTEBOOK(notebook),pos[settings_state.position]);
+ const int policy[]={v.enabled,v.width,v.height,settings_state.adaptive,settings_state.min_tab,settings_state.position,settings_state.titles,settings_state.closes,settings_state.close_mode,settings_state.prefs[P_PIN_WIDTH],settings_state.prefs[P_TITLE_THRESHOLD],settings_state.prefs[P_CLOSE_THRESHOLD]};
+ /* Tab spacing and adaptive gap also affect size; check the cached values
+  * separately because they are independent of the tab policy. */
+ static int last_gap=-1,last_pad=-1,last_margin=-1;
+ gboolean relayout=!applied_tab_policy_valid||memcmp(policy,applied_tab_policy,sizeof policy)||last_gap!=t->gap||last_pad!=t->pad||last_margin!=t->margin;
+ if(relayout){memcpy(applied_tab_policy,policy,sizeof policy);applied_tab_policy_valid=TRUE;last_gap=t->gap;last_pad=t->pad;last_margin=t->margin;chrome_refresh_tabs(TRUE);}
  if(redraw){for(int i=0;i<gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook));i++){GtkWidget *page=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i);Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(t&&t->placeholder)update_scene_widget(t->placeholder,NULL);}}
 }
 enum {CH_TABS,CH_LAYOUT,CH_PALETTE,CH_TOOLBAR,CH_BUTTONS,CH_HOME,CH_TYPE,CH_FINISH,CH_COUNT};
@@ -2034,12 +2067,22 @@ static gboolean ui_test(gpointer d){(void)d;
  GKeyFile *profiles=g_key_file_new();write_appearance_slots(profiles,&settings_state);SettingsState loaded=settings_defaults();read_appearance_slots(profiles,&loaded);assert(loaded.slots[0].used&&!strcmp(loaded.slots[0].name,"Work")&&loaded.slots[0].tab.width==original.tab.width&&!loaded.slots[1].used);g_key_file_free(profiles);settings_state=original;chrome_apply(settings_state.tab);puts("PASS named appearance profiles round-trip and preserve browser privacy preferences");
  AppearanceSlot portable={0},decoded={0};capture_appearance(&portable,&settings_state,"Portable");gsize portable_size=0;char *encoded=encode_appearance(&portable,&portable_size);assert(encoded&&decode_appearance(encoded,portable_size,&decoded)&&!strcmp(decoded.name,"Portable")&&decoded.tab.width==portable.tab.width);assert(!strstr(encoded,"[browser]")&&!strstr(encoded,"[general]")&&!decode_appearance("invalid",7,&decoded));g_free(encoded);assert(tab_finder_match("project observatory https://example.org","project example")&&!tab_finder_match("project observatory","missing"));puts("PASS portable appearance schema and multi-term tab search");
  SettingsState before_presets=settings_state;assert(!settings_differ(&before_presets,&settings_state));for(unsigned p=0;p<G_N_ELEMENTS(whole_presets);p++){make_whole_preset(&settings_state,(int)p);assert(settings_differ(&before_presets,&settings_state)&&settings_state.prefs[P_JS]==before_presets.prefs[P_JS]);chrome_apply(settings_state.tab);}settings_state=before_presets;chrome_apply(settings_state.tab);assert(!settings_differ(&before_presets,&settings_state));puts("PASS eight whole-browser presets and exact draft comparison");
+ unsigned long css_builds=chrome_css_builds,tab_passes=chrome_tab_passes,css_skips=chrome_css_skips;for(int i=0;i<100;i++)chrome_apply(settings_state.tab);assert(chrome_css_builds==css_builds&&chrome_tab_passes==tab_passes&&chrome_css_skips==css_skips+100);puts("PASS 100 identical previews: zero CSS rebuilds and zero bulk tab layouts");
+ SettingsState dirty=before_presets;dirty.prefs[P_ZOOM]++;assert(settings_differ(&before_presets,&dirty));dirty=before_presets;capture_appearance(&dirty.slots[0],&dirty,"Bench");assert(settings_differ(&before_presets,&dirty));gsize encoded_size=0;char *encoded_settings=settings_encode(&dirty,&encoded_size);assert(encoded_settings&&encoded_size>0);g_free(encoded_settings);
  SettingsState mix=before_presets;make_whole_preset(&mix,1);int cosmic_width=mix.tab.width,cosmic_radius=mix.style[E_TAB].radius;apply_named_chunk(&mix,CH_PALETTE,2);assert(mix.tab.width==cosmic_width&&mix.style[E_TAB].radius==cosmic_radius&&!strcmp(mix.style[E_ROOT].bg,"#030305")&&chunk_match(&mix,CH_PALETTE)==2);assert(mix.prefs[P_JS]==before_presets.prefs[P_JS]);
  SettingsState reverse=before_presets,forward=before_presets;for(int i=0;i<CH_COUNT;i++)apply_named_chunk(&forward,i,(i+1)%8);for(int i=CH_COUNT-1;i>=0;i--)apply_named_chunk(&reverse,i,(i+1)%8);assert(!settings_differ(&forward,&reverse));puts("PASS independently owned browser chunks, palette isolation and order independence");
  DraftGuardTest discard={0,0,GTK_RESPONSE_REJECT};g_timeout_add(20,test_dirty_exit,&discard);chrome_edit(NULL,NULL);assert(discard.step==4&&!settings_differ(&before_presets,&settings_state));
  DraftGuardTest save={0,0,GTK_RESPONSE_ACCEPT};g_timeout_add(20,test_dirty_exit,&save);chrome_edit(NULL,NULL);assert(save.step==4&&settings_state.tab.width==110&&settings_state.prefs[P_SCENE]==1);settings_state=before_presets;chrome_apply(settings_state.tab);commit_browser_prefs();puts("PASS dirty window close, keep editing, discard and save confirmation");
 #endif
- assert(!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *t=new_tab(SETH_ORIGIN "/",1);assert(t&&t->dormant&&t->placeholder&&!t->view&&!wk.handle);scheduler_report=1;unsigned long events=info_events,coalesced=info_coalesced,skips=tooltip_skips;for(int j=0;j<100;j++)info_changed(NULL,NULL,t);assert(t->info_idle&&info_events==events+100&&info_coalesced==coalesced+99);cancel_tab_info(t);assert(!t->info_idle);unsigned long flushes=info_flushes;info_changed(NULL,NULL,t);for(int i=0;i<100&&t->info_idle;i++)g_main_context_iteration(NULL,FALSE);assert(!t->info_idle&&info_flushes==flushes+1);update_tab(t);update_tab(t);assert(tooltip_skips>=skips+4);puts("PASS scheduler burst coalescing, cancellation and unchanged tooltip guards");assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==2);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);unsigned long homes=home_builds;Tab *direct_test=new_tab_internal(NULL,1,1);assert(direct_test&&!direct_test->placeholder&&home_builds==homes&&!wk.handle);home(direct_test);assert(direct_test->placeholder&&home_builds==homes+1);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);puts("PASS direct-launch lazy home and fallback; pending metadata flush delivered");Tab *other=new_tab(SETH_ORIGIN "/",0);assert(other&&active()!=other&&!other->placeholder);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(other->placeholder&&!other->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,other);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);for(int i=0;i<499;i++){Tab *idle=new_tab(SETH_ORIGIN "/",0);assert(idle&&!idle->placeholder&&!idle->view); }assert(!new_tab(NULL,0));assert(!wk.handle);puts("GTK native shell: 500 tabs, no WebKit loaded, limit enforced");gtk_main_quit();return FALSE;}
+ assert(!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *t=new_tab(SETH_ORIGIN "/",1);assert(t&&t->dormant&&t->placeholder&&!t->view&&!wk.handle);scheduler_report=1;unsigned long events=info_events,coalesced=info_coalesced,skips=tooltip_skips;for(int j=0;j<100;j++)info_changed(NULL,NULL,t);assert(t->info_idle&&info_events==events+100&&info_coalesced==coalesced+99);cancel_tab_info(t);assert(!t->info_idle);unsigned long flushes=info_flushes;info_changed(NULL,NULL,t);for(int i=0;i<100&&t->info_idle;i++)g_main_context_iteration(NULL,FALSE);assert(!t->info_idle&&info_flushes==flushes+1);update_tab(t);update_tab(t);assert(tooltip_skips>=skips+4);puts("PASS scheduler burst coalescing, cancellation and unchanged tooltip guards");assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==2);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);unsigned long homes=home_builds;Tab *direct_test=new_tab_internal(NULL,1,1);assert(direct_test&&!direct_test->placeholder&&home_builds==homes&&!wk.handle);home(direct_test);assert(direct_test->placeholder&&home_builds==homes+1);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);puts("PASS direct-launch lazy home and fallback; pending metadata flush delivered");Tab *other=new_tab(SETH_ORIGIN "/",0);assert(other&&active()!=other&&!other->placeholder);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(other->placeholder&&!other->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,other);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);
+#ifndef TEST_GTK_ABI
+ unsigned long passes=chrome_tab_passes;chrome_batch_begin();
+#endif
+ for(int i=0;i<499;i++){Tab *idle=new_tab(SETH_ORIGIN "/",0);assert(idle&&!idle->placeholder&&!idle->view); }
+#ifndef TEST_GTK_ABI
+ chrome_batch_end();assert(chrome_tab_passes<=passes+1);printf("PASS 499-tab batch: %lu bulk layout passes\n",chrome_tab_passes-passes);
+#endif
+assert(!new_tab(NULL,0));assert(!wk.handle);puts("GTK native shell: 500 tabs, no WebKit loaded, limit enforced");gtk_main_quit();return FALSE;}
 #ifdef AETHER_WEB_TEST
 /* Only built into the separate CI binary. No fixture destination override,
  * test navigation or test callbacks are present in the released executable. */
@@ -2127,7 +2170,7 @@ int main(int argc,char **argv){
  g_signal_connect(notebook,"size-allocate",G_CALLBACK(chrome_size),NULL);
  g_signal_connect_after(notebook,"page-added",G_CALLBACK(chrome_count),NULL);g_signal_connect_after(notebook,"page-removed",G_CALLBACK(chrome_count),NULL);
  g_signal_connect_after(notebook,"switch-page",G_CALLBACK(chrome_selection),NULL);
- size_t restored=(settings_state.startup||resume_after_update)?restore_open_session():0;
+ chrome_batch_begin();size_t restored=(settings_state.startup||resume_after_update)?restore_open_session():0;
  #else
  size_t restored=restore_open_session();
  #endif
@@ -2138,6 +2181,9 @@ int main(int argc,char **argv){
  int direct=initial&&!test_mode&&resolve_input(initial,launch_url,sizeof launch_url,&launch_alias)&&secure_web_url(launch_url);
  if(!restored||initial){Tab *launch=new_tab_internal(NULL,1,direct);if(launch&&direct&&scheduler_report)direct_launches++;}else gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),(int)restored_index);
  for(int i=0;i<dormant_count;i++)new_tab(SETH_ORIGIN "/",0);
+#ifndef TEST_GTK_ABI
+ chrome_batch_end();
+#endif
  Tab *selected=active();if(selected&&selected->dormant&&!selected->placeholder&&!selected->view)home(selected);
  #if !defined(TEST_GTK_ABI) && !defined(AETHER_WEB_TEST)
  if(!private_mode&&!test_mode)update_install(header);
