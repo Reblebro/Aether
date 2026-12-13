@@ -74,8 +74,8 @@ static void say(const char *s){if(strcmp(gtk_label_get_text(GTK_LABEL(status)),s
 static void tooltip_if_changed(GtkWidget *w,const char *s){const char *old=g_object_get_data(G_OBJECT(w),"aether-tooltip");if(old&&!strcmp(old,s)){if(scheduler_report)tooltip_skips++;return;}gtk_widget_set_tooltip_text(w,s);g_object_set_data_full(G_OBJECT(w),"aether-tooltip",g_strdup(s),g_free);if(scheduler_report)tooltip_changes++;}
 static void entry_if_changed(GtkWidget *w,const char *s){if(!strcmp(gtk_entry_get_text(GTK_ENTRY(w)),s)){if(scheduler_report)entry_skips++;return;}gtk_entry_set_text(GTK_ENTRY(w),s);if(scheduler_report)entry_changes++;}
 static void sensitive_if_changed(GtkWidget *w,gboolean enabled){enabled=!!enabled;if(gtk_widget_get_sensitive(w)==enabled){if(scheduler_report)sensitivity_skips++;return;}gtk_widget_set_sensitive(w,enabled);if(scheduler_report)sensitivity_changes++;}
-enum {P_SEARCH,P_ZOOM,P_DOWNLOAD,P_IMAGES,P_JS,P_PALETTE,P_FULLSCREEN,P_BLANK,P_CONFIRM,P_BACK,P_FORWARD,P_STOP,P_HOME,P_GO,P_FOCUS,P_ZOOM_STEP,P_FONT_SIZE,P_MIN_FONT,P_PASTE,P_SELECT_ADDRESS,P_WINDOW_W,P_WINDOW_H,P_MAXIMIZED,P_SUBTITLE,P_CLOSE_FOCUS,P_PIN_WIDTH,P_TITLE_THRESHOLD,P_CLOSE_THRESHOLD,P_TAB_MENU,P_REMEMBER_CLOSED,P_TAB_SHORTCUTS,P_SCENE,P_ACCEL,P_CACHE_MODEL,P_PAGE_CACHE,P_SMOOTH_SCROLL,P_WEBGL,P_LIVE_LIMIT,P_METADATA_MS,P_WARMUP,P_COUNT};
-static int browser_prefs[P_COUNT]={0,100,1,1,1,0,0,0,1,1,1,0,1,0,1,10,16,0,1,1,1100,720,0,0,0,38,80,80,0,1,1,0,0,0,1,0,1,0,0,0};
+enum {P_SEARCH,P_ZOOM,P_DOWNLOAD,P_IMAGES,P_JS,P_PALETTE,P_FULLSCREEN,P_BLANK,P_CONFIRM,P_BACK,P_FORWARD,P_STOP,P_HOME,P_GO,P_FOCUS,P_ZOOM_STEP,P_FONT_SIZE,P_MIN_FONT,P_PASTE,P_SELECT_ADDRESS,P_WINDOW_W,P_WINDOW_H,P_MAXIMIZED,P_SUBTITLE,P_CLOSE_FOCUS,P_PIN_WIDTH,P_TITLE_THRESHOLD,P_CLOSE_THRESHOLD,P_TAB_MENU,P_REMEMBER_CLOSED,P_TAB_SHORTCUTS,P_SCENE,P_ACCEL,P_CACHE_MODEL,P_PAGE_CACHE,P_SMOOTH_SCROLL,P_WEBGL,P_LIVE_LIMIT,P_METADATA_MS,P_WARMUP,P_BACKGROUND_MS,P_COUNT};
+static int browser_prefs[P_COUNT]={0,100,1,1,1,0,0,0,1,1,1,0,1,0,1,10,16,0,1,1,1100,720,0,0,0,38,80,80,0,1,1,0,0,0,1,0,1,0,0,0,150};
 static char preferred_download_dir[PATH_MAX];
 static unsigned live_views;
 static gboolean renderer_budget_available(void){return !browser_prefs[P_LIVE_LIMIT]||live_views<(unsigned)browser_prefs[P_LIVE_LIMIT];}
@@ -231,7 +231,15 @@ static void uri_changed(GObject *o,GParamSpec *p,gpointer data){(void)o;(void)p;
  * pending idle update per tab; URI, TLS, audio, load and switch paths stay immediate. */
 static gboolean flush_tab_info(gpointer data){Tab *t=data;t->info_idle=0;if(scheduler_report)info_flushes++;update_tab(t);if(active()==t&&t->view){sensitive_if_changed(back_button,wk.can_back(t->view));sensitive_if_changed(forward_button,wk.can_forward(t->view));}return G_SOURCE_REMOVE;}
 static void cancel_tab_info(Tab *t){if(t->info_idle){g_source_remove(t->info_idle);t->info_idle=0;if(scheduler_report)info_cancelled++;}}
-static void info_changed(GObject *o,GParamSpec *p,gpointer data){(void)o;(void)p;Tab *t=data;if(scheduler_report)info_events++;if(t->info_idle){if(scheduler_report)info_coalesced++;return;}t->info_idle=browser_prefs[P_METADATA_MS]?g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE,(guint)browser_prefs[P_METADATA_MS],flush_tab_info,t,NULL):g_idle_add_full(G_PRIORITY_DEFAULT_IDLE,flush_tab_info,t,NULL);}
+static unsigned metadata_delay(gboolean foreground){
+ return (unsigned)(foreground?browser_prefs[P_METADATA_MS]:MAX(browser_prefs[P_METADATA_MS],browser_prefs[P_BACKGROUND_MS]));
+}
+static void info_changed(GObject *o,GParamSpec *p,gpointer data){
+ (void)o;(void)p;Tab *t=data;if(scheduler_report)info_events++;if(t->info_idle){if(scheduler_report)info_coalesced++;return;}
+ gboolean foreground=active()==t;unsigned delay=metadata_delay(foreground);
+ int priority=foreground?G_PRIORITY_DEFAULT_IDLE:G_PRIORITY_LOW;
+ t->info_idle=delay?g_timeout_add_full(priority,delay,flush_tab_info,t,NULL):g_idle_add_full(priority,flush_tab_info,t,NULL);
+}
 static void audio_changed(GObject *v,GParamSpec *p,gpointer data){(void)p;Tab *t=data;if(t->view!=(GtkWidget*)v)return;update_tab(t);if(!wk.audio(v))return;t->media_observed=1;if(t->software&&active()==t)say("Audio observed in text mode. Open media in a default tab; this live view was not changed.");}
 static gboolean load_failed(void *v,int event,const char *uri,void *error,gpointer data){(void)v;(void)event;(void)uri;(void)error;Tab *t=data;if(!t->failed)t->failed=1;t->alias=0;update_tab(t);if(active()==t)connection_status(t);return FALSE;}
 static gboolean tls_failed(void *v,const char *uri,void *certificate,unsigned flags,gpointer data){(void)v;(void)uri;(void)certificate;(void)flags;Tab *t=data;t->failed=2;t->alias=0;update_tab(t);if(active()==t)connection_status(t);return FALSE;}
@@ -519,7 +527,8 @@ static const struct {const char *key,*label;int def,lo,hi,page;} pref_defs[P_COU
  {"webgl","Allow WebGL graphics in normal tabs",1,0,1,6},
  {"live-limit","Maximum live renderers (0 = unlimited)",0,0,500,6},
  {"metadata-ms","Title/history update interval (ms)",0,0,250,6},
- {"engine-warmup","Prepare WebKit after startup (uses extra idle memory)",0,0,1,6}
+ {"engine-warmup","Prepare WebKit after startup (uses extra idle memory)",0,0,1,6},
+ {"background-metadata-ms","Background title/history update interval (ms)",150,0,1000,6}
 };
 static void commit_browser_prefs(void){
  int previous=browser_prefs[P_PALETTE];
@@ -884,7 +893,7 @@ static GtkWidget *editor_row(GtkWidget *box,const char *title,GtkWidget *control
 enum {CAT_LAYOUT=E_COUNT,CAT_BROWSER,CAT_ABOUT,CAT_GENERAL,CAT_TABS,CAT_NAV,CAT_WINDOW,CAT_TOOLS,CAT_START,CAT_WEB,CAT_PRIVACY,CAT_STARTUP,CAT_NAV_BEHAVIOR,CAT_TAB_ACTIONS,CAT_THEME,CAT_WHOLE,CAT_SCENE,CAT_CHUNKS,CAT_PERFORMANCE};
 static const int categories[E_COUNT]={CAT_TABS,CAT_TABS,CAT_TABS,CAT_WINDOW,CAT_NAV,CAT_NAV,CAT_TOOLS,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_TABS,CAT_TABS,CAT_TOOLS,CAT_TOOLS,CAT_WINDOW,CAT_START,CAT_START,CAT_START,CAT_WINDOW,CAT_START,CAT_START,CAT_START,CAT_START};
 static gboolean pref_is_combo(int p){return p==P_SEARCH||p==P_CLOSE_FOCUS||p==P_SCENE||p==P_ACCEL||p==P_CACHE_MODEL;}
-static gboolean pref_is_spin(int p){return p==P_ZOOM||p==P_ZOOM_STEP||p==P_FONT_SIZE||p==P_MIN_FONT||p==P_WINDOW_W||p==P_WINDOW_H||p==P_PIN_WIDTH||p==P_TITLE_THRESHOLD||p==P_CLOSE_THRESHOLD||p==P_LIVE_LIMIT||p==P_METADATA_MS;}
+static gboolean pref_is_spin(int p){return p==P_ZOOM||p==P_ZOOM_STEP||p==P_FONT_SIZE||p==P_MIN_FONT||p==P_WINDOW_W||p==P_WINDOW_H||p==P_PIN_WIDTH||p==P_TITLE_THRESHOLD||p==P_CLOSE_THRESHOLD||p==P_LIVE_LIMIT||p==P_METADATA_MS||p==P_BACKGROUND_MS;}
 static void editor_profile_sync(SettingsEditor *e);
 static void editor_chunk_sync(SettingsEditor *e);
 static void editor_preset_selection(SettingsEditor *e);
@@ -944,8 +953,8 @@ static void editor_advanced(GtkWidget *w,gpointer data){(void)w;editor_sync(data
 static void performance_preset(SettingsState *v,int mode){
  /* Only performance-owned preferences; no changes to security, appearance,
   * JavaScript, downloads, cookies, session restoration or user content. */
- const int values[3][8]={{0,0,1,0,1,0,0,0},{1,0,1,0,1,0,33,0},{0,1,0,0,1,8,100,0}};
- for(int i=0;i<8;i++)v->prefs[P_ACCEL+i]=values[mode][i];
+ const int values[3][9]={{0,0,1,0,1,0,0,0,150},{1,0,1,0,1,0,33,0,150},{0,1,0,0,1,8,100,0,250}};
+ for(int i=0;i<9;i++)v->prefs[P_ACCEL+i]=values[mode][i];
 }
 static void editor_performance_preset(GtkWidget *w,gpointer data){
  SettingsEditor *e=data;int mode=GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w),"performance-preset"));
@@ -1642,7 +1651,7 @@ static void *create_popup(void *view,void *action,gpointer data){
  return v;
 }
 static void popup_ready(void *view,gpointer data){Tab *t=data;if(!t||t->view!=view)return;gtk_widget_show_all(t->view);int n=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);if(n>=0)gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),n);refresh(t);}
-static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)n;(void)index;(void)d;Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(t){if(t->dormant&&!t->placeholder&&!t->view)home(t);entry_if_changed(address,t->url);sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);connection_status(t);schedule_session_save();}}
+static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)n;(void)index;(void)d;Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(t){if(t->dormant&&!t->placeholder&&!t->view)home(t);if(t->info_idle){cancel_tab_info(t);update_tab(t);}entry_if_changed(address,t->url);sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);connection_status(t);schedule_session_save();}}
 static int resolve_browser_input(const char *input,char *out,size_t cap,int *alias){
  if(!resolve_input(input,out,cap,alias))return 0;
  const char *q=input;while(g_ascii_isspace(*q))q++;
@@ -2173,6 +2182,7 @@ static gboolean ui_test(gpointer d){(void)d;
  unsigned long css_builds=chrome_css_builds,tab_passes=chrome_tab_passes,css_skips=chrome_css_skips;for(int i=0;i<100;i++)chrome_apply(settings_state.tab);assert(chrome_css_builds==css_builds&&chrome_tab_passes==tab_passes&&chrome_css_skips==css_skips+100);puts("PASS 100 identical previews: zero CSS rebuilds and zero bulk tab layouts");
  int old_limit=browser_prefs[P_LIVE_LIMIT];browser_prefs[P_LIVE_LIMIT]=1;assert(renderer_budget_available());live_views=1;assert(!renderer_budget_available());live_views=0;browser_prefs[P_LIVE_LIMIT]=old_limit;assert(renderer_budget_available());puts("PASS opt-in live renderer admission budget");
  char huge_title[16384],title_prefix[256];memset(huge_title,'x',sizeof huge_title-1);huge_title[sizeof huge_title-1]=0;assert(display_title(huge_title,title_prefix,sizeof title_prefix)&&strlen(title_prefix)==80);assert(display_title("Aether ✧",title_prefix,sizeof title_prefix)&&!strcmp(title_prefix,"Aether ✧"));assert(!display_title("\xff",title_prefix,sizeof title_prefix));puts("PASS bounded allocation-free web title processing");
+ assert(metadata_delay(TRUE)==0&&metadata_delay(FALSE)==150);puts("PASS separate foreground/background metadata scheduling");
  SettingsState perf_test=before_presets;for(int mode=0;mode<3;mode++){performance_preset(&perf_test,mode);for(int i=0;i<P_ACCEL;i++)assert(perf_test.prefs[i]==before_presets.prefs[i]);assert(styles_equal(perf_test.style,before_presets.style)&&layout_equal(perf_test.tab,before_presets.tab));for(int i=P_ACCEL;i<P_COUNT;i++)assert(perf_test.prefs[i]>=pref_defs[i].lo&&perf_test.prefs[i]<=pref_defs[i].hi);}assert(perf_test.prefs[P_LIVE_LIMIT]==8&&!perf_test.prefs[P_PAGE_CACHE]);puts("PASS performance presets preserve security and appearance");
  SettingsState dirty=before_presets;dirty.prefs[P_ZOOM]++;assert(settings_differ(&before_presets,&dirty));dirty=before_presets;capture_appearance(&dirty.slots[0],&dirty,"Bench");assert(settings_differ(&before_presets,&dirty));gsize encoded_size=0;char *encoded_settings=settings_encode(&dirty,&encoded_size);assert(encoded_settings&&encoded_size>0);g_free(encoded_settings);
  SettingsState mix=before_presets;make_whole_preset(&mix,1);int cosmic_width=mix.tab.width,cosmic_radius=mix.style[E_TAB].radius;apply_named_chunk(&mix,CH_PALETTE,2);assert(mix.tab.width==cosmic_width&&mix.style[E_TAB].radius==cosmic_radius&&!strcmp(mix.style[E_ROOT].bg,"#030305")&&chunk_match(&mix,CH_PALETTE)==2);assert(mix.prefs[P_JS]==before_presets.prefs[P_JS]);
