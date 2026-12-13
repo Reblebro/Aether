@@ -1749,7 +1749,7 @@ static void popup_ready(void *view,gpointer data){
  * merely because session restoration created it. A weak lifetime check
  * plus a retained page protects against close/reorder before dispatch. */
 static gboolean auto_resume_ready=FALSE;
-static guint resume_source;
+static guint resume_source,launch_source;
 static void cancel_auto_resume(void){if(resume_source){g_source_remove(resume_source);resume_source=0;}}
 static gboolean auto_resume_eligible(Tab *t){
  return auto_resume_ready&&!test_mode&&browser_prefs[P_AUTO_RESUME]&&t&&t->dormant&&!t->view&&!t->defer_home&&secure_web_url(t->url);
@@ -1766,8 +1766,26 @@ static gboolean resume_selected(gpointer data){
 }
 static void queue_auto_resume(Tab *t){
  cancel_auto_resume();
- if(auto_resume_eligible(t))resume_source=g_idle_add_full(G_PRIORITY_DEFAULT_IDLE,resume_selected,g_object_ref(t->page),g_object_unref);
+ /* Short dwell prevents every intermediate Ctrl+Tab selection from starting a renderer. */
+ if(auto_resume_eligible(t))resume_source=g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE,120,resume_selected,g_object_ref(t->page),g_object_unref);
 }
+/* Let GTK map and paint the shell before the first costly WebKit context
+ * creation. The pending tab is still owned by the notebook; if the user
+ * switches away before dispatch, leave its URL in standby. */
+#if !defined(TEST_GTK_ABI) && !defined(AETHER_WEB_TEST)
+static gboolean launch_selected(gpointer data){
+ GtkWidget *page=data;launch_source=0;
+ if(gtk_notebook_page_num(GTK_NOTEBOOK(notebook),page)<0)return G_SOURCE_REMOVE;
+ Tab *t=g_object_get_data(G_OBJECT(page),"tab");
+ if(!t||!t->defer_home||t->view)return G_SOURCE_REMOVE;
+ t->defer_home=0;
+ if(active()!=t){update_tab(t);return G_SOURCE_REMOVE;}
+ perf_mark("launch_dispatched");
+ if(wake(t))refresh(t);
+ else if(!t->placeholder)home(t);
+ return G_SOURCE_REMOVE;
+}
+#endif
 static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)n;(void)index;(void)d;Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(t){if(!t->defer_home&&!t->placeholder&&!t->view&&!auto_resume_eligible(t)&&(!t->dormant||auto_resume_ready||test_mode))home(t);if(t->info_idle){cancel_tab_info(t);update_tab(t);}entry_if_changed(address,t->url);sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);connection_status(t);schedule_session_save();queue_auto_resume(t);}}
 static int resolve_browser_input(const char *input,char *out,size_t cap,int *alias){
  if(!resolve_input(input,out,cap,alias))return 0;
@@ -2242,7 +2260,7 @@ static gboolean poll_live_theme(gpointer unused){
  return G_SOURCE_REMOVE;
 }
 #endif
-static void quit(GtkWidget *w,gpointer d){(void)w;(void)d;auto_resume_ready=FALSE;cancel_auto_resume();gtk_main_quit();}
+static void quit(GtkWidget *w,gpointer d){(void)w;(void)d;auto_resume_ready=FALSE;cancel_auto_resume();if(launch_source){g_source_remove(launch_source);launch_source=0;}gtk_main_quit();}
 #ifndef TEST_GTK_ABI
 static gboolean cancel_test_settings(gpointer data){
  gboolean *found=data;GList *windows=gtk_window_list_toplevels();
@@ -2452,7 +2470,7 @@ int main(int argc,char **argv){
   * celestial home widget tree just to destroy it on the first navigation.
   * Empty, invalid and failed launches keep the normal home experience. */
  char launch_url[URL_MAX];int launch_alias=0;
- int direct=initial&&!test_mode&&resolve_input(initial,launch_url,sizeof launch_url,&launch_alias)&&secure_web_url(launch_url);
+ int direct=initial&&!test_mode&&resolve_browser_input(initial,launch_url,sizeof launch_url,&launch_alias)&&secure_web_url(launch_url);
  if(!restored||initial){Tab *launch=new_tab_internal(NULL,1,direct);if(launch&&direct&&scheduler_report)direct_launches++;}else gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),(int)restored_index);
  for(int i=0;i<dormant_count;i++)new_tab(SETH_ORIGIN "/",0);
 #ifndef TEST_GTK_ABI
@@ -2483,9 +2501,21 @@ int main(int argc,char **argv){
 #endif
  }
 #endif
- if(initial&&active()&&!active()->dormant){if(initial_media){active()->intent=AETHER_MEDIA;active()->software=0;}gtk_entry_set_text(GTK_ENTRY(address),initial);navigate(NULL,NULL);}
- else if(initial)say("Tab limit reached; requested address not opened.");
- if(initial&&active()&&!active()->view&&!active()->placeholder)home(active());
+ if(initial&&active()&&!active()->dormant){
+  Tab *target=active();
+  if(initial_media){target->intent=AETHER_MEDIA;target->software=0;}
+  gboolean deferred=FALSE;
+#if !defined(TEST_GTK_ABI) && !defined(AETHER_WEB_TEST)
+  if(direct&&!extras&&target->defer_home){
+   g_strlcpy(target->url,launch_url,sizeof target->url);target->alias=launch_alias;target->dormant=1;
+   refresh(target);say("Preparing web renderer…");
+   launch_source=g_idle_add_full(G_PRIORITY_DEFAULT_IDLE,launch_selected,g_object_ref(target->page),g_object_unref);
+   deferred=TRUE;perf_mark("launch_queued");
+  }
+#endif
+  if(!deferred){gtk_entry_set_text(GTK_ENTRY(address),initial);navigate(NULL,NULL);}
+ }else if(initial)say("Tab limit reached; requested address not opened.");
+ if(initial&&active()&&!active()->view&&!active()->placeholder&&!launch_source)home(active());
  if(!initial&&!extras&&!test_mode&&!private_mode&&browser_prefs[P_WARMUP]&&!wk.ctx)warmup_source=g_timeout_add_full(G_PRIORITY_LOW,1000,warm_engine,NULL,NULL);
  /* Explicit requested live tabs only; restored dormant tabs remain dormant. */
  for(int i=0;i<extras;i++){Tab *t=new_tab(extra[i],0);if(t&&extra_policy[i]>=0){t->intent=extra_policy[i];t->software=extra_policy[i]==AETHER_EXPLICIT_TEXT;}if(!t||!wake(t)){fputs("Could not open requested live tab\n",stderr);return 1;}}
