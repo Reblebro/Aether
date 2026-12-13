@@ -75,13 +75,19 @@ typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*o
 #ifndef TEST_GTK_ABI
 #define WORKER_CAPACITY 8
 static GtkWidget *worker_grid,*worker_button;
-static Tab *worker_tabs[WORKER_CAPACITY];
+static Tab *worker_tabs[WORKER_CAPACITY],*worker_active;
 static gboolean worker_building;
 static void worker_exit(void);
 static void worker_select(Tab *t);
 static void worker_toggle(GtkWidget *w,gpointer data);
 #endif
-static Tab *active(void){GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)));return p?g_object_get_data(G_OBJECT(p),"tab"):NULL;}
+static Tab *active(void){
+#ifndef TEST_GTK_ABI
+ if(worker_grid&&worker_active)return worker_active;
+#endif
+ GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)));return p?g_object_get_data(G_OBJECT(p),"tab"):NULL;
+}
+static int active_index(void){Tab *t=active();return t?gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page):-1;}
 static void label_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_label_get_text(GTK_LABEL(w)),s))gtk_label_set_text(GTK_LABEL(w),s);}
 static void name_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_widget_get_name(w),s))gtk_widget_set_name(w,s);}
 static void say(const char *s){if(strcmp(gtk_label_get_text(GTK_LABEL(status)),s)){gtk_label_set_text(GTK_LABEL(status),s);if(signal_badge)gtk_widget_set_tooltip_text(signal_badge,s);}}
@@ -1888,9 +1894,10 @@ static void worker_highlight(void){
 static void worker_select(Tab *t){
  if(!worker_grid||worker_building||!t||!t->worker_body)return;
  if(active()==t)return;
- int n=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);
- if(n>=0)gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),n);
- worker_highlight();
+ if(gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page)<0)return;
+ /* Selecting a hidden notebook page can steal focus from a live worker.
+  * Keep logical selection independent until the ordinary tab view returns. */
+ worker_active=t;worker_highlight();refresh(t);schedule_session_save();queue_auto_resume(t);
 }
 static void worker_select_click(GtkWidget *w,gpointer data){
  (void)w;Tab *t=data;worker_select(t);
@@ -1898,7 +1905,8 @@ static void worker_select_click(GtkWidget *w,gpointer data){
 }
 static void worker_exit(void){
  if(!worker_grid)return;
- GtkWidget *grid=worker_grid;worker_grid=NULL;worker_building=TRUE;gtk_widget_show(notebook);
+ Tab *selected=active();
+ GtkWidget *grid=worker_grid;worker_grid=NULL;worker_active=NULL;worker_building=TRUE;gtk_widget_show(notebook);
  for(int i=0;i<WORKER_CAPACITY;i++){
   Tab *t=worker_tabs[i];if(!t)continue;
   if(t->view)worker_move(t->view,t->page);
@@ -1906,7 +1914,8 @@ static void worker_exit(void){
   t->worker_body=t->worker_title=t->worker_select_button=NULL;worker_tabs[i]=NULL;
  }
  gtk_widget_destroy(grid);gtk_widget_show(notebook);
- Tab *selected=active();if(selected&&!selected->view&&!selected->placeholder)home(selected);
+ if(selected){int index=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),selected->page);if(index>=0)gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),index);}
+ selected=active();if(selected&&!selected->view&&!selected->placeholder)home(selected);
  if(worker_button)gtk_button_set_label(GTK_BUTTON(worker_button),"Workers");
  worker_building=FALSE;refresh(selected);
  if(renderer_report)fputs("AETHER_WORKERS exit\n",stderr);
@@ -1938,6 +1947,7 @@ static void worker_toggle(GtkWidget *w,gpointer data){
   if(!new_tab(NULL,0))break;
  chrome_batch_end();
  int n=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook));
+ worker_active=active();
  worker_grid=gtk_grid_new();gtk_widget_set_name(worker_grid,"aether-workers");
  gtk_grid_set_row_homogeneous(GTK_GRID(worker_grid),TRUE);
  gtk_grid_set_column_homogeneous(GTK_GRID(worker_grid),TRUE);
@@ -1973,7 +1983,11 @@ static void worker_toggle(GtkWidget *w,gpointer data){
 #endif
 static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)n;(void)index;(void)d;Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(t){
 #ifndef TEST_GTK_ABI
- if(worker_grid&&!worker_building){if(!t->worker_body)worker_exit();else worker_highlight();}
+ if(worker_grid&&!worker_building){
+  if(!t->worker_body){worker_active=t;worker_exit();}
+  else worker_active=t;
+  if(worker_grid)worker_highlight();
+ }
 #endif
  if(!t->defer_home&&!t->placeholder&&!t->view&&!auto_resume_eligible(t)&&(!t->dormant||auto_resume_ready||test_mode)){home(t);}
  if(t->info_idle){cancel_tab_info(t);update_tab(t);}
@@ -2166,7 +2180,7 @@ static void tab_menu_clicked(GtkWidget *w,gpointer d){
 #ifndef TEST_GTK_ABI
 static CheckpointQueue session_queue={.path=checkpoint_path,.write=save_checkpoint};
 static CheckpointSnapshot *capture_checkpoint(void){
- const char *urls[TAB_MAX];int n=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),index=gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook));
+ const char *urls[TAB_MAX];int n=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),index=active_index();
  if(n<=0||n>TAB_MAX||index<0||index>=n)return NULL;
  GList *pages=gtk_container_get_children(GTK_CONTAINER(notebook));int i=0;
  for(GList *it=pages;it&&i<n;it=it->next){Tab *t=g_object_get_data(G_OBJECT(it->data),"tab");urls[i++]=t?t->url:"";}
@@ -2193,7 +2207,7 @@ static gboolean save_open_session(gpointer unused){
  /* Skip identical durable snapshots, including repeated title/navigation signals.
     Retain exact URL/order/selection comparison, no hash collision shortcut. */
  static char *last[TAB_MAX];static int last_n=-1,last_index=-1;
- int index=gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook));
+ int index=active_index();
  if(n<=0)return G_SOURCE_REMOVE;
  int same=n==last_n&&index==last_index;
  for(int i=0;same&&i<n;i++)if(strcmp(last[i],urls[i]))same=0;
@@ -2370,7 +2384,11 @@ static gboolean shortcuts(GtkWidget *w,GdkEventKey *e,gpointer d){(void)w;(void)
  }}
 #endif
  if(!(e->state&GDK_CONTROL_MASK))return FALSE;
- if(e->keyval==GDK_KEY_Tab||e->keyval==GDK_KEY_Page_Down||e->keyval==GDK_KEY_Page_Up||e->keyval==GDK_KEY_ISO_Left_Tab){int n=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),i=gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook));if(n>0){int d=(e->keyval==GDK_KEY_Page_Up||e->keyval==GDK_KEY_ISO_Left_Tab||(e->state&GDK_SHIFT_MASK))?-1:1;gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),(i+n+d)%n);}return TRUE;}
+ if(e->keyval==GDK_KEY_Tab||e->keyval==GDK_KEY_Page_Down||e->keyval==GDK_KEY_Page_Up||e->keyval==GDK_KEY_ISO_Left_Tab){int n=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),i=active_index();if(n>0){int d=(e->keyval==GDK_KEY_Page_Up||e->keyval==GDK_KEY_ISO_Left_Tab||(e->state&GDK_SHIFT_MASK))?-1:1;int next=(i+n+d)%n;
+#ifndef TEST_GTK_ABI
+ if(worker_grid){GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),next);Tab *t=p?g_object_get_data(G_OBJECT(p),"tab"):NULL;if(t&&t->worker_body){worker_select(t);if(t->view)gtk_widget_grab_focus(t->view);return TRUE;}worker_exit();}
+#endif
+ gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),next);}return TRUE;}
  switch(e->keyval){case GDK_KEY_l:gtk_widget_grab_focus(address);if(browser_prefs[P_SELECT_ADDRESS])gtk_editable_select_region(GTK_EDITABLE(address),0,-1);return TRUE;case GDK_KEY_t:plus(NULL,NULL);return TRUE;case GDK_KEY_w:close_tab(NULL,NULL);return TRUE;case GDK_KEY_r:nav_action(NULL,(void*)3L);return TRUE;default:return FALSE;}}
 #ifndef TEST_GTK_ABI
 /* Live appearance accepts only a fixed schema and three RGB colors. */
