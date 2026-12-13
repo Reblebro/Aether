@@ -1,0 +1,160 @@
+name: Multiplicity eight-worker preview
+on:
+  push:
+    branches: [john/multiplicity-8]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: multiplicity-8-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth librsvg2-common shared-mime-info adwaita-icon-theme
+      - run: |
+          make core-test render-test checkpoint-test all
+          test "$(./aether --version)" = "Aether $(cat VERSION)"
+          python3 tools/embed-update-helpers.py --check
+          python3 tools/chatgpt-diagnostics.py --self-test
+          python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation test_swarm_w1_delivery test_vector_bundle test_helper_migration
+          cp VERSION candidate-version
+      - run: |
+          AETHER_TEST_STUDIO_SCREENSHOT="$PWD/studio.png" NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a -s '-screen 0 1440x900x24' ./aether --self-test-ui
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a ./aether --private --self-test-ui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rendered-settings-studio
+          path: studio.png
+          if-no-files-found: error
+      - run: sha256sum aether > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: settings-studio-linux
+          path: |
+            aether
+            SHA256SUMS.txt
+            candidate-version
+
+  linux-upgrade:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox librsvg2-common shared-mime-info adwaita-icon-theme
+      - name: Compile exact predecessor and current candidate
+        run: |
+          test "$(cat VERSION)" = 0.3.37
+          git worktree add --detach "$RUNNER_TEMP/aether-previous" 04f9fc7c5fdf18ecf635480973caadfe00003abb
+          make -C "$RUNNER_TEMP/aether-previous" all
+          make all
+          test "$("$RUNNER_TEMP/aether-previous/aether" --version)" = "Aether 0.3.36"
+          test "$(./aether --version)" = "Aether 0.3.37"
+      - name: Verify virtual-display health checks on release candidate
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          xvfb-run -a python3 -B -c 'from pathlib import Path; import managed_activation as a; a.smoke(Path("aether").resolve()); print("PASS isolated normal/private GUI and real WebKit health")'
+      - name: Require working sandbox and exercise existing Update button
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/aether-upgrade-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/update-restart-real.py "$RUNNER_TEMP/aether-previous/aether" ./aether 0.3.36
+          '
+
+      - name: Exercise legitimate sign-in popup with real input
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/aether-auth-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/auth-popup-real.py
+            python3 -u tools/auto-resume-real.py
+            python3 -u tools/workers-grid-real.py
+          '
+
+      - name: Benchmark predecessor and candidate with real WebKit on a visible virtual display
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/aether-benchmark-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -u tools/streaming-benchmark.py --aether "$RUNNER_TEMP/aether-previous/aether" --trials 1 --out streaming-previous.json
+            python3 -u tools/streaming-benchmark.py --aether ./aether --effects --trials 1 --out streaming-candidate.json
+            python3 -u tools/streaming-benchmark.py --aether ./aether --resources --trials 1 --out streaming-resources.json
+            if command -v firefox >/dev/null && firefox --version >/tmp/aether-firefox-version 2>&1; then
+              if ! python3 -u tools/streaming-benchmark.py --aether ./aether --firefox "$(command -v firefox)" --trials 1 --out streaming-firefox.json; then
+                echo "Firefox comparison unavailable on this runner; no comparative claim."
+              fi
+            else
+              echo "Firefox not available on runner; same-machine desktop comparison remains pending."
+            fi
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: streaming-performance-receipts
+          path: |
+            streaming-previous.json
+            streaming-candidate.json
+            streaming-resources.json
+            streaming-firefox.json
+          if-no-files-found: error
+
+  publish-preview:
+    if: github.ref == 'refs/heads/john/multiplicity-8' && github.event_name == 'push'
+    needs: [linux, linux-upgrade]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: settings-studio-linux
+          path: dist
+      - name: Publish immutable opt-in Linux preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          mv aether aether-linux-x86_64
+          sha256sum aether-linux-x86_64 > SHA256SUMS.txt
+          version=$(cat candidate-version)
+          test "$version" = 0.3.37
+          tag="v${version}-preview.1"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Versioned preview already exists; refusing to replace it."
+            exit 1
+          fi
+          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether 0.3.37 | Multiplicity Eight-Worker Preview" --notes "Opt-in Linux x86_64 preview. Workers button or Ctrl+Shift+G displays eight real tabs in one window, using the existing WebKit views and shared profile. Clicking a worker selects its tab; Tabs returns to normal view. Missing slots are blank, suspended tabs require selection or resume. No prompt automation or additional model allowance. Native UI, real eight-view visibility, input isolation, no-reload layout switch, and actual upgrade/restart gates required. Physical ThinkPad performance is not yet certified. Stable and Windows releases unchanged."
+          gh release upload "$tag" aether-linux-x86_64 SHA256SUMS.txt
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp | jq --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("ambiguous release") end' > release-meta.json
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          asset=[a for a in json.load(open("release-meta.json"))["assets"] if a["name"]=="aether-linux-x86_64"]
+          payload=pathlib.Path("aether-linux-x86_64").read_bytes()
+          assert len(asset)==1
+          assert asset[0]["state"]=="uploaded" and asset[0]["size"]==len(payload)
+          assert asset[0]["digest"]=="sha256:"+hashlib.sha256(payload).hexdigest()
+          PY
+          gh release edit "$tag" --draft=false --prerelease --latest=false
