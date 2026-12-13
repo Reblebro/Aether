@@ -66,7 +66,7 @@ static void schedule_session_save(void);
 static int engine_failed=0, test_mode=0, private_mode=0, software_rendering=0, calibrated_text=0, renderer_report=0, scheduler_report=0;
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 static Tab *active(void){GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)));return p?g_object_get_data(G_OBJECT(p),"tab"):NULL;}
 static void label_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_label_get_text(GTK_LABEL(w)),s))gtk_label_set_text(GTK_LABEL(w),s);}
 static void name_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_widget_get_name(w),s))gtk_widget_set_name(w,s);}
@@ -242,7 +242,7 @@ static void info_changed(GObject *o,GParamSpec *p,gpointer data){
  t->info_idle=delay?g_timeout_add_full(priority,delay,flush_tab_info,t,NULL):g_idle_add_full(priority,flush_tab_info,t,NULL);
 }
 static void audio_changed(GObject *v,GParamSpec *p,gpointer data){(void)p;Tab *t=data;if(t->view!=(GtkWidget*)v)return;update_tab(t);if(!wk.audio(v))return;t->media_observed=1;if(t->software&&active()==t)say("Audio observed in text mode. Open media in a default tab; this live view was not changed.");}
-static gboolean load_failed(void *v,int event,const char *uri,void *error,gpointer data){(void)v;(void)event;(void)uri;(void)error;Tab *t=data;if(!t->failed)t->failed=1;t->alias=0;update_tab(t);if(active()==t)connection_status(t);return FALSE;}
+static gboolean load_failed(void *v,int event,const char *uri,void *error,gpointer data){(void)v;(void)uri;Tab *t=data;if(renderer_report&&error){const GError *e=error;fprintf(stderr,"AETHER_LOAD_FAILURE stage=%d domain=%s code=%d\n",event,g_quark_to_string(e->domain),e->code);}if(!t->failed)t->failed=1;t->alias=0;update_tab(t);if(active()==t)connection_status(t);return FALSE;}
 static gboolean tls_failed(void *v,const char *uri,void *certificate,unsigned flags,gpointer data){(void)v;(void)uri;(void)certificate;(void)flags;Tab *t=data;t->failed=2;t->alias=0;update_tab(t);if(active()==t)connection_status(t);return FALSE;}
 static void load_changed(void *v,int event,gpointer data){(void)v;Tab *t=data;if(event==0){t->failed=0;t->navigation_serial++;}if(active()==t)connection_status(t);}
 static gboolean decide_policy(void *v,void *decision,int type,gpointer data){
@@ -251,6 +251,8 @@ static gboolean decide_policy(void *v,void *decision,int type,gpointer data){
  if(type==2)return FALSE;
  if(type==0||type==1){void *a=wk.action(decision);void *r=a?wk.request(a):NULL;const char *u=r?wk.request_uri(r):NULL;Tab *t=data;
   if(u&&(navigation_allowed(u)||((type==1||(t&&t->popup))&&!strcmp(u,"about:blank")))&&(type==0||(a&&wk.user_gesture(a))))return FALSE;}
+ Tab *t=data;if(t){if(type==1)t->blocked_popups++;else t->blocked_navigation++;}
+ if(renderer_report)fprintf(stderr,"AETHER_NAV_BLOCK type=%d\n",type);
  wk.ignore(decision);return TRUE;
 }
 static gboolean permission_request(void *v,void *request,gpointer data){(void)v;(void)data;wk.deny_permission(request);return TRUE;}
@@ -1512,6 +1514,8 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
  GtkWidget *choose=gtk_button_new_with_label("Choose"),*clear=gtk_button_new_with_label("Reset");
  gtk_box_pack_start(GTK_BOX(folder_box),choose,FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(folder_box),clear,FALSE,FALSE,0);
  g_signal_connect(choose,"clicked",G_CALLBACK(editor_download_folder),&e);g_signal_connect(clear,"clicked",G_CALLBACK(editor_download_reset),&e);
+ GtkWidget *runtime_auth=editor_label("Sign-in compatibility · no live web view");Tab *current=active();if(current&&current->view){gboolean js=FALSE;void *actual_settings=wk.settings(current->view);if(actual_settings)g_object_get(G_OBJECT(actual_settings),"enable-javascript",&js,NULL);char summary[240];g_snprintf(summary,sizeof summary,"Current web view: JavaScript %s · blocked popups %u · blocked navigations %u. Counts cover this tab lifetime, not a diagnosis of a particular website.",js?"enabled":"disabled",current->blocked_popups,current->blocked_navigation);gtk_label_set_text(GTK_LABEL(runtime_auth),summary);}gtk_box_pack_start(GTK_BOX(pages[1]),runtime_auth,FALSE,FALSE,0);
+ gtk_box_pack_start(GTK_BOX(pages[1]),editor_label("Google and other identity providers may restrict sign-in in WebKit-based browsers. Aether does not override provider security restrictions."),FALSE,FALSE,0);
  gtk_box_pack_start(GTK_BOX(pages[1]),editor_label("Default download folder · every download still asks"),FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(pages[1]),folder_box,FALSE,FALSE,0);gtk_widget_set_sensitive(folder_box,!private_mode);
  for(int j=0;j<7;j++)gtk_box_pack_start(GTK_BOX(pages[j]),editor_label(page_notes[j]),FALSE,FALSE,4);
  GtkWidget *performance_choices=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
@@ -1672,9 +1676,9 @@ static Tab *new_tab(const char *url,int select){return new_tab_internal(url,sele
  * window for a timer/unsolicited popup or an invalid navigation target. */
 static void *create_popup(void *view,void *action,gpointer data){
  Tab *parent=data;void *request=action?wk.request(action):NULL;const char *u=request?wk.request_uri(request):NULL;
- if(!parent||parent!=active()||parent->view!=view||!action||!wk.user_gesture(action)||!u||(!secure_web_url(u)&&strcmp(u,"about:blank"))){say("Unrequested or unsafe popup blocked.");return NULL;}
+ if(!parent||parent!=active()||parent->view!=view||!action||!wk.user_gesture(action)||!u||(!secure_web_url(u)&&strcmp(u,"about:blank"))){if(parent)parent->blocked_popups++;if(renderer_report)fputs("AETHER_POPUP_BLOCK policy\n",stderr);say("Unrequested or unsafe popup blocked.");return NULL;}
  if(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))>=TAB_MAX)return NULL;
- if(!renderer_budget_available()){renderer_budget_notice();return NULL;}
+ if(!renderer_budget_available()){parent->blocked_popups++;if(renderer_report)fputs("AETHER_POPUP_BLOCK renderer-budget\n",stderr);renderer_budget_notice();return NULL;}
  GtkWidget *v=wk.view_related(view);if(!v)return NULL;
  Tab *t=new_tab_internal(NULL,0,1);if(!t){g_object_unref(g_object_ref_sink(v));return NULL;}
  t->popup=1;t->intent=parent->intent;t->software=parent->software;g_strlcpy(t->effective,parent->effective,sizeof t->effective);
