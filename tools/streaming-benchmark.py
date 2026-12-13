@@ -59,7 +59,64 @@ requestAnimationFrame(()=>requestAnimationFrame(()=>{
 }));
 </script>"""
 
-def execute(binary, mode, repetition):
+def process_sample(root_pid):
+    """Read only resource counters for the isolated browser's process tree.
+    RSS is a double-counted upper estimate; PSS is reported only for complete
+    samples. CPU is observed cumulative delta, not a claim about missed exits."""
+    processes = {}
+    for entry in pathlib.Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            raw = (entry / "stat").read_text()
+            fields = raw[raw.rfind(")") + 2:].split()
+            processes[int(entry.name)] = (int(fields[1]), int(fields[3]), int(fields[19]),
+                int(fields[11]) + int(fields[12]), max(0, int(fields[21])))
+        except (OSError, ValueError, IndexError):
+            continue
+    members = {pid for pid, v in processes.items() if v[1] == root_pid}
+    if root_pid in processes:
+        members.add(root_pid)
+    while True:
+        children = {pid for pid, v in processes.items() if v[0] in members}
+        if children <= members:
+            break
+        members.update(children)
+    cpu = {(pid, processes[pid][2]): processes[pid][3] for pid in members}
+    rss = sum(processes[pid][4] for pid in members) * os.sysconf("SC_PAGE_SIZE")
+    pss = 0
+    complete = bool(members)
+    for pid in members:
+        try:
+            lines = pathlib.Path("/proc", str(pid), "smaps_rollup").read_text().splitlines()
+            pss += int(next(line.split()[1] for line in lines if line.startswith("Pss:"))) * 1024
+        except (OSError, ValueError, StopIteration):
+            complete = False
+    return cpu, rss, pss if complete else None, len(members)
+
+def resource_summary(samples):
+    last = {}
+    ticks = 0
+    for _, (cpu, _, _, _) in samples:
+        for identity, total in cpu.items():
+            if identity in last:
+                ticks += max(0, total - last[identity])
+            elif last:
+                ticks += total
+            last[identity] = total
+    pss = [v[2] for _, v in samples if v[2] is not None]
+    mib = 1024**2
+    return {
+        "resource_samples": len(samples),
+        "resource_elapsed_ms": (samples[-1][0]-samples[0][0])*1000 if len(samples)>1 else None,
+        "cpu_core_seconds_observed": ticks / os.sysconf("SC_CLK_TCK"),
+        "peak_rss_sum_mib": max((v[1] for _, v in samples), default=0)/mib,
+        "peak_pss_mib_complete_samples": max(pss)/mib if pss else None,
+        "complete_pss_samples": len(pss),
+        "peak_process_count": max((v[3] for _, v in samples), default=0),
+    }
+
+def execute(binary, mode, repetition, resources=False):
     results = queue.Queue(maxsize=1)
     path = "/bench/" + secrets.token_urlsafe(20)
     first_request = [None]
@@ -124,7 +181,24 @@ def execute(binary, mode, repetition):
                 started = time.monotonic()
                 child = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
                 try:
-                    result = results.get(timeout=40)
+                    samples = []
+                    deadline = started + 40
+                    if resources:
+                        while True:
+                            now = time.monotonic()
+                            if now >= deadline:
+                                raise queue.Empty()
+                            samples.append((now, process_sample(child.pid)))
+                            try:
+                                result = results.get(timeout=min(1.0,max(.01,deadline-time.monotonic())))
+                                samples.append((time.monotonic(),process_sample(child.pid)))
+                                break
+                            except queue.Empty:
+                                if child.poll() is not None:
+                                    raise RuntimeError(mode + " exited before completing workload")
+                        result.update(resource_summary(samples))
+                    else:
+                        result = results.get(timeout=40)
                     if result.get("hidden") or result.get("chunks") != 218 or result.get("frames",0) < 5 or not result.get("stream_ticks"):
                         raise RuntimeError("invalid/hidden workload: " + repr(result))
                     result["startup_to_request_ms"] = (first_request[0]-started)*1000
@@ -154,6 +228,7 @@ def main():
     parser.add_argument("--firefox", help="path to an installed Firefox binary; optional")
     parser.add_argument("--trials", type=int, default=3, choices=range(1,8))
     parser.add_argument("--out", default="streaming-benchmark.json")
+    parser.add_argument("--resources", action="store_true", help="sample Linux process-tree CPU and memory (adds measurement overhead)")
     args = parser.parse_args()
     aether = str(pathlib.Path(args.aether).resolve())
     variants = [(aether,mode) for mode in ("system","hardware","software")]
@@ -163,13 +238,18 @@ def main():
     for trial in range(args.trials):
         ordered = variants[trial%len(variants):]+variants[:trial%len(variants)]
         for binary, mode in ordered:
-            row = execute(binary,mode,trial+1)
+            row = execute(binary,mode,trial+1,args.resources)
             records.append(row)
             print(json.dumps(row), flush=True)
     keys = ("fps","p95_frame_ms","p99_frame_ms","long_frames","p95_update_ms","late_chunks","startup_to_request_ms")
-    summary = {mode:{k:statistics.median(row[k] for row in records if row["mode"]==mode) for k in keys} for _,mode in variants}
+    if args.resources:
+        keys += ("cpu_core_seconds_observed","peak_rss_sum_mib","peak_pss_mib_complete_samples","peak_process_count")
+    def median_available(mode,key):
+        values = [row[key] for row in records if row["mode"]==mode and row.get(key) is not None]
+        return statistics.median(values) if values else None
+    summary = {mode:{k:median_available(mode,k) for k in keys} for _,mode in variants}
     comparable = len({(tuple(row["workload_viewport"]),row["device_pixel_ratio"]) for row in records}) == 1
-    output = {"schema":1,"equal_workload_viewport_and_dpr":comparable,"machine":platform.platform(),"display":os.environ.get("XDG_SESSION_TYPE","unknown"),"trials":args.trials,"records":records,"median":summary}
+    output = {"schema":2,"resource_sampling":args.resources,"equal_workload_viewport_and_dpr":comparable,"machine":platform.platform(),"display":os.environ.get("XDG_SESSION_TYPE","unknown"),"trials":args.trials,"records":records,"median":summary}
     pathlib.Path(args.out).write_text(json.dumps(output,indent=2)+"\n")
     print(json.dumps(summary,indent=2))
 if __name__ == "__main__":
