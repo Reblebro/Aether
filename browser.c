@@ -75,8 +75,8 @@ static void say(const char *s){if(strcmp(gtk_label_get_text(GTK_LABEL(status)),s
 static void tooltip_if_changed(GtkWidget *w,const char *s){const char *old=g_object_get_data(G_OBJECT(w),"aether-tooltip");if(old&&!strcmp(old,s)){if(scheduler_report)tooltip_skips++;return;}gtk_widget_set_tooltip_text(w,s);g_object_set_data_full(G_OBJECT(w),"aether-tooltip",g_strdup(s),g_free);if(scheduler_report)tooltip_changes++;}
 static void entry_if_changed(GtkWidget *w,const char *s){if(!strcmp(gtk_entry_get_text(GTK_ENTRY(w)),s)){if(scheduler_report)entry_skips++;return;}gtk_entry_set_text(GTK_ENTRY(w),s);if(scheduler_report)entry_changes++;}
 static void sensitive_if_changed(GtkWidget *w,gboolean enabled){enabled=!!enabled;if(gtk_widget_get_sensitive(w)==enabled){if(scheduler_report)sensitivity_skips++;return;}gtk_widget_set_sensitive(w,enabled);if(scheduler_report)sensitivity_changes++;}
-enum {P_SEARCH,P_ZOOM,P_DOWNLOAD,P_IMAGES,P_JS,P_PALETTE,P_FULLSCREEN,P_BLANK,P_CONFIRM,P_BACK,P_FORWARD,P_STOP,P_HOME,P_GO,P_FOCUS,P_ZOOM_STEP,P_FONT_SIZE,P_MIN_FONT,P_PASTE,P_SELECT_ADDRESS,P_WINDOW_W,P_WINDOW_H,P_MAXIMIZED,P_SUBTITLE,P_CLOSE_FOCUS,P_PIN_WIDTH,P_TITLE_THRESHOLD,P_CLOSE_THRESHOLD,P_TAB_MENU,P_REMEMBER_CLOSED,P_TAB_SHORTCUTS,P_SCENE,P_ACCEL,P_CACHE_MODEL,P_PAGE_CACHE,P_SMOOTH_SCROLL,P_WEBGL,P_LIVE_LIMIT,P_METADATA_MS,P_WARMUP,P_BACKGROUND_MS,P_COUNT};
-static int browser_prefs[P_COUNT]={0,100,1,1,1,0,0,0,1,1,1,0,1,0,1,10,16,0,1,1,1100,720,0,0,0,38,80,80,0,1,1,0,0,0,1,0,1,0,0,0,150};
+enum {P_SEARCH,P_ZOOM,P_DOWNLOAD,P_IMAGES,P_JS,P_PALETTE,P_FULLSCREEN,P_BLANK,P_CONFIRM,P_BACK,P_FORWARD,P_STOP,P_HOME,P_GO,P_FOCUS,P_ZOOM_STEP,P_FONT_SIZE,P_MIN_FONT,P_PASTE,P_SELECT_ADDRESS,P_WINDOW_W,P_WINDOW_H,P_MAXIMIZED,P_SUBTITLE,P_CLOSE_FOCUS,P_PIN_WIDTH,P_TITLE_THRESHOLD,P_CLOSE_THRESHOLD,P_TAB_MENU,P_REMEMBER_CLOSED,P_TAB_SHORTCUTS,P_SCENE,P_ACCEL,P_CACHE_MODEL,P_PAGE_CACHE,P_SMOOTH_SCROLL,P_WEBGL,P_LIVE_LIMIT,P_METADATA_MS,P_WARMUP,P_BACKGROUND_MS,P_PAGE_EFFECTS,P_COUNT};
+static int browser_prefs[P_COUNT]={0,100,1,1,1,0,0,0,1,1,1,0,1,0,1,10,16,0,1,1,1100,720,0,0,0,38,80,80,0,1,1,0,0,0,1,0,1,0,0,0,150,0};
 static char preferred_download_dir[PATH_MAX];
 static unsigned live_views;
 static gboolean renderer_budget_available(void){return !browser_prefs[P_LIVE_LIMIT]||live_views<(unsigned)browser_prefs[P_LIVE_LIMIT];}
@@ -365,6 +365,23 @@ static void attach_view(Tab *t,GtkWidget *v){
  g_signal_connect(v,"key-press-event",G_CALLBACK(image_key),t);
  g_signal_connect(v,"notify::uri",G_CALLBACK(uri_changed),t);g_signal_connect(v,"notify::title",G_CALLBACK(info_changed),t);g_signal_connect(v,"notify::can-go-back",G_CALLBACK(info_changed),t);g_signal_connect(v,"notify::can-go-forward",G_CALLBACK(info_changed),t);g_signal_connect(v,"load-failed",G_CALLBACK(load_failed),t);g_signal_connect(v,"create",G_CALLBACK(create_popup),t);g_signal_connect(v,"decide-policy",G_CALLBACK(decide_policy),t);g_signal_connect(v,"permission-request",G_CALLBACK(permission_request),t);g_signal_connect(v,"load-failed-with-tls-errors",G_CALLBACK(tls_failed),t);g_signal_connect(v,"load-changed",G_CALLBACK(load_changed),t);if(g_object_class_find_property(G_OBJECT_GET_CLASS(v),"is-playing-audio"))g_signal_connect(v,"notify::is-playing-audio",G_CALLBACK(audio_changed),t);
 }
+/* Opt-in user stylesheet, not a change to WebKit security policy. Dynamic
+ * lookup preserves the existing runtime-only WebKit dependency. */
+static gboolean apply_page_effects(GtkWidget *view,int mode){
+ if(!mode)return TRUE;
+ void *(*manager)(void *)=dlsym(wk.handle,"webkit_web_view_get_user_content_manager");
+ void *(*create)(const char *,int,int,const char *const *,const char *const *)=dlsym(wk.handle,"webkit_user_style_sheet_new");
+ void (*add)(void *,void *)=dlsym(wk.handle,"webkit_user_content_manager_add_style_sheet");
+ void (*release)(void *)=dlsym(wk.handle,"webkit_user_style_sheet_unref");
+ if(!manager||!create||!add||!release)return FALSE;
+ void *m=manager(view);if(!m)return FALSE;
+ const char *css=mode==1?
+ "*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}":
+ "*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation-duration:0.001s!important;transition-duration:0.001s!important;scroll-behavior:auto!important}";
+ /* All frames, user style level. No script, remote resource or permission. */
+ void *sheet=create(css,0,0,NULL,NULL);if(!sheet)return FALSE;
+ add(m,sheet);release(sheet);return TRUE;
+}
 static int wake(Tab *t){
  if(t->view)return 1;
  if(!renderer_budget_available()){renderer_budget_notice();return 0;}
@@ -422,6 +439,7 @@ static int wake(Tab *t){
    g_object_unref(g_object_ref_sink(v));say("Renderer privacy settings could not be verified.");return 0;
  }
 
+ if(!apply_page_effects(v,browser_prefs[P_PAGE_EFFECTS]))fprintf(stderr,"Aether: optional webpage effects policy unavailable.\n");
  attach_view(t,v);
  gtk_widget_show_all(v);
  if(t->session){wk.session_restore(v,t->session);wk.session_unref(t->session);t->session=NULL;void *item=wk.current_item(wk.history(v));if(item)wk.go_item(v,item);else if(*t->url)wk.load(v,t->url);}
@@ -539,7 +557,8 @@ static const struct {const char *key,*label;int def,lo,hi,page;} pref_defs[P_COU
  {"live-limit","Maximum live renderers (0 = unlimited)",0,0,500,6},
  {"metadata-ms","Title/history update interval (ms)",0,0,250,6},
  {"engine-warmup","Prepare WebKit after startup (uses extra idle memory)",0,0,1,6},
- {"background-metadata-ms","Background title/history update interval (ms)",150,0,1000,6}
+ {"background-metadata-ms","Background title/history update interval (ms)",150,0,1000,6},
+ {"page-effects","Webpage effects (new views; may change site appearance or behavior)",0,0,2,6}
 };
 static void commit_browser_prefs(void){
  int previous=browser_prefs[P_PALETTE];
@@ -903,7 +922,7 @@ static GtkWidget *editor_row(GtkWidget *box,const char *title,GtkWidget *control
 }
 enum {CAT_LAYOUT=E_COUNT,CAT_BROWSER,CAT_ABOUT,CAT_GENERAL,CAT_TABS,CAT_NAV,CAT_WINDOW,CAT_TOOLS,CAT_START,CAT_WEB,CAT_PRIVACY,CAT_STARTUP,CAT_NAV_BEHAVIOR,CAT_TAB_ACTIONS,CAT_THEME,CAT_WHOLE,CAT_SCENE,CAT_CHUNKS,CAT_PERFORMANCE};
 static const int categories[E_COUNT]={CAT_TABS,CAT_TABS,CAT_TABS,CAT_WINDOW,CAT_NAV,CAT_NAV,CAT_TOOLS,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_NAV,CAT_TABS,CAT_TABS,CAT_TOOLS,CAT_TOOLS,CAT_WINDOW,CAT_START,CAT_START,CAT_START,CAT_WINDOW,CAT_START,CAT_START,CAT_START,CAT_START};
-static gboolean pref_is_combo(int p){return p==P_SEARCH||p==P_CLOSE_FOCUS||p==P_SCENE||p==P_ACCEL||p==P_CACHE_MODEL;}
+static gboolean pref_is_combo(int p){return p==P_SEARCH||p==P_CLOSE_FOCUS||p==P_SCENE||p==P_ACCEL||p==P_CACHE_MODEL||p==P_PAGE_EFFECTS;}
 static gboolean pref_is_spin(int p){return p==P_ZOOM||p==P_ZOOM_STEP||p==P_FONT_SIZE||p==P_MIN_FONT||p==P_WINDOW_W||p==P_WINDOW_H||p==P_PIN_WIDTH||p==P_TITLE_THRESHOLD||p==P_CLOSE_THRESHOLD||p==P_LIVE_LIMIT||p==P_METADATA_MS||p==P_BACKGROUND_MS;}
 static void editor_profile_sync(SettingsEditor *e);
 static void editor_chunk_sync(SettingsEditor *e);
@@ -1479,6 +1498,7 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
   GtkWidget *w=NULL,*box=pages[pref_defs[p].page];const char *signal="toggled";
   if(p==P_SEARCH){const char *engines[]={"DuckDuckGo","Google","Bing","Brave Search"};w=editor_combo(engines,4);signal="changed";editor_row(box,pref_defs[p].label,w);}
   else if(p==P_ACCEL){const char *modes[]={"System default","Prefer hardware acceleration","Software compositor"};w=editor_combo(modes,3);signal="changed";editor_row(box,pref_defs[p].label,w);}
+  else if(p==P_PAGE_EFFECTS){const char *effects[]={"Original website visuals","Reduce backdrop blur","Reduce blur and CSS motion"};w=editor_combo(effects,3);signal="changed";editor_row(box,pref_defs[p].label,w);}
   else if(p==P_CACHE_MODEL){const char *models[]={"Web browser (default)","Moderate cache","Minimal cache"};w=editor_combo(models,3);signal="changed";editor_row(box,pref_defs[p].label,w);}
   else if(p==P_SCENE){const char *art[]={"Celestial","Plain","Starfield glow","Diagonal grid"};w=editor_combo(art,4);signal="changed";editor_row(box,pref_defs[p].label,w);}
   else if(p==P_CLOSE_FOCUS){const char *focus[]={"Browser default","Left neighbor","Right neighbor"};w=editor_combo(focus,3);signal="changed";editor_row(box,pref_defs[p].label,w);}
