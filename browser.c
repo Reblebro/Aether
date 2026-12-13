@@ -66,7 +66,7 @@ static void schedule_session_save(void);
 static int engine_failed=0, test_mode=0, private_mode=0, software_rendering=0, calibrated_text=0, renderer_report=0, scheduler_report=0;
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 static Tab *active(void){GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)));return p?g_object_get_data(G_OBJECT(p),"tab"):NULL;}
 static void label_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_label_get_text(GTK_LABEL(w)),s))gtk_label_set_text(GTK_LABEL(w),s);}
 static void name_if_changed(GtkWidget *w,const char *s){if(strcmp(gtk_widget_get_name(w),s))gtk_widget_set_name(w,s);}
@@ -896,7 +896,7 @@ static void chrome_apply(ChromeLayout v){
  g_clear_error(&error);
  }else chrome_css_skips++;
  if(settings_header){g_object_set(settings_header,"spacing",h->gap,NULL);
-  if(!private_mode){gboolean show=settings_state.prefs[P_SUBTITLE];gtk_header_bar_set_subtitle(GTK_HEADER_BAR(settings_header),show?(software_rendering?"SOFTWARE · 0.3.31":"0.3.31"):NULL);gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(settings_header),show);}
+  if(!private_mode){gboolean show=settings_state.prefs[P_SUBTITLE];gtk_header_bar_set_subtitle(GTK_HEADER_BAR(settings_header),show?(software_rendering?"SOFTWARE · 0.3.32":"0.3.32"):NULL);gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(settings_header),show);}
  }
  if(settings_nav)gtk_box_set_spacing(GTK_BOX(settings_nav),settings_state.style[E_NAV].gap);
  if(settings_tools)gtk_box_set_spacing(GTK_BOX(settings_tools),settings_state.style[E_TOOLS].gap);
@@ -1681,11 +1681,16 @@ static void *create_popup(void *view,void *action,gpointer data){
  if(!renderer_budget_available()){parent->blocked_popups++;if(renderer_report)fputs("AETHER_POPUP_BLOCK renderer-budget\n",stderr);renderer_budget_notice();return NULL;}
  GtkWidget *v=wk.view_related(view);if(!v)return NULL;
  Tab *t=new_tab_internal(NULL,0,1);if(!t){g_object_unref(g_object_ref_sink(v));return NULL;}
- t->popup=1;t->intent=parent->intent;t->software=parent->software;g_strlcpy(t->effective,parent->effective,sizeof t->effective);
+ t->popup=1;t->opener_page=parent->page;g_object_add_weak_pointer(G_OBJECT(parent->page),(gpointer*)&t->opener_page);t->intent=parent->intent;t->software=parent->software;g_strlcpy(t->effective,parent->effective,sizeof t->effective);
  attach_view(t,v);g_signal_connect(v,"ready-to-show",G_CALLBACK(popup_ready),t);g_signal_connect(v,"close",G_CALLBACK(popup_close),t);
  return v;
 }
-static void popup_ready(void *view,gpointer data){Tab *t=data;if(!t||t->view!=view)return;gtk_widget_show_all(t->view);int n=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);if(n>=0)gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),n);refresh(t);}
+static void popup_ready(void *view,gpointer data){
+ Tab *t=data;if(!t||t->view!=view)return;
+ gtk_widget_show_all(t->view);int n=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);
+ if(n>=0){gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),n);gtk_widget_grab_focus(t->view);}
+ refresh(t);if(renderer_report)fputs("AETHER_POPUP_READY\n",stderr);
+}
 static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)n;(void)index;(void)d;Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(t){if(!t->defer_home&&!t->placeholder&&!t->view)home(t);if(t->info_idle){cancel_tab_info(t);update_tab(t);}entry_if_changed(address,t->url);sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);connection_status(t);schedule_session_save();}}
 static int resolve_browser_input(const char *input,char *out,size_t cap,int *alias){
  if(!resolve_input(input,out,cap,alias))return 0;
@@ -1752,6 +1757,7 @@ static void suspend_background(GtkWidget *w,gpointer data){
  g_list_free(pages);char result[120];g_snprintf(result,sizeof result,"Suspended %u background tabs. %u live renderers remain.",suspended,live_views);say(result);
 }
 #endif
+static void forget_opener(Tab *t){if(t->opener_page){g_object_remove_weak_pointer(G_OBJECT(t->opener_page),(gpointer*)&t->opener_page);t->opener_page=NULL;}}
 static void close_specific(Tab *t){if(!t)return;if(active_downloads&&t->view){say("Wait for active downloads before closing live tabs.");return;}if(t->view&&browser_prefs[P_CONFIRM]&&!confirm("Close this live tab? Unsaved page data may be lost."))return;
  int i=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);if(i<0)return;
  int was_active=t==active();
@@ -1765,7 +1771,7 @@ static void close_specific(Tab *t){if(!t)return;if(active_downloads&&t->view){sa
  if(t->pinned)chrome_pinned_count--;
 #endif
  if(t->session){wk.session_unref(t->session);}
- release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),i);free(t);
+ forget_opener(t);release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),i);free(t);
  int remaining=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook));
  if(!remaining)new_tab(NULL,1);
  else if(was_active&&browser_prefs[P_CLOSE_FOCUS])gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),CLAMP(browser_prefs[P_CLOSE_FOCUS]==1?i-1:i,0,remaining-1));
@@ -1774,7 +1780,17 @@ static void popup_close(void *view,gpointer data){Tab *t=data;if(!t||!t->popup||
 #ifndef TEST_GTK_ABI
  if(t->pinned)chrome_pinned_count--;
 #endif
- release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),n);free(t);if(!gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)))new_tab(NULL,1);refresh(active());schedule_session_save();}
+ /* A provider closing its own popup should return focus to the actual
+  * opener, not whichever unrelated tab happens to be adjacent. Never
+  * steal focus if the user already switched away. */
+ GtkWidget *opener=t->opener_page?g_object_ref(t->opener_page):NULL;
+ gboolean selected=active()==t;forget_opener(t);release_view(t);gtk_notebook_remove_page(GTK_NOTEBOOK(notebook),n);free(t);
+ if(!gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)))new_tab(NULL,1);
+ else if(selected&&opener){int i=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),opener);if(i>=0)gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),i);}
+ if(opener)g_object_unref(opener);
+ refresh(active());if(selected&&active()&&active()->view)gtk_widget_grab_focus(active()->view);
+ if(renderer_report)fputs("AETHER_POPUP_CLOSED\n",stderr);schedule_session_save();
+}
 static void close_tab(GtkWidget *w,gpointer d){(void)w;(void)d;close_specific(active());}
 static void tab_close_click(GtkWidget *w,gpointer data){(void)w;close_specific(data);}
 #ifndef TEST_GTK_ABI
@@ -2298,7 +2314,7 @@ int main(int argc,char **argv){
  fixture_phase=g_getenv("AETHER_FIXTURE_PHASE");
  if(!fixture_phase||(!g_getenv("XDG_DATA_HOME"))||(!g_getenv("XDG_STATE_HOME"))||(!g_getenv("XDG_CACHE_HOME")))return 2;
 #endif
- const char *initial=NULL,*extra[25];int resume_after_update=0;int initial_media=0,extra_policy[25],extras=0,dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--resume-after-update"))resume_after_update=1;else if(!strcmp(argv[i],"--software-rendering"))software_rendering=1;else if(!strcmp(argv[i],"--calibrated-text"))calibrated_text=1;else if(!strcmp(argv[i],"--renderer-report"))renderer_report=1;else if(!strcmp(argv[i],"--scheduler-report"))scheduler_report=1;else if((!strcmp(argv[i],"--open-tab")||!strcmp(argv[i],"--open-text-tab")||!strcmp(argv[i],"--open-default-tab")||!strcmp(argv[i],"--open-auto-text-tab")||!strcmp(argv[i],"--open-media-tab"))&&i+1<argc){if(extras>=25||!secure_web_url(argv[i+1]))return 2;extra_policy[extras]=!strcmp(argv[i],"--open-text-tab")?1:!strcmp(argv[i],"--open-default-tab")?0:!strcmp(argv[i],"--open-auto-text-tab")?2:!strcmp(argv[i],"--open-media-tab")?3:-1;extra[extras++]=argv[++i];}else if((!strcmp(argv[i],"--open")||!strcmp(argv[i],"--open-media"))&&i+1<argc){initial_media=!strcmp(argv[i],"--open-media");initial=argv[++i];}else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.31");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.31: --private | --software-rendering | --open ADDRESS | --open-tab URL | --open-text-tab URL | --open-default-tab URL | --open-auto-text-tab URL | --open-media URL | --open-media-tab URL | --renderer-report | --scheduler-report | Ctrl+Alt+V pastes an image | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
+ const char *initial=NULL,*extra[25];int resume_after_update=0;int initial_media=0,extra_policy[25],extras=0,dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--resume-after-update"))resume_after_update=1;else if(!strcmp(argv[i],"--software-rendering"))software_rendering=1;else if(!strcmp(argv[i],"--calibrated-text"))calibrated_text=1;else if(!strcmp(argv[i],"--renderer-report"))renderer_report=1;else if(!strcmp(argv[i],"--scheduler-report"))scheduler_report=1;else if((!strcmp(argv[i],"--open-tab")||!strcmp(argv[i],"--open-text-tab")||!strcmp(argv[i],"--open-default-tab")||!strcmp(argv[i],"--open-auto-text-tab")||!strcmp(argv[i],"--open-media-tab"))&&i+1<argc){if(extras>=25||!secure_web_url(argv[i+1]))return 2;extra_policy[extras]=!strcmp(argv[i],"--open-text-tab")?1:!strcmp(argv[i],"--open-default-tab")?0:!strcmp(argv[i],"--open-auto-text-tab")?2:!strcmp(argv[i],"--open-media-tab")?3:-1;extra[extras++]=argv[++i];}else if((!strcmp(argv[i],"--open")||!strcmp(argv[i],"--open-media"))&&i+1<argc){initial_media=!strcmp(argv[i],"--open-media");initial=argv[++i];}else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.32");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.32: --private | --software-rendering | --open ADDRESS | --open-tab URL | --open-text-tab URL | --open-default-tab URL | --open-auto-text-tab URL | --open-media URL | --open-media-tab URL | --renderer-report | --scheduler-report | Ctrl+Alt+V pastes an image | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
  if(!gtk_init_check(NULL,NULL)){fputs("GTK display unavailable. Run from graphical desktop.\n",stderr);return 1;}
  char state_dir[PATH_MAX];if(snprintf(state_dir,sizeof state_dir,"%s/seth-browser-v0.2",g_get_user_state_dir())>=(int)sizeof state_dir||snprintf(state_path,sizeof state_path,"%s/tabs.txt",state_dir)>=(int)sizeof state_path||snprintf(data_path,sizeof data_path,"%s/seth-browser-v0.2/webkit",g_get_user_data_dir())>=(int)sizeof data_path||snprintf(cache_path,sizeof cache_path,"%s/seth-browser-v0.2/webkit",g_get_user_cache_dir())>=(int)sizeof cache_path)return 1;
  umask(077);if(!test_mode&&!private_mode&&(g_mkdir_with_parents(state_dir,0700)||g_mkdir_with_parents(data_path,0700)||g_mkdir_with_parents(cache_path,0700)||!private_directory(state_dir)||!private_directory(data_path)||!private_directory(cache_path))){fputs("Unsafe or unavailable profile directories; expected owner-only 0700 directories, not symlinks. No profile data changed.\n",stderr);return 1;}
@@ -2314,8 +2330,8 @@ int main(int argc,char **argv){
      fputs("Aether: normal profile is busy or unsafe. Close the existing normal window.\n",stderr);if(profile_lock>=0)close(profile_lock);return 1;
    }
  }
- window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.31 | Private session":"Aether 0.3.31 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
- GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?(software_rendering?"PRIVATE · SOFTWARE · 0.3.31":"PRIVATE SESSION  ·  0.3.31"):(software_rendering?"SOFTWARE · 0.3.31":"0.3.31"));gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
+ window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.32 | Private session":"Aether 0.3.32 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
+ GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?(software_rendering?"PRIVATE · SOFTWARE · 0.3.32":"PRIVATE SESSION  ·  0.3.32"):(software_rendering?"SOFTWARE · 0.3.32":"0.3.32"));gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
  GtkCssProvider *css=gtk_css_provider_new();
  if(!gtk_css_provider_load_from_data(css,AETHER_CSS,-1,NULL)){fputs("Aether interface failed to load.\n",stderr);return 1;}
  gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(css),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);g_object_unref(css);
@@ -2332,7 +2348,7 @@ int main(int argc,char **argv){
    gtk_box_pack_end(GTK_BOX(tools),live_theme_label,FALSE,FALSE,4);
  }
 #endif
- notebook=gtk_notebook_new();gtk_widget_set_name(notebook,"orbit-notebook");gtk_notebook_set_scrollable(GTK_NOTEBOOK(notebook),TRUE);gtk_box_pack_start(GTK_BOX(root),notebook,TRUE,TRUE,0);g_signal_connect(notebook,"switch-page",G_CALLBACK(switch_page),NULL);
+ notebook=gtk_notebook_new();gtk_widget_set_name(notebook,"orbit-notebook");gtk_notebook_set_scrollable(GTK_NOTEBOOK(notebook),TRUE);gtk_box_pack_start(GTK_BOX(root),notebook,TRUE,TRUE,0);g_signal_connect_after(notebook,"switch-page",G_CALLBACK(switch_page),NULL);
  GtkWidget *actions=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,7);gtk_widget_set_name(actions,"tab-actions");tab_count=gtk_label_new("0 / 500");gtk_widget_set_name(tab_count,"tab-count");gtk_box_pack_start(GTK_BOX(actions),tab_count,FALSE,FALSE,0);GtkWidget *add=button(actions,"+",G_CALLBACK(plus),NULL);gtk_widget_set_name(add,"new-tab");gtk_widget_set_tooltip_text(add,"New tab (Ctrl+T)");gtk_widget_show_all(actions);gtk_notebook_set_action_widget(GTK_NOTEBOOK(notebook),actions,GTK_PACK_END);g_signal_connect(notebook,"page-added",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-removed",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-reordered",G_CALLBACK(tabs_reordered),NULL);
  #ifndef TEST_GTK_ABI
  settings_header=header;settings_nav=bar;settings_tools=tools;settings_actions=actions;settings_stop=stop_button;settings_home=home_button;settings_go=go;
