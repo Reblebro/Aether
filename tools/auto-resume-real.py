@@ -61,8 +61,23 @@ def main():
                             assert positions==sorted(positions),receipt
                             print("PASS shell shown and event loop entered before first renderer initialization")
                             win=subprocess.check_output(["xdotool","search","--onlyvisible","--pid",str(probe.pid)],text=True).split()[-1]
-                            subprocess.run(["xdotool","windowactivate","--sync",win,"key","alt+F4"],check=True)
-                            assert probe.wait(timeout=15)==0
+                            # Wait until navigation has completed before closing. A map
+                            # notification or initial request alone does not imply a ready window.
+                            deadline=time.monotonic()+15
+                            while "AETHER_PERF load_finished " not in log.read_text():
+                                if probe.poll() is not None or time.monotonic()>=deadline:
+                                    raise RuntimeError("probe did not finish loading: "+log.read_text()[-5000:])
+                                time.sleep(.1)
+                            subprocess.run(["xdotool","windowactivate","--sync",win,"key","--clearmodifiers","alt+F4"],check=True)
+                            try:
+                                code=probe.wait(timeout=5)
+                            except subprocess.TimeoutExpired:
+                                # Retry a native close if the initial accelerator was swallowed.
+                                subprocess.run(["xdotool","windowactivate","--sync",win,"key","--clearmodifiers","alt+F4"],check=True)
+                                try: code=probe.wait(timeout=15)
+                                except subprocess.TimeoutExpired:
+                                    raise RuntimeError("diagnostic window did not close normally: "+log.read_text()[-5000:])
+                            assert code==0
                             assert checkpoint.read_bytes()==original
                             print("PASS single-tab trace preserves the existing session checkpoint")
                         finally:
