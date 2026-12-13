@@ -497,8 +497,8 @@ static int wake(Tab *t){
  if(!apply_page_effects(v,browser_prefs[P_PAGE_EFFECTS]))fprintf(stderr,"Aether: optional webpage effects policy unavailable.\n");
  perf_mark("view_configured");attach_view(t,v);
  gtk_widget_show_all(v);perf_mark("view_attached");
- if(t->session){wk.session_restore(v,t->session);wk.session_unref(t->session);t->session=NULL;void *item=wk.current_item(wk.history(v));if(item)wk.go_item(v,item);else if(*t->url)wk.load(v,t->url);}
- else if(*t->url)wk.load(v,t->url);
+ if(t->session){wk.session_restore(v,t->session);wk.session_unref(t->session);t->session=NULL;void *item=wk.current_item(wk.history(v));if(item){perf_mark("navigation_request");wk.go_item(v,item);perf_mark("navigation_return");}else if(*t->url){perf_mark("navigation_request");wk.load(v,t->url);perf_mark("navigation_return");}}
+ else if(*t->url){perf_mark("navigation_request");wk.load(v,t->url);perf_mark("navigation_return");}
  refresh(t);return 1;
 }
 
@@ -1814,7 +1814,7 @@ static void navigate(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=active();if
  if(!secure_web_url(u)){say("Blocked public HTTP: enter an HTTPS address. Local loopback HTTP is permitted.");return;}
  if(!t->view&&!renderer_budget_available()){renderer_budget_notice();return;}
  if(t->view&&duplicate_navigation(u,wk.uri(t->view),wk.loading(t->view))){say("Already loading this address.");return;}
- t->failed=0;if(t->session){wk.session_unref(t->session);t->session=NULL;}t->alias=a;t->remembered_title[0]=0;snprintf(t->url,sizeof t->url,"%s",u);if(t->view)wk.load(t->view,u);else if(!wake(t)){if(!t->placeholder)home(t);return;}refresh(t);schedule_session_save();
+ t->failed=0;if(t->session){wk.session_unref(t->session);t->session=NULL;}t->alias=a;t->remembered_title[0]=0;snprintf(t->url,sizeof t->url,"%s",u);if(t->view){perf_mark("navigation_request");wk.load(t->view,u);perf_mark("navigation_return");refresh(t);}else if(!wake(t)){if(!t->placeholder)home(t);return;}schedule_session_save();
 }
 static void count_tabs(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)page;(void)index;(void)d;char text[40];snprintf(text,sizeof text,"%d / %d",gtk_notebook_get_n_pages(n),TAB_MAX);label_if_changed(tab_count,text);}
 static void plus(GtkWidget *w,gpointer d){(void)w;(void)d;
@@ -2527,7 +2527,10 @@ int main(int argc,char **argv){
   if(!deferred){gtk_entry_set_text(GTK_ENTRY(address),initial);navigate(NULL,NULL);}
  }else if(initial)say("Tab limit reached; requested address not opened.");
  if(initial&&active()&&!active()->view&&!active()->placeholder&&!launch_source)home(active());
- if(!initial&&!extras&&!test_mode&&!private_mode&&browser_prefs[P_WARMUP]&&!wk.ctx)warmup_source=g_timeout_add_full(G_PRIORITY_LOW,1000,warm_engine,NULL,NULL);
+ /* Optional local context preparation: yield the first shell paint, but
+  * begin sooner than the old one-second timer. Never race a selected
+  * startup restoration, and never initiate a speculative website load. */
+ if(!initial&&!extras&&!test_mode&&!private_mode&&!resume_source&&browser_prefs[P_WARMUP]&&!wk.ctx)warmup_source=g_timeout_add_full(G_PRIORITY_LOW,250,warm_engine,NULL,NULL);
  /* Explicit requested live tabs only; restored dormant tabs remain dormant. */
  for(int i=0;i<extras;i++){Tab *t=new_tab(extra[i],0);if(t&&extra_policy[i]>=0){t->intent=extra_policy[i];t->software=extra_policy[i]==AETHER_EXPLICIT_TEXT;}if(!t||!wake(t)){fputs("Could not open requested live tab\n",stderr);return 1;}}
  #ifdef AETHER_WEB_TEST
