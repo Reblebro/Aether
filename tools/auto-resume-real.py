@@ -47,6 +47,26 @@ def main():
                 settings.write_text("[layout]\nschema=2\n[general]\nrestore-on-startup=1\n[browser]\nauto-resume="+str(int(enabled))+"\n")
                 settings.chmod(0o600)
                 log=pathlib.Path(tmp)/"browser.log"
+                if enabled:
+                    original=checkpoint.read_bytes()
+                    with log.open("w") as out:
+                        probe=subprocess.Popen(["./aether","--perf-single-tab","--open",f"http://127.0.0.1:{server.server_port}/one"],env=env,stdout=out,stderr=out)
+                        try:
+                            wait_for("/one",probe)
+                            assert seen()=={"/one"},seen()
+                            receipt=log.read_text()
+                            assert "AETHER_PERF startup_begin" in receipt and "AETHER_PERF engine_ready" in receipt
+                            win=subprocess.check_output(["xdotool","search","--onlyvisible","--pid",str(probe.pid)],text=True).split()[-1]
+                            subprocess.run(["xdotool","windowactivate","--sync",win,"key","alt+F4"],check=True)
+                            assert probe.wait(timeout=15)==0
+                            assert checkpoint.read_bytes()==original
+                            print("PASS single-tab trace preserves the existing session checkpoint")
+                        finally:
+                            if probe.poll() is None:
+                                probe.terminate()
+                                try: probe.wait(timeout=5)
+                                except subprocess.TimeoutExpired: probe.kill();probe.wait()
+                    with lock: requests.clear()
                 with log.open("w") as out:
                     child=subprocess.Popen(["./aether","--renderer-report"],env=env,stdout=out,stderr=out)
                     try:
