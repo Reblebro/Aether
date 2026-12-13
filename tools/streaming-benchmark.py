@@ -24,7 +24,8 @@ HTML = b"""<!doctype html><meta charset=utf-8><title>Aether streaming benchmark<
 #viewport{width:min(800px,100vw);height:min(500px,85vh);overflow:auto;margin:auto;padding:20px}
 article{padding:12px;border-bottom:1px solid #353849;line-height:1.5}
 pre{background:#282d3a;border-radius:6px;padding:10px;white-space:pre-wrap}
-</style><div id=viewport><main id=content></main></div>
+#effect-probe{position:sticky;top:0;z-index:1;padding:8px;background:#171923b0;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);animation:pulse 2s infinite alternate}@keyframes pulse{from{opacity:.85}to{opacity:1}}
+</style><div id=viewport><header id=effect-probe>Streaming text workload</header><main id=content></main></div>
 <script>
 const viewport=document.getElementById('viewport'), content=document.getElementById('content');
 const text='A browser streams generated text while preserving a responsive page, stable rendering, and a readable interface. ';
@@ -52,7 +53,7 @@ requestAnimationFrame(()=>requestAnimationFrame(()=>{
    p95_frame_ms:p(frames,.95),p99_frame_ms:p(frames,.99),long_frames:frames.filter(v=>v>50).length,
    p95_update_ms:p(costs,.95),stream_ticks:costs.length,chunks,late_chunks:missing,hidden,
    viewport:[innerWidth,innerHeight],workload_viewport:[viewport.clientWidth,viewport.clientHeight],
-   device_pixel_ratio:devicePixelRatio};
+   device_pixel_ratio:devicePixelRatio,blur:getComputedStyle(document.getElementById('effect-probe')).backdropFilter||getComputedStyle(document.getElementById('effect-probe')).webkitBackdropFilter,motion:getComputedStyle(document.getElementById('effect-probe')).animationDuration};
   fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(result)}).then(()=>{document.title='Benchmark complete'});
  }
  requestAnimationFrame(frame);
@@ -173,8 +174,8 @@ def execute(binary, mode, repetition, resources=False):
                 profile = root / "state" / "seth-browser-v0.2"
                 profile.mkdir(parents=True, mode=0o700)
                 settings = profile / "settings-v2.ini"
-                acceleration = {"system":0,"hardware":1,"software":2}[mode]
-                settings.write_text("[layout]\nschema=2\n[browser]\nacceleration=%d\nwindow-width=1100\nwindow-height=720\n[general]\nautosave=0\n" % acceleration)
+                acceleration = {"system":0,"hardware":1,"software":2,"reduced-effects":0}[mode]
+                settings.write_text("[layout]\nschema=2\n[browser]\nacceleration=%d\npage-effects=%d\nwindow-width=1100\nwindow-height=720\n[general]\nautosave=0\n" % (acceleration, 2 if mode=="reduced-effects" else 0))
                 settings.chmod(0o600)
                 command = [binary, "--renderer-report", "--open", url]
             with (root / "browser.log").open("w+") as log:
@@ -201,6 +202,8 @@ def execute(binary, mode, repetition, resources=False):
                         result = results.get(timeout=40)
                     if result.get("hidden") or result.get("chunks") != 218 or result.get("frames",0) < 5 or not result.get("stream_ticks"):
                         raise RuntimeError("invalid/hidden workload: " + repr(result))
+                    if mode=="reduced-effects" and (result.get("blur")!="none" or result.get("motion")!="0.001s"):
+                        raise RuntimeError("reduced effects not applied: "+repr(result))
                     result["startup_to_request_ms"] = (first_request[0]-started)*1000
                 except queue.Empty:
                     log.flush(); log.seek(0)
@@ -229,9 +232,12 @@ def main():
     parser.add_argument("--trials", type=int, default=3, choices=range(1,8))
     parser.add_argument("--out", default="streaming-benchmark.json")
     parser.add_argument("--resources", action="store_true", help="sample Linux process-tree CPU and memory (adds measurement overhead)")
+    parser.add_argument("--effects", action="store_true", help="also verify and benchmark optional reduced webpage effects")
     args = parser.parse_args()
     aether = str(pathlib.Path(args.aether).resolve())
     variants = [(aether,mode) for mode in ("system","hardware","software")]
+    if args.effects:
+        variants.append((aether,"reduced-effects"))
     if args.firefox:
         variants.append((str(pathlib.Path(args.firefox).resolve()),"firefox"))
     records = []
