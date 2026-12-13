@@ -9,6 +9,7 @@ import threading
 import time
 
 def main():
+    version = subprocess.check_output(['./aether','--version'],text=True).strip().split()[-1]
     events = set()
     lock = threading.Lock()
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -19,7 +20,7 @@ def main():
                 with lock: events.add(path)
                 self.send_response(204); self.end_headers(); return
             if path == "/":
-                if "Aether/0.3.32" in self.headers.get("User-Agent",""):
+                if ("Aether/"+version) in self.headers.get("User-Agent",""):
                     with lock: events.add("/identified")
                 body = f"""<!doctype html><meta charset=utf-8><title>Local opener fixture</title>
 <style>html,body{{margin:0;height:100%}}button{{position:absolute;inset:10%;width:80%;height:80%;font:32px sans-serif}}</style>
