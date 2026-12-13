@@ -169,6 +169,7 @@ def main():
     p.add_argument("--out",default="aether-chatgpt-diagnostics.json")
     p.add_argument("--single-tab",action="store_true",help="skip saved tabs without replacing their checkpoint; requires instrumented Aether")
     p.add_argument("--compositor",choices=("default","software"),default="default",help="request a compositor for this run only")
+    p.add_argument("--site-policy",action="store_true",help="include automatic site compositor policy in a single-tab run")
     p.add_argument("--gpu-counters",action="store_true",help="sample available DRM client engine counters; adds measurement overhead")
     p.add_argument("--self-test",action="store_true",help="check local resource sampling without launching a browser")
     args=p.parse_args()
@@ -194,11 +195,13 @@ def main():
     native="--perf-trace" in help_text
     if not native: print("Older binary: OS and renderer capture only; native timings require 0.3.34.")
     if args.single_tab and "--perf-single-tab" not in help_text: p.error("single-tab capture requires the corrected diagnostic build")
+    if args.site_policy and (not args.single_tab or "--perf-site-policy" not in help_text): p.error("--site-policy requires --single-tab and Aether 0.3.36 or newer")
     print("This uses your existing local profile. Other normal Aether windows must be closed.")
     print("During capture, open a conversation and generate a response. Close Aether when finished.")
     traces=[];lock=threading.Lock();collect=True
     launch=[binary,"--perf-single-tab" if args.single_tab else "--perf-trace" if native else "--renderer-report"]
     if args.compositor=="software": launch.append("--software-rendering")
+    if args.site_policy: launch.append("--perf-site-policy")
     launch.extend(["--open","https://chatgpt.com/"])
     child=subprocess.Popen(launch,
                            stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True,errors="replace",start_new_session=True)
@@ -221,7 +224,7 @@ def main():
                 with lock:
                     if collect and len(traces)<3000: traces.append(entry)
     reader=threading.Thread(target=drain,daemon=True);reader.start()
-    report={"schema":2,"version":version,"native_trace_available":native,"single_tab_startup":args.single_tab,"compositor_request":args.compositor,"gpu_counters_requested":args.gpu_counters,"hardware":hardware(),"samples":[]}
+    report={"schema":2,"version":version,"native_trace_available":native,"single_tab_startup":args.single_tab,"site_policy_requested":args.site_policy,"compositor_request":args.compositor,"gpu_counters_requested":args.gpu_counters,"hardware":hardware(),"samples":[]}
     previous={};previous_drm={};last=started
     try:
         while child.poll() is None and time.monotonic()-started<args.seconds:
