@@ -24,6 +24,13 @@ jobs:
           python3 tools/chatgpt-diagnostics.py --self-test
           python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation test_swarm_w1_delivery test_vector_bundle test_helper_migration
           cp VERSION candidate-version
+          mkdir -p artwork
+          cc -std=c11 -Wall -Wextra -Werror tools/export-art.c -o export-art $(pkg-config --cflags --libs cairo)
+          ./export-art artwork/scene.png artwork/orb.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-celestial-art
+          path: artwork
       - run: |
           AETHER_TEST_STUDIO_SCREENSHOT="$PWD/studio.png" NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a -s '-screen 0 1440x900x24' ./aether --self-test-ui
           NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a ./aether --private --self-test-ui
@@ -117,9 +124,97 @@ jobs:
             streaming-firefox.json
           if-no-files-found: error
 
+  windows:
+    needs: linux
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-celestial-art
+          path: windows/assets
+      - name: Compile shared native C navigation policy
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /LD /O2 /W4 /MT /D_CRT_SECURE_NO_WARNINGS /D_WIN32_WINNT=0x0A00 core.c /link ws2_32.lib /OUT:windows\assets\aether-policy.dll /EXPORT:resolve_input /EXPORT:resolve /EXPORT:navigation_allowed /EXPORT:secure_web_url
+          if errorlevel 1 exit /b 1
+          cl /nologo /O2 /W4 /MT /D_CRT_SECURE_NO_WARNINGS /D_WIN32_WINNT=0x0A00 test_core.c core.c /Fe:policy-test.exe /link ws2_32.lib
+          if errorlevel 1 exit /b 1
+          policy-test.exe
+      - name: Test Windows update metadata bounds and cancellation
+        run: dotnet run --project tools/windows-update-tests/Tests.csproj -c Release
+      - name: Compile and publish self-contained Windows app
+        shell: pwsh
+        run: |
+          $version=(Get-Content VERSION -Raw).Trim()
+          if($version -notmatch '^\d+\.\d+\.\d+$'){throw 'Invalid VERSION'}
+          dotnet publish windows/Aether.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -o windows/publish
+          if($LASTEXITCODE -ne 0){throw 'Windows compilation failed'}
+      - name: Obtain Microsoft signed runtime bootstrapper
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile windows/MicrosoftEdgeWebview2Setup.exe
+          $sig=Get-AuthenticodeSignature windows/MicrosoftEdgeWebview2Setup.exe
+          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation'){throw 'Runtime signature invalid'}
+      - name: Build single-file installer
+        shell: pwsh
+        run: |
+          $iscc="C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if(!(Test-Path $iscc)){choco install innosetup -y --no-progress; if($LASTEXITCODE -ne 0){throw 'Inno Setup installation failed'}}
+          $version=(Get-Content VERSION -Raw).Trim()
+          & $iscc /DAppVersion=$version windows/installer.iss
+          if($LASTEXITCODE -ne 0){throw 'Installer build failed'}
+      - name: Install and exercise real WebView2 workloads
+        shell: pwsh
+        run: |
+          $version=(Get-Content VERSION -Raw).Trim()
+          $installer=Resolve-Path "dist/Aether-v$version-Windows-x86_64.exe"
+          $p=Start-Process $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -PassThru -Wait
+          if($p.ExitCode -ne 0){throw "Installation failed: $($p.ExitCode)"}
+          $exe=Join-Path $env:LOCALAPPDATA 'Programs\Aether\Aether.exe'
+          $env:AETHER_TEST_PROFILE=Join-Path $env:RUNNER_TEMP 'AetherSmoke'
+          foreach($phase in @('write','read')){
+            $p=Start-Process $exe -ArgumentList "--self-test=$phase" -PassThru
+            if(!$p.WaitForExit(120000)){$p.Kill();throw "Smoke timeout: $phase"}
+            if(Test-Path "$env:AETHER_TEST_PROFILE/assertions-$phase.txt"){Get-Content "$env:AETHER_TEST_PROFILE/assertions-$phase.txt"}
+            if(Test-Path "$env:AETHER_TEST_PROFILE/failure.txt"){Get-Content "$env:AETHER_TEST_PROFILE/failure.txt"}
+            if($p.ExitCode -ne 0 -or !(Test-Path "$env:AETHER_TEST_PROFILE/result-$phase.txt")){throw "Smoke failed: $phase"}
+          }
+          $uninstaller=Join-Path (Split-Path $exe) 'unins000.exe'
+          $p=Start-Process $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if($p.ExitCode -ne 0 -or (Test-Path $exe)){throw 'Uninstallation failed'}
+          if(!(Test-Path "$env:AETHER_TEST_PROFILE/session.json")){throw 'Profile lost'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-diagnostics
+          path: |
+            install.log
+            ${{ runner.temp }}/AetherSmoke/result-*.txt
+            ${{ runner.temp }}/AetherSmoke/assertions-*.txt
+            ${{ runner.temp }}/AetherSmoke/failure.txt
+          if-no-files-found: ignore
+      - name: Require a trusted publisher signature for stable release builds
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $version=(Get-Content VERSION -Raw).Trim()
+          $signature=Get-AuthenticodeSignature "dist/Aether-v$version-Windows-x86_64.exe"
+          if($signature.Status -ne 'Valid'){throw 'Stable Windows publication requires configured publisher signing'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-candidate
+          path: dist/Aether-v*-Windows-x86_64.exe
+          if-no-files-found: error
+
   publish-preview:
     if: github.ref == 'refs/heads/john/multiplicity-8' && github.event_name == 'push'
-    needs: [linux, linux-upgrade]
+    needs: [linux, linux-upgrade, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -129,7 +224,11 @@ jobs:
         with:
           name: settings-studio-linux
           path: dist
-      - name: Publish immutable opt-in Linux preview
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-candidate
+          path: dist
+      - name: Publish immutable opt-in cross-platform preview
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -138,7 +237,8 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS.txt
           mv aether aether-linux-x86_64
-          sha256sum aether-linux-x86_64 > SHA256SUMS.txt
+          test -s Aether-v0.3.37-Windows-x86_64.exe
+          sha256sum aether-linux-x86_64 Aether-v0.3.37-Windows-x86_64.exe > SHA256SUMS.txt
           version=$(cat candidate-version)
           test "$version" = 0.3.37
           tag="v${version}-preview.1"
@@ -146,15 +246,18 @@ jobs:
             echo "Versioned preview already exists; refusing to replace it."
             exit 1
           fi
-          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether 0.3.37 | Multiplicity Eight-Worker Preview" --notes "Opt-in Linux x86_64 preview. Workers button or Ctrl+Shift+G displays eight real tabs in one window, using the existing WebKit views and shared profile. Clicking a worker selects its tab; Tabs returns to normal view. Missing slots are blank, suspended tabs require selection or resume. No prompt automation or additional model allowance. Native UI, real eight-view visibility, input isolation, no-reload layout switch, and actual upgrade/restart gates required. Physical ThinkPad performance is not yet certified. Stable and Windows releases unchanged."
-          gh release upload "$tag" aether-linux-x86_64 SHA256SUMS.txt
+          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether 0.3.37 | Multiplicity Eight-Worker Preview" --notes "Opt-in Linux and Windows x86_64 preview. Workers button or Ctrl+Shift+G displays eight real tabs in one window, using the existing WebKit views and shared profile. Clicking a worker selects its tab; Tabs returns to normal view. Missing slots are blank, suspended tabs require selection or resume. No prompt automation or additional model allowance. Native UI, real eight-view visibility, input isolation, no-reload layout switch, and actual upgrade/restart gates required. Physical ThinkPad performance is not yet certified. Windows uses WebView2, and the installer is unsigned; automatic Windows update remains unavailable. Stable releases unchanged."
+          gh release upload "$tag" aether-linux-x86_64 Aether-v0.3.37-Windows-x86_64.exe SHA256SUMS.txt
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp | jq --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("ambiguous release") end' > release-meta.json
           python3 - <<'PY'
           import hashlib, json, pathlib
-          asset=[a for a in json.load(open("release-meta.json"))["assets"] if a["name"]=="aether-linux-x86_64"]
-          payload=pathlib.Path("aether-linux-x86_64").read_bytes()
-          assert len(asset)==1
-          assert asset[0]["state"]=="uploaded" and asset[0]["size"]==len(payload)
-          assert asset[0]["digest"]=="sha256:"+hashlib.sha256(payload).hexdigest()
+          assets=json.load(open("release-meta.json"))["assets"]
+          for name in ("aether-linux-x86_64","Aether-v0.3.37-Windows-x86_64.exe","SHA256SUMS.txt"):
+              matches=[a for a in assets if a["name"]==name]
+              payload=pathlib.Path(name).read_bytes()
+              assert len(matches)==1
+              a=matches[0]
+              assert a["state"]=="uploaded" and a["size"]==len(payload)
+              assert a["digest"]=="sha256:"+hashlib.sha256(payload).hexdigest()
           PY
           gh release edit "$tag" --draft=false --prerelease --latest=false
