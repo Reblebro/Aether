@@ -1764,14 +1764,23 @@ static gboolean resume_selected(gpointer data){
  Tab *t=active();
  if(!t||t->page!=page||!auto_resume_eligible(t))return G_SOURCE_REMOVE;
  if(renderer_report)fputs("AETHER_AUTO_RESUME selected\n",stderr);
- if(wake(t))refresh(t);
- else if(!t->placeholder)home(t);
+ perf_mark("resume_dispatched");
+ if(!wake(t)&&!t->placeholder)home(t);
  return G_SOURCE_REMOVE;
 }
-static void queue_auto_resume(Tab *t){
+static void queue_auto_resume(Tab *t,gboolean startup){
  cancel_auto_resume();
- /* Short dwell prevents every intermediate Ctrl+Tab selection from starting a renderer. */
- if(auto_resume_eligible(t))resume_source=g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE,120,resume_selected,g_object_ref(t->page),g_object_unref);
+ if(!auto_resume_eligible(t))return;
+ /* The startup checkpoint already identifies the final selected tab.
+  * Dispatch as soon as the shell can paint. Keep dwell for interactive
+  * cycling, and keep identical cancellation/lifetime checks on both paths. */
+ if(startup){
+  resume_source=g_idle_add_full(G_PRIORITY_DEFAULT_IDLE,resume_selected,g_object_ref(t->page),g_object_unref);
+  perf_mark("resume_startup_queued");
+ }else{
+  resume_source=g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE,120,resume_selected,g_object_ref(t->page),g_object_unref);
+  perf_mark("resume_switch_queued");
+ }
 }
 /* Let GTK map and paint the shell before the first costly WebKit context
  * creation. The pending tab is still owned by the notebook; if the user
@@ -1785,12 +1794,11 @@ static gboolean launch_selected(gpointer data){
  t->defer_home=0;
  if(active()!=t){update_tab(t);return G_SOURCE_REMOVE;}
  perf_mark("launch_dispatched");
- if(wake(t))refresh(t);
- else if(!t->placeholder)home(t);
+ if(!wake(t)&&!t->placeholder)home(t);
  return G_SOURCE_REMOVE;
 }
 #endif
-static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)n;(void)index;(void)d;Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(t){if(!t->defer_home&&!t->placeholder&&!t->view&&!auto_resume_eligible(t)&&(!t->dormant||auto_resume_ready||test_mode))home(t);if(t->info_idle){cancel_tab_info(t);update_tab(t);}entry_if_changed(address,t->url);sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);connection_status(t);schedule_session_save();queue_auto_resume(t);}}
+static void switch_page(GtkNotebook *n,GtkWidget *page,guint index,gpointer d){(void)n;(void)index;(void)d;Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(t){if(!t->defer_home&&!t->placeholder&&!t->view&&!auto_resume_eligible(t)&&(!t->dormant||auto_resume_ready||test_mode))home(t);if(t->info_idle){cancel_tab_info(t);update_tab(t);}entry_if_changed(address,t->url);sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);connection_status(t);schedule_session_save();queue_auto_resume(t,FALSE);}}
 static int resolve_browser_input(const char *input,char *out,size_t cap,int *alias){
  if(!resolve_input(input,out,cap,alias))return 0;
  const char *q=input;while(g_ascii_isspace(*q))q++;
@@ -2490,7 +2498,7 @@ int main(int argc,char **argv){
  session_ready=!private_mode&&!test_mode&&!perf_single;auto_resume_ready=TRUE;
  if(restored&&!initial){
   if(resume_after_update&&selected&&selected->dormant&&secure_web_url(selected->url)){if(wake(selected))refresh(selected);else if(!selected->placeholder)home(selected);}
-  else if(auto_resume_eligible(selected))queue_auto_resume(selected);
+  else if(auto_resume_eligible(selected))queue_auto_resume(selected,TRUE);
   else{if(selected&&!selected->view&&!selected->placeholder)home(selected);say("Previous tabs restored in standby; select Resume tab to load a page.");}
  }
  if(test_mode)g_timeout_add(50,ui_test,NULL);
