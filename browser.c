@@ -298,20 +298,25 @@ typedef struct {cairo_surface_t *surface;int width,height,scale;} OrbCache;
 static OrbCache shared_orb;
 static unsigned long orb_renders;
 static void orb_cache_clear(void){if(shared_orb.surface)cairo_surface_destroy(shared_orb.surface);memset(&shared_orb,0,sizeof shared_orb);}
-static gboolean draw_core(GtkWidget *w,cairo_t *cr,gpointer data){
- (void)data;
- int width=gtk_widget_get_allocated_width(w),height=gtk_widget_get_allocated_height(w),scale=gtk_widget_get_scale_factor(w);
- if(width<=0||height<=0||scale<=0)return FALSE;
- if(width>1024/scale||height>1024/scale){paint_celestial_orb(cr,width,height);return FALSE;}
+static cairo_surface_t *orb_surface(int width,int height,int scale){
+ if(width<=0||height<=0||scale<=0||width>1024/scale||height>1024/scale)return NULL;
  OrbCache *cache=&shared_orb;
  if(!cache->surface||cache->width!=width||cache->height!=height||cache->scale!=scale){
    orb_cache_clear();cache->width=width;cache->height=height;cache->scale=scale;
    cache->surface=cairo_image_surface_create(CAIRO_FORMAT_ARGB32,width*scale,height*scale);
-   if(cairo_surface_status(cache->surface)!=CAIRO_STATUS_SUCCESS){orb_cache_clear();paint_celestial_orb(cr,width,height);return FALSE;}
+   if(cairo_surface_status(cache->surface)!=CAIRO_STATUS_SUCCESS){orb_cache_clear();return NULL;}
    cairo_surface_set_device_scale(cache->surface,scale,scale);
    cairo_t *render=cairo_create(cache->surface);paint_celestial_orb(render,width,height);cairo_destroy(render);orb_renders++;
  }
- cairo_save(cr);cairo_set_source_surface(cr,cache->surface,0,0);cairo_paint(cr);cairo_restore(cr);return FALSE;
+ return cache->surface;
+}
+static gboolean draw_core(GtkWidget *w,cairo_t *cr,gpointer data){
+ (void)data;
+ int width=gtk_widget_get_allocated_width(w),height=gtk_widget_get_allocated_height(w),scale=gtk_widget_get_scale_factor(w);
+ if(width<=0||height<=0||scale<=0)return FALSE;
+ cairo_surface_t *surface=orb_surface(width,height,scale);
+ if(!surface){paint_celestial_orb(cr,width,height);return FALSE;}
+ cairo_save(cr);cairo_set_source_surface(cr,surface,0,0);cairo_paint(cr);cairo_restore(cr);return FALSE;
 }
 #endif
 static unsigned long home_builds=0, direct_launches=0;
@@ -2187,6 +2192,7 @@ static gboolean ui_test(gpointer d){(void)d;
  unsigned long css_builds=chrome_css_builds,tab_passes=chrome_tab_passes,css_skips=chrome_css_skips;for(int i=0;i<100;i++)chrome_apply(settings_state.tab);assert(chrome_css_builds==css_builds&&chrome_tab_passes==tab_passes&&chrome_css_skips==css_skips+100);puts("PASS 100 identical previews: zero CSS rebuilds and zero bulk tab layouts");
  int old_limit=browser_prefs[P_LIVE_LIMIT];browser_prefs[P_LIVE_LIMIT]=1;assert(renderer_budget_available());live_views=1;assert(!renderer_budget_available());live_views=0;browser_prefs[P_LIVE_LIMIT]=old_limit;assert(renderer_budget_available());puts("PASS opt-in live renderer admission budget");
  char huge_title[16384],title_prefix[256];memset(huge_title,'x',sizeof huge_title-1);huge_title[sizeof huge_title-1]=0;assert(display_title(huge_title,title_prefix,sizeof title_prefix)&&strlen(title_prefix)==80);assert(display_title("Aether ✧",title_prefix,sizeof title_prefix)&&!strcmp(title_prefix,"Aether ✧"));assert(!display_title("\xff",title_prefix,sizeof title_prefix));puts("PASS bounded allocation-free web title processing");
+ orb_cache_clear();unsigned long artwork_before=orb_renders; cairo_surface_t *artwork=orb_surface(286,286,1);assert(artwork);for(int j=0;j<100;j++)assert(orb_surface(286,286,1)==artwork);assert(orb_renders==artwork_before+1);assert(!orb_surface(2048,2048,2));orb_cache_clear();puts("PASS 100 repeated artwork requests: one shared rasterization, bounded cache");
  assert(metadata_delay(TRUE)==0&&metadata_delay(FALSE)==150);puts("PASS separate foreground/background metadata scheduling");
  SettingsState perf_test=before_presets;for(int mode=0;mode<3;mode++){performance_preset(&perf_test,mode);for(int i=0;i<P_ACCEL;i++)assert(perf_test.prefs[i]==before_presets.prefs[i]);assert(styles_equal(perf_test.style,before_presets.style)&&layout_equal(perf_test.tab,before_presets.tab));for(int i=P_ACCEL;i<P_COUNT;i++)assert(perf_test.prefs[i]>=pref_defs[i].lo&&perf_test.prefs[i]<=pref_defs[i].hi);}assert(perf_test.prefs[P_LIVE_LIMIT]==8&&!perf_test.prefs[P_PAGE_CACHE]);puts("PASS performance presets preserve security and appearance");
  SettingsState dirty=before_presets;dirty.prefs[P_ZOOM]++;assert(settings_differ(&before_presets,&dirty));dirty=before_presets;capture_appearance(&dirty.slots[0],&dirty,"Bench");assert(settings_differ(&before_presets,&dirty));gsize encoded_size=0;char *encoded_settings=settings_encode(&dirty,&encoded_size);assert(encoded_settings&&encoded_size>0);g_free(encoded_settings);
