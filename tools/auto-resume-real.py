@@ -72,14 +72,21 @@ def main():
                                 except subprocess.TimeoutExpired: probe.kill();probe.wait()
                     with lock: requests.clear()
                 with log.open("w") as out:
-                    child=subprocess.Popen(["./aether","--renderer-report"],env=env,stdout=out,stderr=out)
+                    child=subprocess.Popen(["./aether","--perf-trace"],env=env,stdout=out,stderr=out)
                     try:
                         if enabled:
                             wait_for("/two",child)
                             assert seen()=={"/two"},seen()
+                            receipt=log.read_text()
+                            milestones=["shell_shown","resume_startup_queued","main_loop_enter","resume_dispatched","engine_begin"]
+                            positions=[receipt.index("AETHER_PERF "+name+" ") for name in milestones]
+                            assert positions==sorted(positions),receipt
+                            assert "AETHER_PERF resume_switch_queued " not in receipt,receipt
+                            print("PASS selected startup tab bypasses interactive dwell and dispatches after shell")
                         else:
                             time.sleep(2)
                             assert not seen(),seen()
+                            assert "AETHER_PERF resume_startup_queued " not in log.read_text()
                         deadline=time.monotonic()+15
                         while time.monotonic()<deadline:
                             result=subprocess.run(["xdotool","search","--onlyvisible","--pid",str(child.pid)],capture_output=True,text=True)
@@ -92,7 +99,8 @@ def main():
                             subprocess.run(["xdotool","key","--delay","0","ctrl+Tab","ctrl+Tab"],check=True)
                             wait_for("/one",child)
                             assert seen()=={"/one","/two"},seen()
-                            print("PASS rapid tab cycling did not start intermediate renderer")
+                            assert "AETHER_PERF resume_switch_queued " in log.read_text()
+                            print("PASS rapid tab cycling retains dwell and did not start intermediate renderer")
                             subprocess.run(["xdotool","key","ctrl+shift+Tab"],check=True)
                             wait_for("/three",child)
                             assert seen()=={"/one","/two","/three"},seen()
