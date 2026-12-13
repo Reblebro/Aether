@@ -70,12 +70,18 @@ def main():
                     x("key","ctrl+l","ctrl+shift+g")
                     wait(lambda:"AETHER_WORKERS enter slots=8 live=8" in log.read_text(),child,log)
                     wait(lambda:visible <= seen(),child,log)
-                    geo=dict(line.split("=",1) for line in x("getwindowgeometry","--shell",win).splitlines() if "=" in line)
-                    px=int(geo["X"])+int(geo["WIDTH"])*3//8
-                    py=int(geo["Y"])+int(geo["HEIGHT"])*3//4
-                    x("mousemove",str(px),str(py),"click","1")
+                    def worker_point():
+                        lines=[line.split() for line in log.read_text().splitlines() if line.startswith("AETHER_WORKER_POINT 6 ")]
+                        return lines[-1][2:] if lines else None
+                    wait(worker_point,child,log)
+                    px,py=worker_point()
+                    x("mousemove",px,py,"click","1")
                     x("type","worker-six")
-                    wait(lambda:"/typed/6" in seen(),child,log)
+                    try:
+                        wait(lambda:"/typed/6" in seen(),child,log)
+                    except RuntimeError:
+                        print("Observed input endpoints:",sorted(p for p in seen() if p.startswith("/typed/")),flush=True)
+                        raise
                     assert not any(p.startswith("/typed/") and p!="/typed/6" for p in seen()),seen()
                     x("key","ctrl+l","ctrl+shift+g")
                     wait(lambda:"AETHER_WORKERS exit" in log.read_text(),child,log)

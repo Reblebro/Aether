@@ -1852,8 +1852,9 @@ static void worker_highlight(void){
 }
 static void worker_select(Tab *t){
  if(!worker_grid||worker_building||!t||!t->worker_body)return;
+ if(active()==t)return;
  int n=gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page);
- if(n>=0&&active()!=t)gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),n);
+ if(n>=0)gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),n);
  worker_highlight();
 }
 static void worker_select_click(GtkWidget *w,gpointer data){
@@ -1874,6 +1875,19 @@ static void worker_exit(void){
  if(worker_button)gtk_button_set_label(GTK_BUTTON(worker_button),"Workers");
  worker_building=FALSE;refresh(selected);
  if(renderer_report)fputs("AETHER_WORKERS exit\n",stderr);
+}
+/* Real widget geometry, only in an explicit renderer diagnostic. The native
+ * regression clicks the actual visible view, not an assumed window fraction. */
+static void worker_geometry(GtkWidget *grid,GtkAllocation *allocation,gpointer unused){
+ (void)allocation;(void)unused;
+ if(!renderer_report||grid!=worker_grid||!gtk_widget_get_window(window))return;
+ int ox=0,oy=0;gdk_window_get_origin(gtk_widget_get_window(window),&ox,&oy);
+ for(int i=0;i<WORKER_CAPACITY;i++){
+  Tab *t=worker_tabs[i];if(!t||!t->view||!gtk_widget_get_mapped(t->view))continue;
+  int x=0,y=0,width=gtk_widget_get_allocated_width(t->view),height=gtk_widget_get_allocated_height(t->view);
+  if(width>50&&height>50&&gtk_widget_translate_coordinates(t->view,window,0,0,&x,&y))
+   fprintf(stderr,"AETHER_WORKER_POINT %d %d %d\n",i+1,ox+x+width/2,oy+y+height/2);
+ }
 }
 static void worker_toggle(GtkWidget *w,gpointer data){
  (void)w;(void)data;
@@ -1915,6 +1929,7 @@ static void worker_toggle(GtkWidget *w,gpointer data){
   if(t->placeholder){gtk_widget_destroy(t->placeholder);t->placeholder=NULL;}
   if(t->view)worker_move(t->view,t->worker_body);else home(t);
  }
+ g_signal_connect_after(worker_grid,"size-allocate",G_CALLBACK(worker_geometry),NULL);
  gtk_widget_hide(notebook);gtk_widget_show_all(worker_grid);
  gtk_button_set_label(GTK_BUTTON(worker_button),"Tabs");
  worker_building=FALSE;worker_highlight();refresh(active());

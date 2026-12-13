@@ -9,7 +9,7 @@ static GtkWidget *update_button;
 static gchar *update_root;
 static gboolean update_busy=FALSE,update_ready=FALSE,update_restarting=FALSE;
 static gint64 last_network_check=0;
-static guint update_timer,update_debounce;
+static guint update_timer,update_debounce,update_initial_probe;
 static GFileMonitor *update_monitor;
 static gboolean update_dirty=FALSE;
 static char approved_identity[160];
@@ -137,6 +137,9 @@ static int update_confirm(void){
  int response=gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);return response==GTK_RESPONSE_OK;
 }
 static void update_request(const char *mode);
+static gboolean update_first_probe(gpointer unused){
+ (void)unused;update_initial_probe=0;update_request("probe");return G_SOURCE_REMOVE;
+}
 static gboolean update_probe_later(gpointer unused){(void)unused;update_debounce=0;if(update_busy){update_dirty=TRUE;return G_SOURCE_REMOVE;}update_request("probe");return G_SOURCE_REMOVE;}
 static void update_mark_dirty(void){if(update_restarting)return;update_dirty=TRUE;if(!update_busy&&!update_debounce)update_debounce=g_timeout_add(300,update_probe_later,NULL);}
 static void update_result(GObject *object,GAsyncResult *res,gpointer data){
@@ -174,6 +177,7 @@ end:
 }
 static void update_request(const char *mode){
  if(update_busy||update_restarting)return;
+ if(update_initial_probe){g_source_remove(update_initial_probe);update_initial_probe=0;}
  GError *error=NULL;GSubprocess *child=update_spawn(mode,&error);
  if(!child){g_clear_error(&error);say("Update helper unavailable.");return;}
  update_busy=TRUE;update_dirty=FALSE;gtk_widget_set_sensitive(update_button,FALSE);
@@ -208,6 +212,7 @@ static void update_install(GtkWidget *header){
  update_monitor=g_file_monitor_directory(dir,G_FILE_MONITOR_WATCH_MOVES,NULL,&error);g_object_unref(dir);g_clear_error(&error);
  if(update_monitor){g_file_monitor_set_rate_limit(update_monitor,250);g_signal_connect(update_monitor,"changed",G_CALLBACK(update_changed),NULL);}
  update_timer=g_timeout_add_seconds(update_monitor?1800:300,update_tick,NULL);
- update_request("probe");
+ /* First navigation should not compete with an automatic helper spawn. */
+ update_initial_probe=g_timeout_add_full(G_PRIORITY_LOW,1500,update_first_probe,NULL,NULL);
 }
 #endif
