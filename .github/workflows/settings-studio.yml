@@ -52,12 +52,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox librsvg2-common shared-mime-info adwaita-icon-theme
       - name: Compile exact predecessor and current candidate
         run: |
-          test "$(cat VERSION)" = 0.3.34
-          git worktree add --detach "$RUNNER_TEMP/aether-previous" 94b122409c5b353a3d670c7a101686e5dd85211a
+          test "$(cat VERSION)" = 0.3.35
+          git worktree add --detach "$RUNNER_TEMP/aether-previous" f91ab37dfadb1cb68cf228fdfbfab0060f4a6c24
           make -C "$RUNNER_TEMP/aether-previous" all
           make all
-          test "$("$RUNNER_TEMP/aether-previous/aether" --version)" = "Aether 0.3.33"
-          test "$(./aether --version)" = "Aether 0.3.34"
+          test "$("$RUNNER_TEMP/aether-previous/aether" --version)" = "Aether 0.3.34"
+          test "$(./aether --version)" = "Aether 0.3.35"
       - name: Verify virtual-display health checks on release candidate
         run: |
           test "$(id -u)" -ne 0
@@ -74,7 +74,7 @@ jobs:
             wm=$!
             trap "kill $wm 2>/dev/null || true" EXIT
             sleep 1
-            python3 -u tools/update-restart-real.py "$RUNNER_TEMP/aether-previous/aether" ./aether 0.3.33
+            python3 -u tools/update-restart-real.py "$RUNNER_TEMP/aether-previous/aether" ./aether 0.3.34
           '
 
       - name: Exercise legitimate sign-in popup with real input
@@ -139,13 +139,13 @@ jobs:
           mv aether aether-linux-x86_64
           sha256sum aether-linux-x86_64 > SHA256SUMS.txt
           version=$(cat candidate-version)
-          test "$version" = 0.3.34
+          test "$version" = 0.3.35
           tag="v${version}-preview.1"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Versioned preview already exists; refusing to replace it."
             exit 1
           fi
-          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether 0.3.34 | Real Workload Diagnostics Preview" --notes "Opt-in Linux x86_64 preview on the existing numerical-version update channel. Opt-in numeric startup, navigation, main-loop and ChatGPT frame diagnostics plus local Linux resource capture. Prior authentication, performance and security changes retained. Virtual-display benchmarks do not certify physical GPU performance. Strict quiet-update safeguards retained. Includes quiet update verification when Xvfb and xauth are installed. Compact chrome and Dispatch integration remains separate. Stable releases are unchanged. Core, updater and isolated UI tests plus actual native upgrade/restart gate passed. Not Windows-certified."
+          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether 0.3.35 | Foreground Renderer Preview" --notes "Opt-in Linux x86_64 preview on the existing numerical-version update channel. Deferred first renderer initialization, short tab-selection dwell to avoid unnecessary renderer creation, and optional deduplicated DRM client engine activity capture. Prior authentication, performance and security changes retained. Virtual-display benchmarks do not certify physical GPU performance. Strict quiet-update safeguards retained. Includes quiet update verification when Xvfb and xauth are installed. Compact chrome and Dispatch integration remains separate. Stable releases are unchanged. Core, updater and isolated UI tests plus actual native upgrade/restart gate passed. Not Windows-certified."
           gh release upload "$tag" aether-linux-x86_64 SHA256SUMS.txt
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp | jq --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("ambiguous release") end' > release-meta.json
           python3 - <<'PY'

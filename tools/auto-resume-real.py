@@ -56,6 +56,10 @@ def main():
                             assert seen()=={"/one"},seen()
                             receipt=log.read_text()
                             assert "AETHER_PERF startup_begin" in receipt and "AETHER_PERF engine_ready" in receipt
+                            milestones=["shell_shown","launch_queued","main_loop_enter","launch_dispatched","engine_begin"]
+                            positions=[receipt.index("AETHER_PERF "+name+" ") for name in milestones]
+                            assert positions==sorted(positions),receipt
+                            print("PASS shell shown and event loop entered before first renderer initialization")
                             win=subprocess.check_output(["xdotool","search","--onlyvisible","--pid",str(probe.pid)],text=True).split()[-1]
                             subprocess.run(["xdotool","windowactivate","--sync",win,"key","alt+F4"],check=True)
                             assert probe.wait(timeout=15)==0
@@ -84,12 +88,17 @@ def main():
                         else: raise RuntimeError("missing window")
                         win=result.stdout.split()[-1]
                         subprocess.run(["xdotool","windowactivate","--sync",win],check=True)
-                        subprocess.run(["xdotool","key","ctrl+Tab"],check=True)
                         if enabled:
+                            subprocess.run(["xdotool","key","--delay","0","ctrl+Tab","ctrl+Tab"],check=True)
+                            wait_for("/one",child)
+                            assert seen()=={"/one","/two"},seen()
+                            print("PASS rapid tab cycling did not start intermediate renderer")
+                            subprocess.run(["xdotool","key","ctrl+shift+Tab"],check=True)
                             wait_for("/three",child)
-                            assert seen()=={"/two","/three"},seen()
-                            print("PASS selected startup tab and newly selected tab resumed; background tab stayed asleep")
+                            assert seen()=={"/one","/two","/three"},seen()
+                            print("PASS deliberate suspended-tab selection resumes normally")
                         else:
+                            subprocess.run(["xdotool","key","ctrl+Tab"],check=True)
                             time.sleep(2)
                             assert not seen(),seen()
                             print("PASS opt-out keeps suspended tabs manual")
