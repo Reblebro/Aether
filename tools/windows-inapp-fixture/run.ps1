@@ -1,7 +1,14 @@
-# Only run on a blank GitHub-hosted Windows VM. Trust is current-user and temporary.
+# Only run on a blank GitHub-hosted Windows VM. Temporary trust never leaves the VM.
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
-if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Disposable hosted runner required'}
+if(!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or
+   $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows'){
+    throw 'Disposable hosted Windows runner required'
+}
+$principal=[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+if(!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
+    throw 'Hosted runner must be an administrator; this fixture will not attempt elevation'
+}
 $evidence=Join-Path $env:RUNNER_TEMP 'aether-inapp-evidence'
 New-Item -ItemType Directory -Path $evidence -Force | Out-Null
 function Write-FixturePhase([string]$Message) {
@@ -25,17 +32,22 @@ if(!$certificate.HasPrivateKey -or $certificate.Subject -ne $certificate.Issuer 
 $thumb=$certificate.Thumbprint
 $public=Join-Path $env:RUNNER_TEMP 'aether-ci-only.cer'
 $tracked=@()
+$machineEntries=@("Cert:\LocalMachine\Root\$thumb","Cert:\LocalMachine\TrustedPublisher\$thumb")
+foreach($entry in $machineEntries){
+    if(Test-Path -LiteralPath $entry){throw "Fixture signer already exists: $entry"}
+}
 function Add-FixtureTrust([ValidateSet('Root','TrustedPublisher')][string]$Store) {
-    Write-FixturePhase "Installing the disposable signer in CurrentUser\$Store"
-    # The interactive PowerShell provider can wait for a root approval dialog
-    # in this unattended VM. Use the supported command-line store operation.
+    $fixtureEntry="Cert:\LocalMachine\$Store\$thumb"
+    Write-FixturePhase "Installing the disposable signer in LocalMachine\$Store"
+    # CurrentUser Root import stalls on this hosted runner. Use the machine
+    # store only on this disposable VM; all product signature checks stay on.
     $info=[Diagnostics.ProcessStartInfo]::new()
     $info.FileName=Join-Path $env:SystemRoot 'System32\certutil.exe'
     $info.UseShellExecute=$false
     $info.CreateNoWindow=$true
     $info.RedirectStandardOutput=$true
     $info.RedirectStandardError=$true
-    foreach($arg in @('-f','-user','-addstore',$Store,$public)) { $info.ArgumentList.Add($arg) }
+    foreach($arg in @('-f','-addstore',$Store,$public)) { $info.ArgumentList.Add($arg) }
     $proc=[Diagnostics.Process]::Start($info)
     try {
         $stdout=$proc.StandardOutput.ReadToEndAsync()
@@ -46,7 +58,7 @@ function Add-FixtureTrust([ValidateSet('Root','TrustedPublisher')][string]$Store
         }
         $stdout.GetAwaiter().GetResult() | Write-Host
         $stderr.GetAwaiter().GetResult() | Write-Host
-        if($proc.ExitCode -ne 0 -or !(Test-Path "Cert:\CurrentUser\$Store\$thumb")) {
+        if($proc.ExitCode -ne 0 -or !(Test-Path -LiteralPath $fixtureEntry)) {
             throw "Disposable signer was not installed in $Store"
         }
     } finally { $proc.Dispose() }
@@ -174,8 +186,13 @@ try {
         Copy-Item -LiteralPath (Join-Path $root 'failure.txt') -Destination $evidence -ErrorAction Continue
     }
     foreach($p in $tracked){try{if(!$p.HasExited){$p.CloseMainWindow() | Out-Null}}catch{}}
-    foreach($store in @('My','Root','TrustedPublisher')) {
-        Remove-Item "Cert:\CurrentUser\$store\$thumb" -ErrorAction SilentlyContinue
+    $remaining=@()
+    foreach($entry in (@("Cert:\CurrentUser\My\$thumb") + $machineEntries)){
+        if(Test-Path -LiteralPath $entry){
+            Remove-Item -LiteralPath $entry -ErrorAction Continue
+            if(Test-Path -LiteralPath $entry){$remaining+=$entry}
+        }
     }
-    Remove-Item $public -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $public -ErrorAction SilentlyContinue
+    if($remaining.Count -ne 0){throw "Disposable certificate cleanup failed: $remaining"}
 }
