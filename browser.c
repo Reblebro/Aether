@@ -1707,7 +1707,11 @@ static void chrome_edit(GtkWidget *widget,gpointer data){
 
 static Tab *new_tab_internal(const char *url,int select,int defer_home){
  if(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))>=TAB_MAX){say("Tab limit reached (500). Save/close some tabs.");return NULL;}
- Tab *t=calloc(1,sizeof *t);if(!t)return NULL;t->defer_home=defer_home;t->software=software_rendering;t->intent=software_rendering?AETHER_EXPLICIT_TEXT:AETHER_GENERAL;t->page=gtk_box_new(GTK_ORIENTATION_VERTICAL,0);t->tab_box=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,7);gtk_widget_set_name(t->tab_box,"orbit-tab");
+ int render_mode=0;
+#ifndef TEST_GTK_ABI
+ render_mode=settings_state.render_mode;
+#endif
+ Tab *t=calloc(1,sizeof *t);if(!t)return NULL;t->defer_home=defer_home;t->intent=aether_new_tab_intent(render_mode,software_rendering,perf_single,url&&secure_web_url(url));t->software=t->intent==AETHER_EXPLICIT_TEXT;t->page=gtk_box_new(GTK_ORIENTATION_VERTICAL,0);t->tab_box=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,7);gtk_widget_set_name(t->tab_box,"orbit-tab");
  t->indicator=gtk_label_new("◇");gtk_widget_set_name(t->indicator,"tab-indicator");gtk_box_pack_start(GTK_BOX(t->tab_box),t->indicator,FALSE,FALSE,0);
  t->label=gtk_label_new("New tab");gtk_label_set_ellipsize(GTK_LABEL(t->label),3);gtk_label_set_width_chars(GTK_LABEL(t->label),19);gtk_label_set_max_width_chars(GTK_LABEL(t->label),23);gtk_label_set_xalign(GTK_LABEL(t->label),0.0f);gtk_box_pack_start(GTK_BOX(t->tab_box),t->label,TRUE,TRUE,0);
  GtkWidget *x=gtk_button_new_with_label("×");gtk_widget_set_name(x,"tab-close");gtk_widget_set_tooltip_text(x,"Close this tab");gtk_box_pack_start(GTK_BOX(t->tab_box),x,FALSE,FALSE,0);g_signal_connect(x,"clicked",G_CALLBACK(tab_close_click),t);
@@ -1812,7 +1816,6 @@ static void plus(GtkWidget *w,gpointer d){(void)w;(void)d;
  Tab *t=new_tab(NULL,1);if(t){
 #ifndef TEST_GTK_ABI
   if(settings_state.new_position&&previous>=0)gtk_notebook_reorder_child(GTK_NOTEBOOK(notebook),t->page,previous+1);
-  switch(settings_state.render_mode){case 1:t->intent=AETHER_EXPLICIT_TEXT;t->software=1;break;case 2:t->intent=AETHER_AUTO_TEXT;t->software=0;break;case 3:t->intent=AETHER_MEDIA;t->software=0;break;default:break;}
 #endif
   refresh(t);if(browser_prefs[P_FOCUS])gtk_widget_grab_focus(address);
  }}
