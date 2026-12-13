@@ -51,12 +51,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool xclip openbox librsvg2-common shared-mime-info adwaita-icon-theme
       - name: Compile exact predecessor and current candidate
         run: |
-          test "$(cat VERSION)" = 0.3.27
+          test "$(cat VERSION)" = 0.3.28
           git worktree add --detach "$RUNNER_TEMP/aether-previous" 1f35f2465d19f88f90f5ce85ee5b339aa7bcbe06
           make -C "$RUNNER_TEMP/aether-previous" all
           make all
           test "$("$RUNNER_TEMP/aether-previous/aether" --version)" = "Aether 0.3.26"
-          test "$(./aether --version)" = "Aether 0.3.27"
+          test "$(./aether --version)" = "Aether 0.3.28"
       - name: Verify virtual-display health checks on release candidate
         run: |
           test "$(id -u)" -ne 0
@@ -99,13 +99,13 @@ jobs:
           mv aether aether-linux-x86_64
           sha256sum aether-linux-x86_64 > SHA256SUMS.txt
           version=$(cat candidate-version)
-          test "$version" = 0.3.27
+          test "$version" = 0.3.28
           tag="v${version}-preview.1"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Versioned preview already exists; refusing to replace it."
             exit 1
           fi
-          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether 0.3.27 | Performance Orbit Preview" --notes "Opt-in Linux x86_64 preview on the existing numerical-version update channel. Eliminates redundant CSS rebuilds and tab geometry writes, batches session restoration, prioritizes input over metadata, uses compact checkpoint cache, and adds deterministic operation-count regression tests. Strict quiet-update safeguards retained. Includes quiet update verification when Xvfb and xauth are installed. Compact chrome and Dispatch integration remains separate. Stable releases are unchanged. Core, updater and isolated UI tests plus actual native upgrade/restart gate passed. Not Windows-certified."
+          gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether 0.3.28 | Performance Control Preview" --notes "Opt-in Linux x86_64 preview on the existing numerical-version update channel. Adds WebKit compositor and cache controls, opt-in live renderer budget, explicit background suspension, performance presets, and inherits 0.3.27 operation-count optimizations. Strict quiet-update safeguards retained. Includes quiet update verification when Xvfb and xauth are installed. Compact chrome and Dispatch integration remains separate. Stable releases are unchanged. Core, updater and isolated UI tests plus actual native upgrade/restart gate passed. Not Windows-certified."
           gh release upload "$tag" aether-linux-x86_64 SHA256SUMS.txt
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp | jq --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("ambiguous release") end' > release-meta.json
           python3 - <<'PY'
