@@ -81,6 +81,9 @@ internal static class UpdateHandoff
             };
             foreach(var arg in new[]{"-NoLogo","-NoProfile","-NonInteractive","-EncodedCommand",encoded})
                 info.ArgumentList.Add(arg);
+            // This is Windows PowerShell 5.1, even when Aether itself was
+            // launched from PowerShell 7. Let it resolve its own inbox modules.
+            info.Environment.Remove("PSModulePath");
             using var parent=Process.GetCurrentProcess();
             info.Environment["AETHER_UP_TX"]=id;
             info.Environment["AETHER_UP_PID"]=parent.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);

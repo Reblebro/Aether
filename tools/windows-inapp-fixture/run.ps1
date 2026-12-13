@@ -116,7 +116,7 @@ try {
         $env:AETHER_UP_LENGTH=[string](Get-Item $dest).Length
         $env:AETHER_UP_SIGNER=$pin
         $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-Content $workerPath -Raw)+[Environment]::NewLine+'Invoke-AetherMain'))
-        $proc=Start-Process (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -WorkingDirectory $tx -ArgumentList @('-NoProfile','-NonInteractive','-EncodedCommand',$encoded) -PassThru -RedirectStandardError (Join-Path $tx 'stderr.txt')
+        $proc=Start-Process (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -WorkingDirectory $tx -ArgumentList @('-NoProfile','-NonInteractive','-EncodedCommand',$encoded) -PassThru -Environment @{ PSModulePath = $null } -RedirectStandardError (Join-Path $tx 'stderr.txt')
         try {
             $deadline=[DateTime]::UtcNow.AddSeconds(35)
             while(!(Test-Path (Join-Path $tx 'ready'))){
