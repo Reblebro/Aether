@@ -109,7 +109,20 @@ def main():
     p.add_argument("--binary",default=str(P.home()/".local/share/aether/aether"))
     p.add_argument("--seconds",type=int,default=90,choices=range(20,301),metavar="20-300")
     p.add_argument("--out",default="aether-chatgpt-diagnostics.json")
+    p.add_argument("--self-test",action="store_true",help="check local resource sampling without launching a browser")
     args=p.parse_args()
+    if args.self_test:
+        assert EVENT.fullmatch("AETHER_PERF main_gap ms=100.000 gap_ms=90.000")
+        assert NUMERIC.fullmatch("ms=10.0 frames=5")
+        assert not NUMERIC.fullmatch("ms=10.0 url=https://example.com")
+        assert RENDER.fullmatch("AETHER_RENDER intent=0 calibrated=0 selected=default effective=always engine=2.50.0 decoder=unknown gpu_work=unknown")
+        result,previous=sample(os.getpid(),{},1)
+        assert result["browser"]["processes"]==1 and previous
+        assert system()["memory_kib"]["MemTotal"]>0
+        print("PASS sanitized trace patterns and Linux resource sampler")
+        return
+    out=P(args.out).expanduser()
+    if out.exists() or out.is_symlink(): p.error("output already exists; choose a new --out")
     binary=str(P(args.binary).expanduser().resolve())
     if not P(binary).is_file(): p.error("Aether binary not found; use --binary /path/to/aether")
     version=command([binary,"--version"])
@@ -117,7 +130,7 @@ def main():
     help_text=command([binary,"--help"])
     native="--perf-trace" in help_text
     if not native: print("Older binary: OS and renderer capture only; native timings require 0.3.34.")
-    print("Close other normal Aether windows first. This uses your existing local profile.")
+    print("This uses your existing local profile. Other normal Aether windows must be closed.")
     print("During capture, open a conversation and generate a response. Close Aether when finished.")
     traces=[];lock=threading.Lock();collect=True
     child=subprocess.Popen([binary,"--perf-trace" if native else "--renderer-report","--open","https://chatgpt.com/"],
@@ -156,12 +169,13 @@ def main():
         report["trace"]=list(traces)
     report["capture_seconds"]=round(time.monotonic()-started,2)
     report["browser_exit_code"]=child.poll()
+    if not report["samples"] or report["capture_seconds"]<3:
+        report["capture_warning"]="Browser exited early or profile was busy; no meaningful performance capture."
     report["notes"]=["CPU counters cover observed live processes; exits between samples can be missed.",
         "PSS is reliable only where pss_complete is true; RSS can double count shared memory.",
         "Frame samples measure page requestAnimationFrame scheduling, not actual displayed GPU FPS. Hidden samples are not comparable.",
         "Long-task count can be zero when the engine does not implement that API.",
         "No raw browser output, cookies, page contents, credentials, URL paths, process command lines or environment dumps are included."]
-    out=P(args.out).expanduser()
     fd=os.open(out,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
     with os.fdopen(fd,"w") as f: json.dump(report,f,indent=2);f.write("\n")
     print("Report saved:",out.resolve(),flush=True)
