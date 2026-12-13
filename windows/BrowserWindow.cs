@@ -254,12 +254,14 @@ internal sealed class BrowserWindow : Window
                 using var server=new TcpListener(IPAddress.Loopback,0);server.Start();
                 int port=((IPEndPoint)server.LocalEndpoint).Port;string uri="http://127.0.0.1:"+port+"/";
                 using var cancel=new CancellationTokenSource();
+                var clients=new System.Collections.Concurrent.ConcurrentBag<Task>();
                 var serve=Task.Run(async()=>{
                     while(!cancel.IsCancellationRequested){
                         TcpClient client;
                         try{client=await server.AcceptTcpClientAsync(cancel.Token);}
                         catch(OperationCanceledException) when(cancel.IsCancellationRequested){break;}
                         catch(SocketException) when(cancel.IsCancellationRequested){break;}
+                        clients.Add(Task.Run(async()=>{
                         using(client){
                             try{
                                 using var stream=client.GetStream();
@@ -279,7 +281,9 @@ internal sealed class BrowserWindow : Window
                             }catch(IOException){/* A browser may cancel a speculative or obsolete request. */}
                             catch(OperationCanceledException){/* Bound idle connections; browser assertions still gate success. */}
                         }
+                        }));
                     }
+                    await Task.WhenAll(clients);
                 });
                 var p=Active!;await Navigate(p,uri);
                 for(int i=0;i<100;i++){await Task.Delay(150);if(await p.View!.CoreWebView2.ExecuteScriptAsync("document.getElementById('proof')?.textContent")=="\"ready\"")break;}
@@ -299,8 +303,17 @@ internal sealed class BrowserWindow : Window
                 Require(workers.Count==8&&workerGrid.Visibility==Visibility.Visible,"eight worker slots in one window");
                 var extra=workers.Where(w=>w!=p).ToArray();
                 foreach(var w in extra)await Navigate(w,uri);
-                for(int i=0;i<150&&workers.Any(w=>!w.LoadedSuccessfully);i++)await Task.Delay(100);
-                Require(workers.All(w=>w.LoadedSuccessfully&&w.View!=null&&w.View.IsVisible),"eight visible live WebView2 pages");
+                // Ensure the selected tab's old presentation is detached before
+                // verifying the new presentation. Keep the original cores intact.
+                workerGrid.UpdateLayout();
+                for(int i=0;i<300&&workers.Any(w=>!w.LoadedSuccessfully||w.View==null||!w.View.IsVisible);i++)await Task.Delay(100);
+                for(int i=0;i<workers.Count;i++){
+                    var w=workers[i];
+                    File.AppendAllText(Path.Combine(root,"assertions-"+phase+".txt"),
+                        $"Worker {i+1}: loaded={w.LoadedSuccessfully} loading={w.Loading} busy={w.Busy} hostVisible={w.Host.IsVisible} viewVisible={w.View?.IsVisible} width={w.View?.ActualWidth} height={w.View?.ActualHeight}"+Environment.NewLine);
+                }
+                Require(workers.All(w=>w.LoadedSuccessfully&&w.View!=null&&w.View.IsVisible&&w.View.ActualWidth>50&&w.View.ActualHeight>50),"eight visible live WebView2 pages");
+                foreach(var w in workers)Require(await w.View!.CoreWebView2.ExecuteScriptAsync("!document.hidden && innerWidth>50 && innerHeight>50")=="true","worker document visible");
                 for(int i=0;i<extra.Length;i++)await extra[i].View!.CoreWebView2.ExecuteScriptAsync("window.__workerProof="+(i+20));
                 SelectWorker(extra[4]);Require(Active==extra[4],"independent worker selection");
                 ExitWorkers();Require(workers.Count==0&&tabs.Visibility==Visibility.Visible&&p.View==original,"return to tabs with original renderer");
