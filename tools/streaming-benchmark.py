@@ -125,7 +125,7 @@ def execute(binary, mode, repetition):
                 child = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
                 try:
                     result = results.get(timeout=40)
-                    if result.get("hidden") or result.get("chunks") != 218 or result.get("frames",0) < 5:
+                    if result.get("hidden") or result.get("chunks") != 218 or result.get("frames",0) < 5 or not result.get("stream_ticks"):
                         raise RuntimeError("invalid/hidden workload: " + repr(result))
                     result["startup_to_request_ms"] = (first_request[0]-started)*1000
                 except queue.Empty:
@@ -140,6 +140,8 @@ def execute(binary, mode, repetition):
                             child.wait()
                 log.flush(); log.seek(0)
                 result["renderer_report"] = next((line.strip() for line in log if line.startswith("AETHER_RENDER")), None)
+            if mode != "firefox" and not result["renderer_report"]:
+                raise RuntimeError("missing effective compositor receipt")
             return dict(result, mode=mode, repetition=repetition)
     finally:
         server.shutdown()
@@ -166,7 +168,8 @@ def main():
             print(json.dumps(row), flush=True)
     keys = ("fps","p95_frame_ms","p99_frame_ms","long_frames","p95_update_ms","late_chunks","startup_to_request_ms")
     summary = {mode:{k:statistics.median(row[k] for row in records if row["mode"]==mode) for k in keys} for _,mode in variants}
-    output = {"schema":1,"machine":platform.platform(),"display":os.environ.get("XDG_SESSION_TYPE","unknown"),"trials":args.trials,"records":records,"median":summary}
+    comparable = len({(tuple(row["workload_viewport"]),row["device_pixel_ratio"]) for row in records}) == 1
+    output = {"schema":1,"equal_workload_viewport_and_dpr":comparable,"machine":platform.platform(),"display":os.environ.get("XDG_SESSION_TYPE","unknown"),"trials":args.trials,"records":records,"median":summary}
     pathlib.Path(args.out).write_text(json.dumps(output,indent=2)+"\n")
     print(json.dumps(summary,indent=2))
 if __name__ == "__main__":
