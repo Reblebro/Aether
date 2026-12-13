@@ -30,7 +30,9 @@ internal sealed class BrowserWindow : Window
     private readonly DispatcherTimer checkpoint=new(){Interval=TimeSpan.FromSeconds(1)};
     private CoreWebView2Environment? environment;
     private Task<CoreWebView2Environment>? environmentTask;
-    private bool starting=true,closing,checkingUpdate;
+    private bool starting=true,closing,checkingUpdate,handingOff;
+    private readonly CancellationTokenSource updateLifetime=new();
+    private UpdateHandoff.TicketHandle? installTicket;
     private static readonly Dictionary<string,BitmapImage> artworks=new();
     private sealed class Page {internal TabItem Tab=new();internal Grid Host=new();internal WebView2? View;internal string Url="";internal bool Busy;internal bool Closed;internal bool Loading;internal bool LoadedSuccessfully;internal int Downloads;internal double Zoom=1;internal Button? WorkerSelector;}
     private readonly List<Page> pages=[];
@@ -65,7 +67,8 @@ internal sealed class BrowserWindow : Window
         tools.Children.Add(Button("+ New tab",()=>AddPage("",true)));
         workerButton=Button("Workers",ToggleWorkers);workerButton.ToolTip="Eight tabs in one window (Ctrl+Shift+G)";tools.Children.Add(workerButton);
         tools.Children.Add(Button("Suspend",()=>{if(Active is Page p)Suspend(p);}));
-        if(!priv){tools.Children.Add(Button("Bookmark",()=>{if(Active is Page p){session.Bookmark(p.Url);Save();}}));tools.Children.Add(Button("Bookmarks",()=>ShowList(session.Data.Bookmarks)));tools.Children.Add(Button("History",()=>ShowList(session.Data.History)));tools.Children.Add(Button("Check updates",()=>CheckUpdates()));}
+        tools.Children.Add(Button("Display",DisplaySettings));
+        if(!priv){tools.Children.Add(Button("Bookmark",()=>{if(Active is Page p){session.Bookmark(p.Url);Save();}}));tools.Children.Add(Button("Bookmarks",()=>ShowList(session.Data.Bookmarks)));tools.Children.Add(Button("History",()=>ShowList(session.Data.History)));tools.Children.Add(Button("Update",()=>CheckUpdates()));}
         status.Margin=new Thickness(12,8,0,0);status.Foreground=Color("#D5B5FF");tools.Children.Add(status);
         tabs.Background=Color("#100E20");tabs.BorderThickness=new Thickness(0);tabs.SelectionChanged+=(_,e)=>{if(e.Source==tabs&&Active is Page p){if(!arrangingWorkers&&workers.Count>0&&!workers.Contains(p))ExitWorkers();if(p.View==null&&p.Host.Children.Count==0)Home(p);address.Text=p.Url;status.Text=p.View is null?(p.Url==""?"Ready to explore":"Suspended tab"):"Page ready";HighlightWorkers();QueueSave();}};
         workspace.Children.Add(tabs);workspace.Children.Add(workerGrid);shell.Children.Add(workspace);
@@ -80,7 +83,10 @@ internal sealed class BrowserWindow : Window
                 else if(e.Key==Key.W&&Active is Page p){ClosePage(p);e.Handled=true;}
             }
         };
-        Closing+=(_,e)=>{if(!test&&pages.Any(p=>p.Downloads>0)){e.Cancel=true;status.Text="Wait for active downloads";return;}closing=true;checkpoint.Stop();Save();foreach(var p in pages)p.View?.Dispose();};
+        Closing+=(_,e)=>{if(!test&&pages.Any(p=>p.Downloads>0)){e.Cancel=true;status.Text="Wait for active downloads";return;}if(handingOff){
+            if(!TrySave()){e.Cancel=true;return;}
+            try{installTicket!.Commit();}catch(IOException){status.Text="The update could not be started.";e.Cancel=true;return;}
+        }closing=true;updateLifetime.Cancel();checkpoint.Stop();if(!handingOff)Save();foreach(var p in pages)p.View?.Dispose();};
         checkpoint.Tick+=(_,_)=>{checkpoint.Stop();Save();};
         Loaded+=async (_,_)=>{
             if(!priv)foreach(var url in session.Data.Tabs)AddPage(url,false);
@@ -89,8 +95,31 @@ internal sealed class BrowserWindow : Window
             var requested=args.FirstOrDefault(x=>Policy.Persistable(x));
             if(!test&&requested!=null){var p=AddPage("",true);await Navigate(p,requested);}
             if(test)await RunTest();
-            else if(!priv)_=CheckUpdatesAsync();
+            else if(!priv){
+                if(UpdateHandoff.PendingHealth(args) is string tx){
+                    try{await Engine();UpdateHandoff.SignalHealthy(tx);}
+                    catch{status.Text="The new browser could not initialize its engine.";}
+                }else{
+                    if(UpdateHandoff.TakeRollbackNotice())status.Text="Update failed. Your previous Aether was restored.";
+                    else _=CheckUpdatesAsync(false);
+                }
+            }
         };
+    }
+    private void DisplaySettings(){
+        var dpi=VisualTreeHelper.GetDpi(this);
+        var panel=new StackPanel{Margin=new Thickness(16)};
+        panel.Children.Add(Text("Display & resolution",22));
+        panel.Children.Add(Text($"Window scale {dpi.DpiScaleX*100:0}% · desktop controls physical resolution and refresh rate."));
+        foreach(var size in new[]{(1280,720),(1920,1080),(2560,1440),(3840,2160)}){
+            var target=size;
+            panel.Children.Add(Button($"{target.Item1} × {target.Item2} window (logical pixels)",()=>{
+                WindowState=WindowState.Normal;Width=target.Item1;Height=target.Item2;
+            }));
+        }
+        panel.Children.Add(Button("Maximize to current display",()=>WindowState=WindowState.Maximized));
+        var dialog=new Window{Owner=this,Title="Aether · Display & resolution",Width=460,Height=420,Content=panel,Background=Color("#080912")};
+        dialog.ShowDialog();
     }
     private void HighlightWorkers(){
         foreach(var p in workers)if(p.WorkerSelector!=null)p.WorkerSelector.Background=Color(p==Active?"#68509A":"#302441");
@@ -227,14 +256,47 @@ internal sealed class BrowserWindow : Window
     private void Suspend(Page p){if(!CanRelease(p))return;p.View?.Dispose();p.View=null;Home(p);QueueSave();}
     private void ClosePage(Page p){if(!CanRelease(p))return;if(workers.Count>0)ExitWorkers();p.Closed=true;p.View?.Dispose();pages.Remove(p);tabs.Items.Remove(p.Tab);if(pages.Count==0&&!closing)AddPage("",true);QueueSave();}
     private void QueueSave(){if(starting||closing||priv||checkpoint.IsEnabled)return;checkpoint.Start();}
-    private void Save(){if(priv||starting)return;try{session.Save(pages.Select(x=>x.Url),tabs.SelectedIndex);}catch(Exception e){status.Text="Session could not be saved: "+e.Message;}}
+    private void Save()=>TrySave();
+    private bool TrySave(){
+        if(priv||starting)return false;
+        try{session.Save(pages.Select(x=>x.Url),tabs.SelectedIndex);return true;}
+        catch{status.Text="Session could not be saved. Aether will stay open.";return false;}
+    }
     private void ShowList(string[] urls){
         var list=new ListBox{ItemsSource=urls,Background=Color("#151326"),Foreground=Color("#EDF0FF")};
         var dialog=new Window{Owner=this,Title="Aether · Saved destinations",Width=660,Height=420,Content=list};
         list.MouseDoubleClick+=(_,_)=>{if(list.SelectedItem is string url){dialog.Close();var p=AddPage("",true);_=Navigate(p,url);}};dialog.ShowDialog();
     }
-    private async void CheckUpdates()=>await CheckUpdatesAsync();
-    private async Task CheckUpdatesAsync(){if(checkingUpdate)return;checkingUpdate=true;try{var message=await Updates.Check(Version);if(!closing)status.Text=message;}catch{if(!closing)status.Text="Update check unavailable";}finally{checkingUpdate=false;}}
+    private async void CheckUpdates()=>await CheckUpdatesAsync(true);
+    private async Task CheckUpdatesAsync(bool manual)
+    {
+        if(checkingUpdate||closing||priv||handingOff)return;
+        checkingUpdate=true;
+        if(manual)status.Text="Checking Windows updates…";
+        try{
+            var result=await Updates.Check(Version,manual,updateLifetime.Token);
+            if(closing)return;
+            status.Text=result.Message;
+            if(!manual||result.Update is not Updates.Ready update)return;
+            if(pages.Any(p=>p.Downloads>0)){status.Text="Finish active downloads before updating.";return;}
+            if(MessageBox.Show(this,"Install Aether "+update.Asset.Tag[1..]+" and reopen? Saved tabs are kept, but unsent forms may be lost.",
+                  "Aether update",MessageBoxButton.OKCancel,MessageBoxImage.Question)!=MessageBoxResult.OK)return;
+            if(!TrySave())return;
+            status.Text="Preparing verified update…";
+            using var handoff=await UpdateHandoff.StartAsync(update,Version,updateLifetime.Token);
+            if(closing)return;
+            if(pages.Any(p=>p.Downloads>0)){status.Text="New download started. Update postponed.";return;}
+            handingOff=true;installTicket=handoff;
+            Close();
+            installTicket=null;
+            if(!closing)handingOff=false;
+        }catch(OperationCanceledException){if(!closing)status.Text="Update paused; nothing installed.";}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidOperationException
+             or ArgumentException or System.ComponentModel.Win32Exception or System.Net.Http.HttpRequestException
+             or System.Security.Cryptography.CryptographicException){
+            if(!closing)status.Text="Update could not start. Your current Aether is unchanged.";
+        }finally{checkingUpdate=false;}
+    }
     private async Task RunTest()
     {
         try{
@@ -269,7 +331,7 @@ internal sealed class BrowserWindow : Window
                                 requestTimeout.CancelAfter(TimeSpan.FromSeconds(4));
                                 using var reader=new StreamReader(stream,leaveOpen:true);
                                 string request=await reader.ReadLineAsync(requestTimeout.Token)??"";
-                                if(request.Length==0)continue;
+                                if(request.Length==0)return;
                                 string? line;
                                 do{line=await reader.ReadLineAsync(requestTimeout.Token);}while(!string.IsNullOrEmpty(line));
                                 bool download=request.Contains("/download");

@@ -1,0 +1,179 @@
+name: Aether 0.3.36 Windows preview
+on:
+  push:
+    branches: [john/windows-036-build]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aether-windows-036-preview
+  cancel-in-progress: false
+jobs:
+  artwork:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libcairo2-dev
+      - run: |
+          mkdir -p artwork
+          cc -std=c11 -Wall -Wextra -Werror tools/export-art.c -o export-art $(pkg-config --cflags --libs cairo)
+          ./export-art artwork/scene.png artwork/orb.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-celestial-art
+          path: artwork
+          if-no-files-found: error
+  windows:
+    needs: artwork
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-celestial-art
+          path: windows/assets
+      - name: Compile shared native C navigation policy
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /LD /O2 /W4 /MT /D_CRT_SECURE_NO_WARNINGS /D_WIN32_WINNT=0x0A00 core.c /link ws2_32.lib /OUT:windows\assets\aether-policy.dll /EXPORT:resolve_input /EXPORT:resolve /EXPORT:navigation_allowed /EXPORT:secure_web_url
+          if errorlevel 1 exit /b 1
+          cl /nologo /O2 /W4 /MT /D_CRT_SECURE_NO_WARNINGS /D_WIN32_WINNT=0x0A00 test_core.c core.c /Fe:policy-test.exe /link ws2_32.lib
+          if errorlevel 1 exit /b 1
+          policy-test.exe
+      - name: Test Windows update metadata bounds and cancellation
+        run: dotnet run --project tools/windows-update-tests/Tests.csproj -c Release
+      - name: Compile and publish self-contained Windows app
+        shell: pwsh
+        run: |
+          $version=(Get-Content VERSION -Raw).Trim()
+          if($version -ne '0.3.36'){throw 'Unexpected VERSION for this preview'}
+          dotnet publish windows/Aether.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -o windows/publish
+          if($LASTEXITCODE -ne 0){throw 'Windows compilation failed'}
+      - name: Obtain Microsoft signed runtime bootstrapper
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile windows/MicrosoftEdgeWebview2Setup.exe
+          $sig=Get-AuthenticodeSignature windows/MicrosoftEdgeWebview2Setup.exe
+          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation'){throw 'Runtime signature invalid'}
+      - name: Build single-file installer
+        shell: pwsh
+        run: |
+          $iscc="C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if(!(Test-Path $iscc)){choco install innosetup -y --no-progress; if($LASTEXITCODE -ne 0){throw 'Inno Setup installation failed'}}
+          $version=(Get-Content VERSION -Raw).Trim()
+          & $iscc /DAppVersion=$version windows/installer.iss
+          if($LASTEXITCODE -ne 0){throw 'Installer build failed'}
+      - name: Install and exercise real WebView2 workloads
+        shell: pwsh
+        run: |
+          $version=(Get-Content VERSION -Raw).Trim()
+          $installer=Resolve-Path "dist/Aether-v$version-Windows-x86_64.exe"
+          $legacy=Join-Path $env:RUNNER_TEMP 'Aether-v0.3.14-Windows-x86_64.exe'
+          Invoke-WebRequest 'https://github.com/Reblebro/Aether/releases/download/v0.3.14-preview.1/Aether-v0.3.14-Windows-x86_64.exe' -OutFile $legacy
+          if((Get-FileHash $legacy -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'eca800e849c9f2d8237d63811f0f70cb2196525062de03bb9242e36425200f47'){throw 'Legacy installer hash mismatch'}
+          $p=Start-Process $legacy -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=legacy-install.log' -PassThru -Wait
+          if($p.ExitCode -ne 0){throw 'Legacy installation failed'}
+          $exe=Join-Path $env:LOCALAPPDATA 'Programs\Aether\Aether.exe'
+          $env:AETHER_TEST_PROFILE=Join-Path $env:RUNNER_TEMP 'AetherUpgrade'
+          $p=Start-Process $exe -ArgumentList '--self-test=write' -PassThru
+          if(!$p.WaitForExit(120000)){$p.Kill();throw 'Legacy WebView2 test timed out'}
+          if($p.ExitCode -ne 0 -or !(Test-Path "$env:AETHER_TEST_PROFILE/result-write.txt")){throw 'Legacy WebView2 test failed'}
+          $p=Start-Process $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -PassThru -Wait
+          if($p.ExitCode -ne 0){throw "Installation failed: $($p.ExitCode)"}
+          $exe=Join-Path $env:LOCALAPPDATA 'Programs\Aether\Aether.exe'
+          if((Get-Item $exe).VersionInfo.ProductVersion -notmatch '^0\.3\.36(?:[+.].*)?$'){throw 'Wrong installed product version'}
+          $p=Start-Process $exe -ArgumentList '--self-test=read' -PassThru
+          if(!$p.WaitForExit(120000)){$p.Kill();throw 'Upgrade WebView2 test timed out'}
+          if($p.ExitCode -ne 0 -or !(Test-Path "$env:AETHER_TEST_PROFILE/result-read.txt")){throw 'Upgrade did not recover the old tab state and cookie'}
+          $env:AETHER_TEST_PROFILE=Join-Path $env:RUNNER_TEMP 'AetherSmoke'
+          foreach($phase in @('write','read')){
+            $p=Start-Process $exe -ArgumentList "--self-test=$phase" -PassThru
+            if(!$p.WaitForExit(120000)){$p.Kill();throw "Smoke timeout: $phase"}
+            if(Test-Path "$env:AETHER_TEST_PROFILE/assertions-$phase.txt"){Get-Content "$env:AETHER_TEST_PROFILE/assertions-$phase.txt"}
+            if(Test-Path "$env:AETHER_TEST_PROFILE/failure.txt"){Get-Content "$env:AETHER_TEST_PROFILE/failure.txt"}
+            if($p.ExitCode -ne 0 -or !(Test-Path "$env:AETHER_TEST_PROFILE/result-$phase.txt")){throw "Smoke failed: $phase"}
+          }
+          $uninstaller=Join-Path (Split-Path $exe) 'unins000.exe'
+          $p=Start-Process $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if($p.ExitCode -ne 0 -or (Test-Path $exe)){throw 'Uninstallation failed'}
+          if(!(Test-Path "$env:AETHER_TEST_PROFILE/session.json")){throw 'Profile lost'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-diagnostics
+          path: |
+            install.log
+            legacy-install.log
+            ${{ runner.temp }}/AetherUpgrade/*.txt
+            ${{ runner.temp }}/AetherSmoke/result-*.txt
+            ${{ runner.temp }}/AetherSmoke/assertions-*.txt
+            ${{ runner.temp }}/AetherSmoke/failure.txt
+          if-no-files-found: ignore
+      - name: Package Windows-only checksum
+        shell: pwsh
+        run: |
+          $file = Get-Item dist/Aether-v0.3.36-Windows-x86_64.exe
+          $sha = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$sha  $($file.Name)" | Set-Content -Encoding ascii dist/SHA256SUMS-Windows.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-candidate
+          path: |
+            dist/Aether-v0.3.36-Windows-x86_64.exe
+            dist/SHA256SUMS-Windows.txt
+          if-no-files-found: error
+
+  publish-windows-preview:
+    if: github.repository == 'Reblebro/Aether' && github.ref == 'refs/heads/john/windows-036-build'
+    needs: [windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-candidate
+          path: release
+      - name: Publish the verified Windows-only prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WIN_TAG: v0.3.36-windows-preview.1
+        run: |
+          set -euo pipefail
+          exe=Aether-v0.3.36-Windows-x86_64.exe
+          cd release
+          test -s "$exe"
+          sha256sum -c SHA256SUMS-Windows.txt
+          if gh release view "$WIN_TAG" >/dev/null 2>&1; then
+            echo "Existing release left unchanged."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$WIN_TAG" >/dev/null 2>&1; then
+            echo "Existing tag left unchanged."
+            exit 1
+          fi
+          gh release create "$WIN_TAG" "$exe" SHA256SUMS-Windows.txt --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Aether 0.3.36 | Windows x64 Preview" --notes "Manual, unsigned Windows x64 preview (Windows 10 2004+ or Windows 11). Built from the 0.3.36 source with the native WebView2 host. CI covers installer, upgrade and saved session, WebView2 navigation, downloads and relaunch. Linux-specific WebKit rendering changes and the experimental Workers grid are not part of this Windows build. This preview does not change the stable release or the existing Linux preview and is not automatically installed by Aether."
+          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --slurp | jq -er --arg tag "$WIN_TAG" '[.[][] | select(.tag_name == $tag and .draft == true)] | if length == 1 then .[0].assets[] | [.name,.size,.state,.digest] | @tsv else error("preview draft missing or ambiguous") end' > assets.tsv
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import hashlib
+          spec=['Aether-v0.3.36-Windows-x86_64.exe','SHA256SUMS-Windows.txt']
+          rows=[line.split('\t') for line in Path('assets.tsv').read_text().splitlines()]
+          for f in spec:
+              data=Path(f).read_bytes()
+              row=[r for r in rows if r[0]==f]
+              assert row==[[f,str(len(data)),'uploaded','sha256:'+hashlib.sha256(data).hexdigest()]],row
+          PYCODE
+          gh release edit "$WIN_TAG" --draft=false --prerelease --latest=false
