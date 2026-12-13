@@ -115,12 +115,7 @@ static void update_label(const char *label,const char *tip,gboolean ready){
  update_ready=ready;if(strcmp(gtk_button_get_label(GTK_BUTTON(update_button)),label))gtk_button_set_label(GTK_BUTTON(update_button),label);tooltip_if_changed(update_button,tip);
  if(renderer_report)fprintf(stderr,"AETHER_UPDATE %s\n",label);
 }
-static gboolean update_checkpoint(void){
- int n=gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)),index=gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook));
- const char *urls[TAB_MAX];if(n<=0||n>TAB_MAX||index<0)return FALSE;
- for(int i=0;i<n;i++){Tab *t=g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i)),"tab");urls[i]=t?t->url:"";}
- return save_checkpoint(checkpoint_path,urls,(size_t)n,(size_t)index);
-}
+static gboolean update_checkpoint(void){return flush_session_checkpoint();}
 static void update_geometry(GtkWidget *widget,GtkWidget *toplevel,const char *name){
  if(!renderer_report)return;
  gint x,y,ox,oy;
