@@ -480,7 +480,7 @@ static gboolean apply_page_effects(GtkWidget *view,int mode){
  void *m=manager(view);if(!m)return FALSE;
  const char *css=mode==1?
  "*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}":
- "*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation-duration:0.001s!important;transition-duration:0.001s!important;scroll-behavior:auto!important}";
+ "*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation-duration:0.001s!important;animation-iteration-count:1!important;transition-duration:0.001s!important;scroll-behavior:auto!important}";
  /* All frames, user style level. No script, remote resource or permission. */
  void *sheet=create(css,0,0,NULL,NULL);if(!sheet)return FALSE;
  add(m,sheet);release(sheet);return TRUE;

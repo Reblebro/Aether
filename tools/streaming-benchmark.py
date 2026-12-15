@@ -31,6 +31,10 @@ const viewport=document.getElementById('viewport'), content=document.getElementB
 const text='A browser streams generated text while preserving a responsive page, stable rendering, and a readable interface. ';
 for(let i=0;i<160;i++){let a=document.createElement('article');a.textContent=text.repeat(3);if(i%8===0){let code=document.createElement('pre');code.textContent='function render(value) { return value + 1; }';a.append(code)}content.append(a)}
 let current=document.createElement('article');content.append(current);
+const effect=document.getElementById('effect-probe');
+let animationIterations=0;
+effect.addEventListener('animationiteration', e=>{if(e.target===effect)animationIterations++});
+
 const p=(v,q)=>{const sorted=v.slice().sort((a,b)=>a-b);return sorted.length?sorted[Math.ceil(sorted.length*q)-1]:null};
 requestAnimationFrame(()=>requestAnimationFrame(()=>{
  let start=performance.now(), last=start, frames=[], costs=[], chunks=0, hidden=false, previous=0;
@@ -52,7 +56,7 @@ requestAnimationFrame(()=>requestAnimationFrame(()=>{
   const result={elapsed_ms:t-start,frames:frames.length,fps:frames.length*1000/(t-start),
    p95_frame_ms:p(frames,.95),p99_frame_ms:p(frames,.99),long_frames:frames.filter(v=>v>50).length,
    p95_update_ms:p(costs,.95),stream_ticks:costs.length,chunks,late_chunks:missing,hidden,
-   viewport:[innerWidth,innerHeight],workload_viewport:[viewport.clientWidth,viewport.clientHeight],
+   css_animation_iterations:animationIterations,css_animation_running:effect.getAnimations().some(a=>a.playState==='running'),css_iteration_count:getComputedStyle(effect).animationIterationCount, viewport:[innerWidth,innerHeight],workload_viewport:[viewport.clientWidth,viewport.clientHeight],
    device_pixel_ratio:devicePixelRatio,blur:getComputedStyle(document.getElementById('effect-probe')).backdropFilter||getComputedStyle(document.getElementById('effect-probe')).webkitBackdropFilter,motion:getComputedStyle(document.getElementById('effect-probe')).animationDuration};
   fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(result)}).then(()=>{document.title='Benchmark complete'});
  }
