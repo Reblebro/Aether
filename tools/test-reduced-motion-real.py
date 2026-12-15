@@ -2,7 +2,9 @@
 """Verify reduced page effects settle, using the same real WebKit text workload."""
 from pathlib import Path
 import sys
-from streaming_benchmark import execute
+import runpy
+
+execute = runpy.run_path(str(Path(__file__).with_name("streaming-benchmark.py")))["execute"]
 
 if __name__ == "__main__":
     before, after = (str(Path(x).resolve()) for x in sys.argv[1:])
