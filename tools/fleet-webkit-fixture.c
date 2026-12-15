@@ -3,6 +3,7 @@
 #include <webkit2/webkit2.h>
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 static GMainLoop *loop;
 static gchar *answer;
@@ -51,7 +52,11 @@ static void run_page(const char *initial,const char *stage_expected,gboolean cha
  long long deadline=(long long)(g_get_real_time()/1000+15000);
  char *stage=g_strdup_printf(FLEET_STAGE_SCRIPT,uri64,body64,deadline);
  char *click=g_strdup_printf(FLEET_CLICK_SCRIPT,uri64,body64,deadline);
- check(v,stage,world,stage_expected);
+ if(!strcmp(stage_expected,"staged")){
+  gchar **parts=g_strsplit(stage,"return 'insert not confirmed';",2);
+  char *debug=g_strjoinv("return JSON.stringify([read(),ed.textContent,ed.innerHTML]);",parts);
+  check(v,debug,world,stage_expected);g_free(debug);g_strfreev(parts);
+ }else check(v,stage,world,stage_expected);
  check(v,"document.querySelector('output').textContent",NULL,"0");
  if(!strcmp(stage_expected,"staged")){
   if(change_draft)check(v,"document.querySelector('#prompt-textarea').textContent='different'; 'ok'",NULL,"ok");
