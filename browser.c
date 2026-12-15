@@ -1049,6 +1049,16 @@ static void chrome_apply(ChromeLayout v){
  "#aether-settings check:checked {background-color:%s;color:%s;} "
  "#aether-settings entry:focus,#aether-settings button:focus,#aether-settings spinbutton:focus {box-shadow:inset 0 0 0 1px %s;} ",
  h->bg,h->border,root->fg,panel->bg,button_style->bg,a->bg,a->border,root->fg,root->fg,root->fg,root->bg,panel->border,a->border,a->border,panel->border,root->fg,a->border,a->bg,a->fg,button_style->bg,button_style->border,a->bg,a->fg,a->border);
+ /* Shared Studio action treatment follows theme colors without gradients,
+  * animation or changing any third-party page controls. */
+ g_string_append_printf(css,
+  ".fleet-control,.fleet-dialog button {background-image:none;background-color:%s;color:%s;border:1px solid %s;border-radius:6px;box-shadow:none;text-shadow:none;} "
+  ".fleet-control {padding:2px 7px;min-height:20px;} "
+  "#fleet-compose-button,#fleet-send-selected,.fleet-control:checked,.fleet-control.suggested-action {background-color:%s;color:%s;border-color:%s;font-weight:bold;} "
+  ".fleet-control:hover,.fleet-dialog button:hover {border-color:%s;} "
+  ".fleet-control:focus,.fleet-dialog button:focus {box-shadow:inset 0 0 0 1px %s;} "
+  ".fleet-control:disabled,.fleet-dialog button:disabled {opacity:0.48;} ",
+  button_style->bg,button_style->fg,button_style->border,a->bg,a->fg,a->border,a->border,a->border);
  append_studio_preset_css(css);
  GtkCssProvider *next=gtk_css_provider_new();GError *error=NULL;
  gboolean ok=gtk_css_provider_load_from_data(next,css->str,-1,&error);g_string_free(css,TRUE);
@@ -2359,6 +2369,9 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  unsigned count=0;
  GtkWidget *dialog=gtk_dialog_new_with_buttons("Fleet message",GTK_WINDOW(window),
      GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Cancel",GTK_RESPONSE_CANCEL,"Check selected",1,"Send selected",GTK_RESPONSE_ACCEPT,NULL);
+ gtk_style_context_add_class(gtk_widget_get_style_context(dialog),"fleet-dialog");
+ GtkWidget *send_action=gtk_dialog_get_widget_for_response(GTK_DIALOG(dialog),GTK_RESPONSE_ACCEPT);
+ if(send_action)gtk_widget_set_name(send_action,"fleet-send-selected");
  gtk_window_set_default_size(GTK_WINDOW(dialog),500,420);
  GtkWidget *content=gtk_dialog_get_content_area(GTK_DIALOG(dialog));
  gtk_container_set_border_width(GTK_CONTAINER(content),12);
@@ -2476,6 +2489,7 @@ static void worker_toggle(GtkWidget *w,gpointer data){
   gtk_box_pack_start(GTK_BOX(t->worker_body),t->worker_cover,TRUE,TRUE,0);
   char number[20];snprintf(number,sizeof number,"W%02d",i+1);
   t->worker_select_button=gtk_button_new_with_label(number);
+  gtk_style_context_add_class(gtk_widget_get_style_context(t->worker_select_button),"fleet-control");
   t->worker_title=gtk_label_new(gtk_label_get_text(GTK_LABEL(t->label)));
   gtk_label_set_ellipsize(GTK_LABEL(t->worker_title),PANGO_ELLIPSIZE_END);
   gtk_label_set_max_width_chars(GTK_LABEL(t->worker_title),24);
@@ -2486,6 +2500,7 @@ static void worker_toggle(GtkWidget *w,gpointer data){
   gtk_button_set_relief(GTK_BUTTON(full),GTK_RELIEF_NONE);
   gtk_widget_set_tooltip_text(full,"Open this tab full size");
   atk_object_set_name(gtk_widget_get_accessible(full),"Open this tab full size");
+  gtk_style_context_add_class(gtk_widget_get_style_context(full),"fleet-control");
   gtk_box_pack_end(GTK_BOX(head),full,FALSE,FALSE,0);
   g_signal_connect(full,"clicked",G_CALLBACK(worker_open_full),t);
   if(g_str_has_prefix(t->url,"https://chatgpt.com/dots/"))
@@ -3134,6 +3149,14 @@ static gboolean ui_test(gpointer d){(void)d;
  assert(!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *t=new_tab(SETH_ORIGIN "/",1);assert(t&&t->dormant&&t->placeholder&&!t->view&&!wk.handle);scheduler_report=1;unsigned long events=info_events,coalesced=info_coalesced,skips=tooltip_skips;for(int j=0;j<100;j++)info_changed(NULL,NULL,t);assert(t->info_idle&&info_events==events+100&&info_coalesced==coalesced+99);cancel_tab_info(t);assert(!t->info_idle);unsigned long flushes=info_flushes;info_changed(NULL,NULL,t);for(int i=0;i<100&&t->info_idle;i++)g_main_context_iteration(NULL,FALSE);assert(!t->info_idle&&info_flushes==flushes+1);update_tab(t);update_tab(t);assert(tooltip_skips>=skips+4);puts("PASS scheduler burst coalescing, cancellation and unchanged tooltip guards");assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==2);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);unsigned long homes=home_builds;Tab *direct_test=new_tab_internal(NULL,1,1);assert(direct_test&&!direct_test->placeholder&&home_builds==homes&&!wk.handle);home(direct_test);assert(direct_test->placeholder&&home_builds==homes+1);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);puts("PASS direct-launch lazy home and fallback; pending metadata flush delivered");Tab *blank=new_tab(NULL,0);assert(blank&&!blank->placeholder&&!blank->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(blank->placeholder&&!blank->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,blank);puts("PASS background blank tabs allocate native home only when selected");Tab *other=new_tab(SETH_ORIGIN "/",0);assert(other&&active()!=other&&!other->placeholder);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(other->placeholder&&!other->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,other);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);
 #ifndef TEST_GTK_ABI
  worker_toggle(NULL,NULL);assert(worker_grid&&gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==WORKER_CAPACITY&&!wk.handle);
+ const char *fleet_ids[]={"worker-grid-button","fleet-compose-button","fleet-resume-button","fleet-lite-button"};
+ for(unsigned i=0;i<G_N_ELEMENTS(fleet_ids);i++){
+  GtkWidget *control=test_named_widget(window,fleet_ids[i]);assert(control);
+  GtkStyleContext *style=gtk_widget_get_style_context(control);
+  GtkBorder border;gtk_style_context_get_border(style,GTK_STATE_FLAG_NORMAL,&border);
+  assert(gtk_style_context_has_class(style,"fleet-control")&&border.left==1);
+ }
+ puts("PASS Studio-style Fleet actions use theme borders without changing remote pages");
  for(int j=0;j<WORKER_CAPACITY;j++)assert(worker_tabs[j]&&worker_tabs[j]->worker_body&&worker_tabs[j]->placeholder);
  worker_select(worker_tabs[3]);assert(active()==worker_tabs[3]);
  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(worker_lite_button),TRUE);
@@ -3284,19 +3307,24 @@ int main(int argc,char **argv){
  GtkWidget *actions=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,7);gtk_widget_set_name(actions,"tab-actions");tab_count=gtk_label_new("0 / 500");gtk_widget_set_name(tab_count,"tab-count");gtk_box_pack_start(GTK_BOX(actions),tab_count,FALSE,FALSE,0);GtkWidget *add=button(actions,"+",G_CALLBACK(plus),NULL);gtk_widget_set_name(add,"new-tab");gtk_widget_set_tooltip_text(add,"New tab (Ctrl+T)");gtk_widget_show_all(actions);gtk_notebook_set_action_widget(GTK_NOTEBOOK(notebook),actions,GTK_PACK_END);g_signal_connect(notebook,"page-added",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-removed",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-reordered",G_CALLBACK(tabs_reordered),NULL);
  #ifndef TEST_GTK_ABI
  worker_button=gtk_button_new_with_label("Workers");gtk_widget_set_name(worker_button,"worker-grid-button");
+ gtk_style_context_add_class(gtk_widget_get_style_context(worker_button),"fleet-control");
  gtk_widget_set_tooltip_text(worker_button,"Show twelve tabs together (Ctrl+Shift+G)");
  g_signal_connect(worker_button,"clicked",G_CALLBACK(worker_toggle),NULL);gtk_header_bar_pack_end(GTK_HEADER_BAR(header),worker_button);
  GtkWidget *fleet_button=gtk_button_new_with_label("Fleet");
  gtk_widget_set_name(fleet_button,"fleet-compose-button");
+ gtk_style_context_add_class(gtk_widget_get_style_context(fleet_button),"fleet-control");
  gtk_widget_set_tooltip_text(fleet_button,"Compose one message for the selected ChatGPT worker chats");
  g_signal_connect(fleet_button,"clicked",G_CALLBACK(fleet_compose),NULL);gtk_header_bar_pack_end(GTK_HEADER_BAR(header),fleet_button);
  fleet_resume_button=gtk_button_new_with_label("Load chats");
  gtk_widget_set_name(fleet_resume_button,"fleet-resume-button");
+ gtk_style_context_add_class(gtk_widget_get_style_context(fleet_resume_button),"fleet-control");
  gtk_widget_set_no_show_all(fleet_resume_button,TRUE);
  gtk_widget_set_tooltip_text(fleet_resume_button,"Load suspended saved ChatGPT conversations in this grid without sending anything");
  g_signal_connect(fleet_resume_button,"clicked",G_CALLBACK(fleet_resume_click),NULL);
  gtk_header_bar_pack_end(GTK_HEADER_BAR(header),fleet_resume_button);
  worker_lite_button=gtk_toggle_button_new_with_label("Lite");
+ gtk_widget_set_name(worker_lite_button,"fleet-lite-button");
+ gtk_style_context_add_class(gtk_widget_get_style_context(worker_lite_button),"fleet-control");
  gtk_widget_set_no_show_all(worker_lite_button,TRUE);
  gtk_widget_set_tooltip_text(worker_lite_button,"Hide background rendering. Load chats starts up to two at a time and defers when RAM is low, with a six-live-tab ceiling. Existing chats stay open.");
  g_signal_connect(worker_lite_button,"toggled",G_CALLBACK(worker_lite_toggle),NULL);
