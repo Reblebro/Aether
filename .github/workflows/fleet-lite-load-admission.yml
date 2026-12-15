@@ -21,3 +21,17 @@ jobs:
         run: |
           make all fleet-test
           NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a ./aether --self-test-ui
+  webkit-events:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth openbox librsvg2-common shared-mime-info adwaita-icon-theme
+      - name: Exercise the normal Load chats button with delayed local HTML
+        run: |
+          make update_helpers.h
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          cc -std=c11 -O2 -Wall -Wextra -Werror tools/fleet-load-webkit.c core.c -o /tmp/fleet-load-webkit $(pkg-config --cflags --libs webkit2gtk-4.1) -ldl
+          xvfb-run -a -s '-screen 0 1280x800x24' bash -c 'openbox >/tmp/wm.log 2>&1 & for mode in full lite stall cancel; do /tmp/fleet-load-webkit "$mode" || exit; done'
