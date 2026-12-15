@@ -2111,7 +2111,8 @@ static void worker_exit(void){
  if(fleet_resume_button)gtk_widget_hide(fleet_resume_button);
  if(worker_lite_button)gtk_widget_hide(worker_lite_button);
  Tab *selected=active();
- GtkWidget *grid=worker_grid;worker_grid=NULL;worker_active=NULL;worker_building=TRUE;gtk_widget_show(notebook);
+ GtkWidget *grid=worker_grid;worker_grid=NULL;worker_active=NULL;worker_building=TRUE;
+ /* Reparent the live views before exposing the destination notebook. */
  for(int i=0;i<WORKER_CAPACITY;i++){
   Tab *t=worker_tabs[i];if(!t)continue;
   if(t->view){
