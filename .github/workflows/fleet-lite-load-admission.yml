@@ -1,7 +1,7 @@
 name: Fleet Lite load admission
 on:
   push:
-    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration, john/aether-fleet-rolling-diagnostics, john/aether-fleet-studio-controls, john/aether-approved-dock-icon, john/aether-cosmic-fleet-identity, john/aether-fleet-pressure-report, john/aether-fleet-worker-lights, john/aether-fleet-friendly, john/aether-simple-view]
+    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration, john/aether-fleet-rolling-diagnostics, john/aether-fleet-studio-controls, john/aether-approved-dock-icon, john/aether-cosmic-fleet-identity, john/aether-fleet-pressure-report, john/aether-fleet-worker-lights, john/aether-fleet-friendly, john/aether-simple-view, john/aether-interactive-resize]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,12 @@ jobs:
           NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a ./aether --self-test-ui
           NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a ./aether --fleet-preview --self-test-ui
           NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a python3 tools/test-fleet-rolling.py ./aether
+      - name: Drive Resize with real mouse events
+        if: github.ref_name == 'john/aether-interactive-resize'
+        run: |
+          sudo apt-get install -y xdotool
+          cc -std=c11 -O2 -Wall -Wextra -Werror tools/aether-resize-ui.c core.c -o /tmp/aether-resize-ui $(pkg-config --cflags --libs gtk+-3.0) -ldl
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a /tmp/aether-resize-ui
       - name: Verify installed Fleet desktop icon
         run: |
           bash -n install-linux.sh tools/install-fleet-preview.sh
@@ -63,7 +69,7 @@ jobs:
             grep -F "set_app_id(\"$expected\")" "/tmp/aether-wayland-$kind.log"
           done
       - name: Verify normal Aether installation preserves existing profile
-        if: github.ref_name == 'john/aether-simple-view'
+        if: github.ref_name == 'john/aether-simple-view' || github.ref_name == 'john/aether-interactive-resize'
         run: |
           mkdir -p "$RUNNER_TEMP/aether-main-home"
           export HOME="$RUNNER_TEMP/aether-main-home"
