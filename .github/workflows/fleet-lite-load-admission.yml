@@ -62,6 +62,20 @@ jobs:
             [[ "$rc" == 124 ]] || { cat "/tmp/aether-wayland-$kind.log"; exit 1; }
             grep -F "set_app_id(\"$expected\")" "/tmp/aether-wayland-$kind.log"
           done
+      - name: Verify normal Aether installation preserves existing profile
+        if: github.ref_name == 'john/aether-simple-view'
+        run: |
+          mkdir -p "$RUNNER_TEMP/aether-main-home"
+          export HOME="$RUNNER_TEMP/aether-main-home"
+          export XDG_STATE_HOME="$HOME/.local/state"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          profile="$XDG_STATE_HOME/seth-browser-v0.2/tabs.txt"
+          mkdir -p "$(dirname "$profile")"
+          printf '%s\n' 'KEEP EXISTING TABS' > "$profile"
+          bash install-linux.sh
+          grep -Fx 'KEEP EXISTING TABS' "$profile"
+          test ! -e "$HOME/.local/bin/aether-fleet"
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a "$HOME/.local/bin/aether" --self-test-ui
   webkit-events:
     runs-on: ubuntu-26.04
     timeout-minutes: 10

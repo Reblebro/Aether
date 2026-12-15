@@ -662,7 +662,7 @@ static unsigned long chrome_css_builds,chrome_css_skips,chrome_tab_updates,chrom
 static unsigned chrome_batch_depth;
 static int applied_tab_policy[12];static gboolean applied_tab_policy_valid;
 static GtkWidget *settings_header,*settings_nav,*settings_tools,*settings_actions,*settings_stop,*settings_home,*settings_go,*settings_tab_menu,*settings_fleet_button;
-static GtkWidget *settings_advanced_tools[6];
+static GtkWidget *settings_advanced_tools[6],*live_theme_label;
 static int effective_tab_width=132;
 static int chrome_pinned_count;
 static GtkWidget *selected_tab_page;
@@ -3099,7 +3099,6 @@ static gboolean shortcuts(GtkWidget *w,GdkEventKey *e,gpointer d){(void)w;(void)
 #define LIVE_THEME_URL "https://raw.githubusercontent.com/Reblebro/Aether/main/live-theme.txt"
 #define LIVE_THEME_PREFIX "AETHER-THEME-1\n"
 static GtkCssProvider *live_theme_provider;
-static GtkWidget *live_theme_label;
 static gboolean live_theme_pending;
 static guint live_theme_timer;
 static unsigned live_theme_delay=AETHER_THEME_MIN;
