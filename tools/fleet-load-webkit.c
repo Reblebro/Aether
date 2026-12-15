@@ -21,6 +21,12 @@ static gint64 heartbeat_us[1200];
 static size_t heartbeats;
 static gint64 exit_sync_us, before_exit_max_us, after_exit_max_us, cross_exit_gap_us;
 static gboolean first_tick_after_exit;
+static gint64 exit_begin_us,frame_marks[5];
+static void frame_observed(GdkFrameClock *clock,gpointer phase){
+ (void)clock;unsigned i=GPOINTER_TO_UINT(phase);
+ if(exit_begin_us&&!frame_marks[i])frame_marks[i]=g_get_monotonic_time();
+}
+static double from_exit(unsigned i){return frame_marks[i]?(frame_marks[i]-exit_begin_us)/1000.:-1.;}
 static int gap_cmp(const void *a,const void *b){
  gint64 x=*(const gint64 *)a,y=*(const gint64 *)b;
  return (x>y)-(x<y);
@@ -86,7 +92,13 @@ static gboolean tick(gpointer unused){
   if(!exited_grid&&starts==2){
    assert(fleet_resume_source);
    before_exit=targets[0]->view;
-   gint64 click=g_get_monotonic_time();
+   GdkFrameClock *frame=gtk_widget_get_frame_clock(window);assert(frame);
+   g_signal_connect(frame,"before-paint",G_CALLBACK(frame_observed),GUINT_TO_POINTER(0));
+   g_signal_connect(frame,"update",G_CALLBACK(frame_observed),GUINT_TO_POINTER(1));
+   g_signal_connect(frame,"layout",G_CALLBACK(frame_observed),GUINT_TO_POINTER(2));
+   g_signal_connect(frame,"paint",G_CALLBACK(frame_observed),GUINT_TO_POINTER(3));
+   g_signal_connect_after(frame,"after-paint",G_CALLBACK(frame_observed),GUINT_TO_POINTER(4));
+   gint64 click=g_get_monotonic_time();exit_begin_us=click;
    gtk_button_clicked(GTK_BUTTON(worker_button));assert(!worker_grid&&!fleet_resume_source);
    exited_grid=TRUE;exited_us=g_get_monotonic_time();exit_sync_us=exited_us-click;
   }
@@ -94,6 +106,9 @@ static gboolean tick(gpointer unused){
   assert(starts==2&&targets[0]->view==before_exit);
   printf("GTK_CANCEL_PHASE exit_sync_ms=%.3f pre_ms=%.3f cross_ms=%.3f post_ms=%.3f\n",
          exit_sync_us/1000.,before_exit_max_us/1000.,cross_exit_gap_us/1000.,after_exit_max_us/1000.);
+  assert(frame_marks[0]&&frame_marks[4]&&frame_marks[0]<=frame_marks[4]);
+  printf("GTK_CANCEL_FRAME before_ms=%.3f update_ms=%.3f layout_ms=%.3f paint_ms=%.3f after_ms=%.3f\n",
+         from_exit(0),from_exit(1),from_exit(2),from_exit(3),from_exit(4));
  }else if(mode==PRESSURE){
   if(fleet_resume_source||finished<2)return G_SOURCE_CONTINUE;
   assert(starts==2&&finished==2&&live_views==2&&elapsed<15000);
