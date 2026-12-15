@@ -29,9 +29,10 @@ install -m 0755 "$src/aether" "$binary_tmp"
 mv -fT -- "$binary_tmp" "$slot/aether"
 trap - EXIT
 install -m 0644 "$src/tools/fleet-pop-trace.py" "$slot/fleet-pop-trace.py"
+install -m 0644 "$src/tools/fleet-rolling.py" "$slot/fleet-rolling.py"
 launcher="$(mktemp "$HOME/.local/bin/.aether-fleet.XXXXXX")"
 trap 'rm -f -- "$launcher"' EXIT
-printf '#!/usr/bin/env bash\nexec %q --fleet-preview "$@"\n' "$slot/aether" > "$launcher"
+printf '#!/usr/bin/env bash\nexec python3 %q %q %q "$@"\n' "$slot/fleet-rolling.py" "$slot/aether" "$commit" > "$launcher"
 chmod 0755 "$launcher"
 mv -fT -- "$launcher" "$HOME/.local/bin/aether-fleet"
 trap - EXIT

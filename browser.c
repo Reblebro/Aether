@@ -23,6 +23,10 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <assert.h>
+#ifdef __linux__
+#include <sys/socket.h>
+#include <sys/un.h>
+#endif
 /* Native shell links only GTK. WebKit is initialized on first navigation. */
 static struct {
  void *handle,*ctx;
@@ -3185,6 +3189,51 @@ static gboolean fixture_tick(gpointer unused){
  return G_SOURCE_CONTINUE;
 }
 #endif
+#if defined(__linux__) && !defined(TEST_GTK_ABI)
+static int fleet_journal_fd=-1;
+static guint fleet_journal_source;
+static gint64 fleet_journal_last,fleet_journal_max;
+static unsigned fleet_journal_ticks;
+static gboolean fleet_journal_tick(gpointer unused){
+ (void)unused;
+ gint64 now=g_get_monotonic_time(),gap=now-fleet_journal_last;
+ fleet_journal_last=now;
+ fleet_journal_max=MAX(gap,fleet_journal_max);
+ if(++fleet_journal_ticks<8)return G_SOURCE_CONTINUE;
+ char row[128];
+ int n=snprintf(row,sizeof row,"FLEET1 %lu %lu %u %u %u %u\n",
+  (unsigned long)MIN((now-perf_origin)/1000,31536000000LL),
+  (unsigned long)MIN(fleet_journal_max/1000,3600000LL),live_views,
+  (unsigned)(worker_grid!=NULL),(unsigned)worker_lite,(unsigned)(fleet_resume_source!=0));
+ fleet_journal_max=0;fleet_journal_ticks=0;
+ if(n>0&&(size_t)n<sizeof row){
+  ssize_t sent=send(fleet_journal_fd,row,(size_t)n,MSG_DONTWAIT|MSG_NOSIGNAL);
+  if(sent<0&&errno!=EAGAIN&&errno!=EWOULDBLOCK&&errno!=EINTR){
+   close(fleet_journal_fd);fleet_journal_fd=-1;fleet_journal_source=0;
+   return G_SOURCE_REMOVE;
+  }
+ }
+ return G_SOURCE_CONTINUE;
+}
+static void fleet_journal_start(void){
+ const char *value=g_getenv("AETHER_FLEET_JOURNAL_FD");
+ if(!value||!*value)return;
+ char *end;
+ long candidate=strtol(value,&end,10);int valid=!*end&&candidate>=3&&candidate<=INT_MAX;
+ g_unsetenv("AETHER_FLEET_JOURNAL_FD");
+ if(!valid)return;
+ int fd=(int)candidate,kind=0;
+ socklen_t len=sizeof kind;
+ if(getsockopt(fd,SOL_SOCKET,SO_TYPE,&kind,&len)||kind!=SOCK_DGRAM)return;
+ struct sockaddr_un peer;
+ len=sizeof peer;
+ if(getpeername(fd,(struct sockaddr*)&peer,&len)||peer.sun_family!=AF_UNIX)return;
+ int flags=fcntl(fd,F_GETFD);
+ if(flags<0||fcntl(fd,F_SETFD,flags|FD_CLOEXEC)<0)return;
+ fleet_journal_fd=fd;fleet_journal_last=g_get_monotonic_time();
+ fleet_journal_source=g_timeout_add(250,fleet_journal_tick,NULL);
+}
+#endif
 int main(int argc,char **argv){
  perf_origin=g_get_monotonic_time();
 #ifdef AETHER_WEB_TEST
@@ -3194,6 +3243,9 @@ int main(int argc,char **argv){
  const char *initial=NULL,*extra[25];int fleet_preview=0,resume_after_update=0;int initial_media=0,extra_policy[25],extras=0,dormant_count=0;for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--self-test-ui"))test_mode=1;else if(!strcmp(argv[i],"--private"))private_mode=1;else if(!strcmp(argv[i],"--resume-after-update"))resume_after_update=1;else if(!strcmp(argv[i],"--fleet-preview"))fleet_preview=1;else if(!strcmp(argv[i],"--software-rendering"))software_rendering=1;else if(!strcmp(argv[i],"--calibrated-text"))calibrated_text=1;else if(!strcmp(argv[i],"--perf-trace")){perf_trace=TRUE;renderer_report=1;}else if(!strcmp(argv[i],"--perf-single-tab")){perf_single=TRUE;perf_trace=TRUE;renderer_report=1;}else if(!strcmp(argv[i],"--perf-site-policy")){perf_site_policy=TRUE;}else if(!strcmp(argv[i],"--renderer-report"))renderer_report=1;else if(!strcmp(argv[i],"--scheduler-report"))scheduler_report=1;else if((!strcmp(argv[i],"--open-tab")||!strcmp(argv[i],"--open-text-tab")||!strcmp(argv[i],"--open-default-tab")||!strcmp(argv[i],"--open-auto-text-tab")||!strcmp(argv[i],"--open-media-tab"))&&i+1<argc){if(extras>=25||!secure_web_url(argv[i+1]))return 2;extra_policy[extras]=!strcmp(argv[i],"--open-text-tab")?1:!strcmp(argv[i],"--open-default-tab")?0:!strcmp(argv[i],"--open-auto-text-tab")?2:!strcmp(argv[i],"--open-media-tab")?3:-1;extra[extras++]=argv[++i];}else if((!strcmp(argv[i],"--open")||!strcmp(argv[i],"--open-media"))&&i+1<argc){initial_media=!strcmp(argv[i],"--open-media");initial=argv[++i];}else if(!strcmp(argv[i],"--dormant")&&i+1<argc){char *end;long n=strtol(argv[++i],&end,10);if(*end||n<0||n>=TAB_MAX)return 2;dormant_count=(int)n;}else if(!strcmp(argv[i],"--version")){puts("Aether 0.3.38");return 0;}else if(!strcmp(argv[i],"--help")){puts("Aether v0.3.38: --private | --software-rendering | --open ADDRESS | --open-tab URL | --open-text-tab URL | --open-default-tab URL | --open-auto-text-tab URL | --open-media URL | --open-media-tab URL | --renderer-report | --perf-trace | --perf-single-tab | --perf-site-policy | --scheduler-report | Ctrl+Shift+V pastes an image | --dormant N | --self-test-ui | --version");return 0;}else{fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2;}}
  if(perf_site_policy&&!perf_single){fputs("Site-policy diagnostics require --perf-single-tab.\n",stderr);return 2;}
  if(perf_single&&(!initial||private_mode||test_mode||extras||dormant_count||resume_after_update)){fputs("Single-tab diagnostics require one explicit address and a normal profile.\n",stderr);return 2;}
+#if defined(__linux__) && !defined(TEST_GTK_ABI)
+ if(fleet_preview&&!private_mode&&!test_mode)fleet_journal_start();
+#endif
  if(fleet_preview)g_set_prgname("aether-fleet");
  perf_mark("startup_begin");if(!gtk_init_check(NULL,NULL)){fputs("GTK display unavailable. Run from graphical desktop.\n",stderr);return 1;}
  perf_mark("gtk_ready");char state_dir[PATH_MAX];if(snprintf(state_dir,sizeof state_dir,"%s/seth-browser-v0.2",g_get_user_state_dir())>=(int)sizeof state_dir||snprintf(state_path,sizeof state_path,"%s/tabs.txt",state_dir)>=(int)sizeof state_path||snprintf(data_path,sizeof data_path,"%s/seth-browser-v0.2/webkit",g_get_user_data_dir())>=(int)sizeof data_path||snprintf(cache_path,sizeof cache_path,"%s/seth-browser-v0.2/webkit",g_get_user_cache_dir())>=(int)sizeof cache_path)return 1;
@@ -3334,6 +3386,10 @@ int main(int argc,char **argv){
  #endif
  if(perf_trace){perf_last_tick=g_get_monotonic_time();perf_tick_source=g_timeout_add_full(G_PRIORITY_DEFAULT,50,perf_tick,NULL,NULL);perf_mark("main_loop_enter");perf_page_source=g_timeout_add_seconds(10,perf_page_sample,NULL);}
  gtk_main();
+#if defined(__linux__) && !defined(TEST_GTK_ABI)
+ if(fleet_journal_source)g_source_remove(fleet_journal_source);
+ if(fleet_journal_fd>=0)close(fleet_journal_fd);
+#endif
  if(perf_page_source)g_source_remove(perf_page_source);
  if(perf_tick_source)g_source_remove(perf_tick_source);
 #ifndef TEST_GTK_ABI

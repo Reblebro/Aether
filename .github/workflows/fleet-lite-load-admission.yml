@@ -1,7 +1,7 @@
 name: Fleet Lite load admission
 on:
   push:
-    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration]
+    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration, john/aether-fleet-rolling-diagnostics]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,10 +17,13 @@ jobs:
         run: |
           cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined tools/test-fleet-load-gate.c -o /tmp/fleet-load-test
           /tmp/fleet-load-test
+      - name: Verify rolling recorder boundaries
+        run: python3 tools/test-fleet-rolling.py
       - name: Build and validate the offline Fleet shell
         run: |
           make all fleet-test
           NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a ./aether --self-test-ui
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a python3 tools/test-fleet-rolling.py ./aether
   webkit-events:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
