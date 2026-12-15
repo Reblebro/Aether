@@ -1052,12 +1052,12 @@ static void chrome_apply(ChromeLayout v){
  /* Shared Studio action treatment follows theme colors without gradients,
   * animation or changing any third-party page controls. */
  g_string_append_printf(css,
-  ".fleet-control,.fleet-dialog button {background-image:none;background-color:%s;color:%s;border:1px solid %s;border-radius:6px;box-shadow:none;text-shadow:none;} "
-  ".fleet-control {padding:2px 7px;min-height:20px;} "
-  "#fleet-compose-button,#fleet-send-selected,.fleet-control:checked,.fleet-control.suggested-action {background-color:%s;color:%s;border-color:%s;font-weight:bold;} "
-  ".fleet-control:hover,.fleet-dialog button:hover {border-color:%s;} "
-  ".fleet-control:focus,.fleet-dialog button:focus {box-shadow:inset 0 0 0 1px %s;} "
-  ".fleet-control:disabled,.fleet-dialog button:disabled {opacity:0.48;} ",
+  "#aether-header .fleet-control,#aether-workers .fleet-control,.fleet-dialog button {background-image:none;background-color:%s;color:%s;border:1px solid %s;border-radius:6px;box-shadow:none;text-shadow:none;} "
+  "#aether-header .fleet-control,#aether-workers .fleet-control {padding:2px 7px;min-height:20px;} "
+  "#aether-header #fleet-compose-button,.fleet-dialog #fleet-send-selected,#aether-header .fleet-control:checked,#aether-workers .fleet-control.suggested-action {background-color:%s;color:%s;border-color:%s;font-weight:bold;} "
+  "#aether-header .fleet-control:hover,#aether-workers .fleet-control:hover,.fleet-dialog button:hover {border-color:%s;} "
+  "#aether-header .fleet-control:focus,#aether-workers .fleet-control:focus,.fleet-dialog button:focus {box-shadow:inset 0 0 0 1px %s;} "
+  "#aether-header .fleet-control:disabled,#aether-workers .fleet-control:disabled,.fleet-dialog button:disabled {opacity:0.48;} ",
   button_style->bg,button_style->fg,button_style->border,a->bg,a->fg,a->border,a->border,a->border);
  append_studio_preset_css(css);
  GtkCssProvider *next=gtk_css_provider_new();GError *error=NULL;
