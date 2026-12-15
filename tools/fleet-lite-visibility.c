@@ -101,16 +101,17 @@ static gboolean tick(gpointer ignored){
    pending++;
    wk.evaluate(next->view,
      "(()=>{const d=document.querySelector('#fixture-draft'),s=document.querySelector('#fixture-scroll');"
-     "clearInterval(self.stateTimer);return [d&&d.value,s&&s.scrollTop,self.backgroundTicks,document.hidden].join(' ')})()",
+     "clearInterval(self.stateTimer);return [d&&d.value,s&&s.scrollTop,self.anchorY,self.backgroundTicks,document.hidden].join(' ')})()",
      -1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(1));
    phase=8;return G_SOURCE_CONTINUE;
   }
-  unsigned pos,timers;
+  unsigned timers;double pos,anchor;
   char hidden[6],value[24];
-  assert(rows[1]&&sscanf(rows[1],"%23s %u %u %5s",value,&pos,&timers,hidden)==4);
-  assert(!strcmp(value,"local-draft")&&pos==93&&timers>0&&!strcmp(hidden,"false"));
+  assert(rows[1]&&sscanf(rows[1],"%23s %lf %lf %u %5s",value,&pos,&anchor,&timers,hidden)==5);
+  fprintf(stderr,"Synthetic retention scroll_before=%.2f scroll_after=%.2f timers=%u hidden=%s\n",anchor,pos,timers,hidden);
+  assert(!strcmp(value,"local-draft")&&anchor>=90&&anchor<=96&&pos==anchor&&timers>0&&!strcmp(hidden,"false"));
   g_clear_pointer(&rows[1],g_free);
-  printf("LITE_STATE draft=preserved scroll=%u timers=%u\n",pos,timers);
+  printf("LITE_STATE draft=preserved scroll=%.2f timers=%u\n",pos,timers);
   GtkWidget *original=next->view;
   worker_exit();
   assert(next->view==original&&gtk_widget_get_visible(next->view)&&live_views==panes);
@@ -168,7 +169,7 @@ static gboolean tick(gpointer ignored){
     "(()=>{const d=document.createElement('textarea'),s=document.createElement('div'),fill=document.createElement('div');"
     "d.id='fixture-draft';d.value='local-draft';"
     "s.id='fixture-scroll';s.style.height='32px';s.style.overflow='auto';fill.style.height='300px';"
-    "s.append(fill);document.body.append(d,s);s.scrollTop=93;self.backgroundTicks=0;"
+    "s.append(fill);document.body.append(d,s);s.scrollTop=93;self.anchorY=s.scrollTop;self.backgroundTicks=0;"
     "self.stateTimer=setInterval(()=>self.backgroundTicks++,100);return 'armed'})()",
     -1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(1));
   phase=5;return G_SOURCE_CONTINUE;
