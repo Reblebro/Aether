@@ -13,7 +13,7 @@ FLEET_LIMIT_BANNER \
 "const editor=editors[0];if(editor.matches('[aria-disabled=true],[disabled],[readonly]')||(!editor.isContentEditable&&editor.tagName!=='TEXTAREA'))return 'unavailable';" \
 "const composer=editor.closest('form,[data-testid=composer],[data-testid=composer-container],[data-type=unified-composer]');" \
 "if(!composer||!composer.querySelector('button#composer-submit-button,button[data-testid=send-button],button[aria-label^=\"Start voice\" i]'))return 'unavailable';" \
-"if(String(editor.value??editor.textContent??'').replace(/[\\s\\u200b\\ufeff]/g,'').length||editor.querySelector('img,video,audio,[data-type=attachment]'))return 'draft';" \
+"if(String(typeof editor.value==='string'?editor.value:(editor.textContent||'')).replace(/[\\s\\u200b\\ufeff]/g,'').length||editor.querySelector('img,video,audio,[data-type=attachment]'))return 'draft';" \
 "if(composer.querySelector('[data-testid*=attachment-preview],[data-testid*=file-preview]')||Array.from(composer.querySelectorAll('input[type=file]')).some(i=>i.files?.length))return 'draft';" \
 "location.reload();return 'requested';})()"
 #endif
