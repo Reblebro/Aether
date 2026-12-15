@@ -293,13 +293,20 @@ static gboolean perf_page_sample(gpointer unused){
  if(!url||(!g_str_has_prefix(url,"https://chatgpt.com/")&&strcmp(url,"https://chatgpt.com")))return G_SOURCE_CONTINUE;
  const char *script=
  "(()=>{const p=performance,n=p.getEntriesByType('navigation')[0],old=globalThis.__aetherPerf;"
+ "if(document.hidden){if(old&&!old.done)old.stop(true);return '';}"
  "const ds=(a,b)=>Math.max(0,(a||0)-(b||0));let out='';"
- "if(old&&old.done&&n){const f=old.frames.slice().sort((a,b)=>a-b);out=[ds(n.domainLookupEnd,n.domainLookupStart),ds(n.connectEnd,n.connectStart),ds(n.responseStart,n.requestStart),n.domContentLoadedEventEnd||0,n.loadEventEnd||0,old.elapsed,f.length,f[Math.max(0,Math.ceil(f.length*.95)-1)]||0,f[f.length-1]||0,f.filter(x=>x>50).length,old.longTasks,old.hidden?1:0].join(' ');}"
- "if(!old||old.done){const s={frames:[],done:false,elapsed:0,longTasks:0,hidden:document.hidden};globalThis.__aetherPerf=s;let observer=null;"
+ "if(old&&old.done&&!old.hidden&&n){const f=old.frames.slice().sort((a,b)=>a-b);out=[ds(n.domainLookupEnd,n.domainLookupStart),ds(n.connectEnd,n.connectStart),ds(n.responseStart,n.requestStart),n.domContentLoadedEventEnd||0,n.loadEventEnd||0,old.elapsed,f.length,f[Math.max(0,Math.ceil(f.length*.95)-1)]||0,f[f.length-1]||0,f.filter(x=>x>50).length,old.longTasks,0].join(' ');}"
+ "if(!old||old.done){const s={frames:[],done:false,elapsed:0,longTasks:0,hidden:false};globalThis.__aetherPerf=s;"
+ "let observer=null,frameId=0,timer=0;"
  "try{observer=new PerformanceObserver(list=>{s.longTasks+=list.getEntries().length});observer.observe({entryTypes:['longtask']})}catch(e){}"
- "const start=p.now();let last=start;function stop(){if(s.done)return;s.done=true;s.elapsed=p.now()-start;if(observer)observer.disconnect()}"
- "function frame(t){if(s.done)return;s.hidden=s.hidden||document.hidden;s.frames.push(Math.max(0,t-last));last=t;if(t-start>=8000||s.frames.length>=2400)stop();else requestAnimationFrame(frame)}"
- "requestAnimationFrame(frame);setTimeout(stop,8500)}return out})()";
+ "const start=p.now();let last=start;"
+ "function visibility(){if(document.hidden)stop(true)}"
+ "function stop(hidden){if(s.done)return;s.done=true;s.hidden=hidden;s.elapsed=p.now()-start;"
+ "if(frameId)cancelAnimationFrame(frameId);if(timer)clearTimeout(timer);if(observer)observer.disconnect();document.removeEventListener('visibilitychange',visibility)}"
+ "s.stop=stop;document.addEventListener('visibilitychange',visibility);"
+ "function frame(t){frameId=0;if(s.done)return;if(document.hidden){stop(true);return}"
+ "s.frames.push(Math.max(0,t-last));last=t;if(t-start>=8000||s.frames.length>=2400)stop(false);else frameId=requestAnimationFrame(frame)}"
+ "frameId=requestAnimationFrame(frame);timer=setTimeout(()=>stop(document.hidden),8500)}return out})()";
  perf_eval_pending=TRUE;wk.evaluate(t->view,script,-1,"AetherPerformanceDiagnostics",NULL,NULL,perf_page_result,NULL);
  return G_SOURCE_CONTINUE;
 }
