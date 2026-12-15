@@ -94,13 +94,17 @@ static inline int fleet_chat_id(const char *url,char out[37]){
 "const old=globalThis.__aetherFleetEditor,oldForm=globalThis.__aetherFleetContainer;" \
 "const clear=()=>{delete globalThis.__aetherFleetEditor;delete globalThis.__aetherFleetContainer};" \
 "if(old!==ed||!oldForm?.isConnected||!oldForm.contains(ed)||!same()){clear();return 'draft changed';}" \
-"const controls='button[data-testid=send-button],button[aria-label=\"Send prompt\" i],button[aria-label=\"Send message\" i],button#composer-submit-button[aria-label=\"Send\" i]';" \
+"const controls='button[data-testid=send-button],button[aria-label=\"Send prompt\" i],button[aria-label=\"Send message\" i],button[aria-label=\"Send\" i]';" \
 "let candidates=[];let scope=null;for(let b=oldForm,i=0;b&&i<5&&!b.matches('html,body,main,header,aside,nav,[role=main]');b=b.parentElement,i++){" \
 "if(visibleFields(b).some(other=>other!==ed))break;" \
 "const found=Array.from(b.querySelectorAll(controls)).filter(visible);" \
 "if(found.length){candidates=found;scope=b;break;}}" \
 "if(candidates.length>1){clear();return 'multiple send controls; draft left';}" \
-"if(!candidates.length||candidates[0].disabled||candidates[0].getAttribute('aria-disabled')==='true')return 'waiting for send control';" \
+"if(!candidates.length||candidates[0].disabled||candidates[0].getAttribute('aria-disabled')==='true'){" \
+"const matched=Array.from(document.querySelectorAll(controls)).slice(0,200);" \
+"const inView=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth;};" \
+"return ['waiting',Math.min(innerWidth,10000),Math.min(innerHeight,10000),matched.length,matched.filter(visible).length,matched.filter(inView).length,candidates.length," \
+"candidates.filter(e=>e.disabled||e.getAttribute('aria-disabled')==='true').length,document.querySelector('#composer-submit-button')?1:0].join(' ');}" \
 "if(scope.querySelector('[data-testid*=attachment-preview],[data-testid*=file-preview]')||Array.from(scope.querySelectorAll('input[type=file]')).some(i=>i.files?.length)){clear();return 'attachment present';}" \
 "clear();candidates[0].click();return 'send clicked';})()"
 #endif

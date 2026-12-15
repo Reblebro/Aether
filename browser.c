@@ -2109,7 +2109,12 @@ static char *fleet_script_result(GObject *view,GAsyncResult *result){
 static gboolean fleet_do_click(gpointer data);
 static void fleet_clicked(GObject *view,GAsyncResult *result,gpointer data){
  FleetSend *send=data;char *s=fleet_script_result(view,result);
- gboolean waiting=!send->expired&&!g_strcmp0(s,"waiting for send control");
+ unsigned geom[8]={0};int used=0;
+ gboolean waiting=!send->expired&&s&&sscanf(s,"waiting %u %u %u %u %u %u %u %u%n",
+  &geom[0],&geom[1],&geom[2],&geom[3],&geom[4],&geom[5],&geom[6],&geom[7],&used)==8&&s[used]=='\0';
+ if(waiting&&send->send_checks>=6&&perf_trace)
+  fprintf(stderr,"AETHER_FLEET send_shape worker=%u width=%u height=%u matches=%u visible=%u on_screen=%u local=%u disabled=%u submit_id=%u\n",
+   send->batch->target[send->index].worker,geom[0],geom[1],geom[2],geom[3],geom[4],geom[5],geom[6],geom[7]);
  const char *out=waiting?"send unavailable; draft left":send->expired?"delivery unknown":fleet_known_result(s);
  fleet_clear_eval(send);g_free(s);
  /* Only a positive no-click receipt permits another readiness check. Never
