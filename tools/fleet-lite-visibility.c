@@ -81,7 +81,43 @@ static gboolean tick(gpointer ignored){
   assert(visible_count==(lite?1:panes));
   run_started=g_get_monotonic_time();puts("RESOURCE_WINDOW_BEGIN");phase=3;return G_SOURCE_CONTINUE;
  }
- if(pending||g_get_monotonic_time()-run_started<4*G_USEC_PER_SEC)return G_SOURCE_CONTINUE;
+ if(pending)return G_SOURCE_CONTINUE;
+ if(phase<=4&&g_get_monotonic_time()-run_started<4*G_USEC_PER_SEC)return G_SOURCE_CONTINUE;
+ if(phase>=5){
+  Tab *first=worker_tabs[0],*next=worker_tabs[1];
+  if(phase==5){
+   assert(rows[1]&&!strcmp(rows[1],"armed"));
+   worker_select(first);assert(!gtk_widget_get_mapped(next->view));
+   run_started=g_get_monotonic_time();phase=6;return G_SOURCE_CONTINUE;
+  }
+  if(phase==6){
+   if(g_get_monotonic_time()-run_started<2500000)return G_SOURCE_CONTINUE;
+   worker_select(next);
+   assert(gtk_widget_get_mapped(next->view));
+   run_started=g_get_monotonic_time();phase=7;return G_SOURCE_CONTINUE;
+  }
+  if(phase==7){
+   if(g_get_monotonic_time()-run_started<250000)return G_SOURCE_CONTINUE;
+   pending++;
+   wk.evaluate(next->view,
+     "(()=>{const d=document.querySelector('#fixture-draft'),s=document.querySelector('#fixture-scroll');"
+     "clearInterval(self.stateTimer);return [d&&d.value,s&&s.scrollTop,self.backgroundTicks,document.hidden].join(' ')})()",
+     -1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(1));
+   phase=8;return G_SOURCE_CONTINUE;
+  }
+  unsigned pos,timers;
+  char hidden[6],value[24];
+  assert(rows[1]&&sscanf(rows[1],"%23s %u %u %5s",value,&pos,&timers,hidden)==4);
+  assert(!strcmp(value,"local-draft")&&pos==93&&timers>0&&!strcmp(hidden,"false"));
+  g_clear_pointer(&rows[1],g_free);
+  printf("LITE_STATE draft=preserved scroll=%u timers=%u\n",pos,timers);
+  GtkWidget *original=next->view;
+  worker_exit();
+  assert(next->view==original&&gtk_widget_get_visible(next->view)&&live_views==panes);
+  printf("LITE_VISIBILITY loaded=%u mapped=%u document_hidden=%u slots=%d\n",
+         panes,visible_count,panes-visible_count,WORKER_CAPACITY);
+  accepted=TRUE;gtk_main_quit();return G_SOURCE_REMOVE;
+ }
  if(phase==3){
   for(unsigned i=0;i<panes;i++){
    Tab *t=g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i)),"tab");
@@ -97,14 +133,14 @@ static gboolean tick(gpointer ignored){
    unsigned frames,timers;
    assert(sscanf(rows[i],"true %u %u",&frames,&timers)==2);
    printf("HIDDEN_CALLBACKS slot=%u frames=%u interval_ticks=%u\n",i+1,frames,timers);
-   g_free(rows[i]);continue;
+   g_clear_pointer(&rows[i],g_free);continue;
   }
   int frames,updates,hidden,w,h;double p95;
   if(sscanf(rows[i],"%d %lf %d %d %d %d",&frames,&p95,&updates,&hidden,&w,&h)!=6){fprintf(stderr,"Pacing sample not ready for %u: %s\n",i,rows[i]);gtk_main_quit();return G_SOURCE_REMOVE;}
   assert(frames>20&&updates>=110&&!hidden&&w>=180&&h>=110);
   printf("GRID_PACING panes=%u mode=%s slot=%u frames=%d p95_ms=%.2f updates=%d viewport=%dx%d\n",
          visible_count,software_rendering?"software":"system",i+1,frames,p95,updates,w,h);
-  g_free(rows[i]);
+  g_clear_pointer(&rows[i],g_free);
  }
  if(lite&&panes>1){
   Tab *first=worker_tabs[0],*next=worker_tabs[1];
@@ -127,8 +163,15 @@ static gboolean tick(gpointer ignored){
   worker_select(next);
   assert(next->view==original&&next->navigation_serial==nav);
   assert(gtk_widget_get_mapped(next->view)&&!gtk_widget_get_mapped(first->view));
-  worker_exit();
-  assert(next->view==original&&gtk_widget_get_visible(next->view)&&live_views==panes);
+  pending++;
+  wk.evaluate(next->view,
+    "(()=>{const d=document.createElement('textarea'),s=document.createElement('div'),fill=document.createElement('div');"
+    "d.id='fixture-draft';d.value='local-draft';"
+    "s.id='fixture-scroll';s.style.height='32px';s.style.overflow='auto';fill.style.height='300px';"
+    "s.append(fill);document.body.append(d,s);s.scrollTop=93;self.backgroundTicks=0;"
+    "self.stateTimer=setInterval(()=>self.backgroundTicks++,100);return 'armed'})()",
+    -1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(1));
+  phase=5;return G_SOURCE_CONTINUE;
  }else worker_exit();
  printf("LITE_VISIBILITY loaded=%u mapped=%u document_hidden=%u slots=%d\n",
         panes,visible_count,panes-visible_count,WORKER_CAPACITY);
