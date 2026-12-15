@@ -233,8 +233,12 @@ static void connection_status(Tab *t){
  else if(t->view)say("Web view ready. Address above is the actual destination.");
  else say("Ready to explore");
 }
+static void cancel_tab_info(Tab *t);
 static void refresh(Tab *t){
  if(!t)return;
+ /* This already publishes title and, for the active tab, history controls.
+  * Don't run a queued metadata callback for the same state afterward. */
+ cancel_tab_info(t);
  update_tab(t);
  if(active()!=t)return;
  sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);
