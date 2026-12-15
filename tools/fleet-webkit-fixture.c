@@ -65,6 +65,13 @@ static void run_page(const char *initial,const char *stage_expected,gboolean cha
  long long deadline=(long long)(g_get_real_time()/1000+15000);
  char *stage=g_strdup_printf(FLEET_STAGE_SCRIPT,uri64,body64,deadline);
  char *click=g_strdup_printf(FLEET_CLICK_SCRIPT,uri64,body64,deadline);
+ if(variant==8){
+  check(v,"const host=document.createElement('div'); document.body.append(host); host.attachShadow({mode:'open'}).innerHTML='<textarea>not reported</textarea>'; 'ok';",NULL,"ok");
+  char *shape=g_strdup_printf(FLEET_SHAPE_SCRIPT,uri64,"",deadline);
+  char *normalized=g_strdup_printf("(()=>{const s=%s;return s.split(' ').slice(5).join(' ')})()",shape);
+  check(v,normalized,world,"0 1 1 0 1 0 1 1");
+  g_free(normalized);g_free(shape);
+ }
  char *inspect=g_strdup_printf(FLEET_INSPECT_SCRIPT,uri64,body64,deadline);
  check(v,inspect,world,!strcmp(stage_expected,"staged")?"ready to stage":stage_expected);
  check(v,"(document.querySelector('#prompt-textarea,[data-e2e]').value||document.querySelector('#prompt-textarea,[data-e2e]').innerText||'').trim()?'nonempty':'empty'",NULL,

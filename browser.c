@@ -2147,6 +2147,28 @@ static void fleet_evaluate(FleetSend *send,gboolean click){
 }
 static gboolean fleet_do_click(gpointer data){fleet_evaluate(data,TRUE);return G_SOURCE_REMOVE;}
 static gboolean fleet_rediscover(gpointer data){fleet_evaluate(data,FALSE);return G_SOURCE_REMOVE;}
+static void fleet_shape_done(GObject *view,GAsyncResult *result,gpointer data){
+ FleetSend *send=data;char *s=fleet_script_result(view,result);
+ unsigned ready,hidden,width,height,ids,editors,visible,labelled,shadow,frames,scopes,controls;char end;
+ gboolean good=!send->expired&&s&&sscanf(s,"shape %u %u %u %u %u %u %u %u %u %u %u %u %c",
+   &ready,&hidden,&width,&height,&ids,&editors,&visible,&labelled,&shadow,&frames,&scopes,&controls,&end)==12;
+ fleet_clear_eval(send);g_free(s);
+ if(!good){fleet_result(send,"editor not found (structure unavailable)");return;}
+ if(perf_trace)fprintf(stderr,"AETHER_FLEET editor_shape worker=%u ready=%u hidden=%u width=%u height=%u ids=%u editors=%u visible=%u labelled=%u shadow=%u frames=%u scopes=%u controls=%u\n",
+   send->batch->target[send->index].worker,ready,hidden,width,height,ids,editors,visible,labelled,shadow,frames,scopes,controls);
+ char *line=g_strdup_printf("editor not found (visible=%u, labelled=%u, shadow=%u, iframe=%u, scopes=%u)",visible,labelled,shadow,frames,scopes);
+ fleet_result(send,line);g_free(line);
+}
+static void fleet_shape_read(FleetSend *send){
+ FleetTarget *t=&send->batch->target[send->index];
+ GtkWidget *v=fleet_target_view(t);
+ if(!v){fleet_result(send,"tab changed, closed, or loading");return;}
+ char *uri=g_base64_encode((const guchar *)t->uri,strlen(t->uri));
+ char *js=g_strdup_printf(FLEET_SHAPE_SCRIPT,uri,"",(long long)(g_get_real_time()/1000+1800));g_free(uri);
+ send->expired=FALSE;send->cancel=g_cancellable_new();send->timer=g_timeout_add(2000,fleet_expire,send);
+ wk.evaluate(v,js,-1,"AetherFleetDispatch",NULL,send->cancel,fleet_shape_done,send);
+ g_free(js);g_object_unref(v);
+}
 static void fleet_staged(GObject *view,GAsyncResult *result,gpointer data){
  FleetSend *send=data;char *s=fleet_script_result(view,result);
  gboolean staged=!send->expired&&!g_strcmp0(s,"staged");
@@ -2157,6 +2179,7 @@ static void fleet_staged(GObject *view,GAsyncResult *result,gpointer data){
  /* These outcomes occur before any draft mutation. Give late editors a
   * bounded chance to hydrate; do not retry any send or ambiguous result. */
  else if(absent&&send->discovery_retries<2){send->discovery_retries++;g_timeout_add(300,fleet_rediscover,send);}
+ else if(absent&&send->batch->inspect)fleet_shape_read(send);
  else fleet_result(send,out);
 }
 static gboolean fleet_pump(gpointer data){

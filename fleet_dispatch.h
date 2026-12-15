@@ -32,6 +32,21 @@ static inline int fleet_chat_id(const char *url,char out[37]){
  * Payloads are base64, and the click phase rechecks the exact document,
  * original editor, and exact inserted text. No site API or tokens are used. */
 #define FLEET_SCRIPT_START "(()=>{const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));const url=dec('%s'),body=dec('%s');if(location.origin!=='https://chatgpt.com'||location.href!==url||Date.now()>%lld)return 'page changed or expired';"
+/* Numeric structure only, for an explicit Check selected that can't find
+ * an editor. No input values, text, URLs, markup, or account data. */
+#define FLEET_SHAPE_SCRIPT FLEET_SCRIPT_START \
+"const field='textarea,[contenteditable]:not([contenteditable=false]),[role=textbox]';" \
+"const ids=document.querySelectorAll('#prompt-textarea,[data-testid=prompt-textarea]');" \
+"const nodes=Array.from(document.querySelectorAll(field)).slice(0,200);" \
+"const vis=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible';" \
+"let shadows=0,frames=0;for(const e of Array.from(document.querySelectorAll('*')).slice(0,2500)){" \
+"if(e.shadowRoot)shadows+=e.shadowRoot.querySelectorAll(field).length;" \
+"if(e.tagName==='IFRAME'){try{frames+=e.contentDocument?.querySelectorAll(field).length||0}catch{}}}" \
+"const labelled=nodes.filter(e=>['aria-label','aria-placeholder','placeholder','data-placeholder'].some(a=>/ask chatgpt/i.test(e.getAttribute(a)||''))).length;" \
+"return ['shape',document.readyState==='complete'?1:0,document.hidden?1:0,Math.min(innerWidth,10000),Math.min(innerHeight,10000)," \
+"Math.min(ids.length,200),nodes.length,nodes.filter(vis).length,labelled,Math.min(shadows,200),Math.min(frames,200)," \
+"Math.min(document.querySelectorAll('form,[data-type=unified-composer],[data-testid=composer],[data-testid=composer-container]').length,200)," \
+"Math.min(document.querySelectorAll('button#composer-plus-btn,button[data-testid=composer-plus-btn],button#composer-submit-button,button[data-testid=send-button]').length,200)].join(' ');})()"
 #define FLEET_COMPOSER \
 "const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible';" \
  "const known='form,[data-type=unified-composer],[data-testid=composer],[data-testid=composer-container]';" \

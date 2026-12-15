@@ -8,7 +8,7 @@
 #include <assert.h>
 
 static gint64 started,grid_started,opened,send_started;
-static int phase,passed,cold,fresh;
+static int phase,passed,cold,fresh,shape;
 static unsigned starts;
 static gint64 resume_started;
 static char *prompt;
@@ -43,9 +43,9 @@ static gboolean type_and_send(gpointer unused){
   gtk_button_clicked(GTK_BUTTON(selector));
   assert(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(first)));
  }
- gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(edit)),prompt,-1);
+ if(!shape)gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(edit)),prompt,-1);
  send_started=g_get_monotonic_time();
- GtkWidget *send=gtk_dialog_get_widget_for_response(GTK_DIALOG(compose),GTK_RESPONSE_ACCEPT);
+ GtkWidget *send=gtk_dialog_get_widget_for_response(GTK_DIALOG(compose),shape?1:GTK_RESPONSE_ACCEPT);
  assert(send&&gtk_widget_is_sensitive(send));gtk_button_clicked(GTK_BUTTON(send));
  return G_SOURCE_REMOVE;
 }
@@ -59,7 +59,7 @@ static void fixture_load(void *view,const char *url){
     "<script>const e=document.querySelector('[data-local-editor]'),b=document.querySelector('button');"
     "let due;let clicks=0;e.oninput=()=>{clearTimeout(due);due=setTimeout(()=>b.disabled=false,100)};"
     "b.onclick=()=>{const s=e.innerText.trimEnd();++clicks;"
-    "document.title=clicks===1&&s===atob('%s')?'Started':'Invalid';};</script>",fresh?"aria-placeholder=\"Ask ChatGPT\"":"id=prompt-textarea",encoded);
+    "document.title=clicks===1&&s===atob('%s')?'Started':'Invalid';};</script>",shape?"aria-placeholder=\"Search\"":fresh?"aria-placeholder=\"Ask ChatGPT\"":"id=prompt-textarea",encoded);
  webkit_web_view_load_html(WEBKIT_WEB_VIEW(view),html,url);
  g_free(encoded);g_free(html);
  }
@@ -119,6 +119,20 @@ static gboolean measure(gpointer unused){
   phase=3;return G_SOURCE_CONTINUE;
  }
  if(fleet_batch)return G_SOURCE_CONTINUE;
+ if(shape){
+  GtkWidget *receipt=by_title("Fleet check: 0 ready, 12 skipped, 0 unknown.");
+  assert(receipt);
+  GtkWidget *view=find_widget(receipt,NULL,GTK_TYPE_TEXT_VIEW);assert(view);
+  GtkTextBuffer *buf=gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));
+  GtkTextIter start,end;gtk_text_buffer_get_bounds(buf,&start,&end);
+  char *report=gtk_text_buffer_get_text(buf,&start,&end,FALSE);
+  assert(strstr(report,"editor not found (visible=1, labelled=0"));
+  g_free(report);
+  for(int i=0;i<WORKER_CAPACITY;++i)assert(!g_strcmp0(wk.title(worker_tabs[i]->view),"Ready")&&!worker_tabs[i]->fleet_fresh_used);
+  g_signal_emit_by_name(receipt,"response",GTK_RESPONSE_CLOSE);
+  puts("PASS all 12 read-only checks recorded structure without sending");
+  passed=1;gtk_main_quit();return G_SOURCE_REMOVE;
+ }
  GtkWidget *receipt=by_title("Fleet: 12 send clicks, 0 skipped, 0 unknown.");
  assert(receipt);
  for(int i=0;i<WORKER_CAPACITY;++i)
@@ -132,7 +146,8 @@ static gboolean measure(gpointer unused){
 }
 int main(int argc,char **argv){
  cold=argc==2&&!strcmp(argv[1],"--cold");
- fresh=argc==2&&!strcmp(argv[1],"--fresh");
+ shape=argc==2&&!strcmp(argv[1],"--shape");
+ fresh=shape||(argc==2&&!strcmp(argv[1],"--fresh"));
  setvbuf(stdout,NULL,_IOLBF,0);
  char *args[]={"aether-fleet-window-test","--private",NULL};
  GString *p=g_string_new("Continue the work.\n");
