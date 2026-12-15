@@ -1,7 +1,7 @@
 name: Aether Linux fleet composer
 on:
   push:
-    branches: [john/aether-fleet-twelve]
+    branches: [john/aether-fleet-fresh]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,3 +31,4 @@ jobs:
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
           timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window
           timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window --cold
+          timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window --fresh

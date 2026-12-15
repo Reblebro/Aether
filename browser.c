@@ -72,7 +72,7 @@ static void perf_mark(const char *event){if(perf_trace)fprintf(stderr,"AETHER_PE
 static gboolean perf_tick(gpointer unused){(void)unused;gint64 now=g_get_monotonic_time();double gap=(now-perf_last_tick)/1000.;perf_last_tick=now;if(gap>80.)fprintf(stderr,"AETHER_PERF main_gap ms=%.3f gap_ms=%.3f\n",(now-perf_origin)/1000.,gap);return G_SOURCE_CONTINUE;}
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 #ifndef TEST_GTK_ABI
 #define WORKER_CAPACITY FLEET_LIMIT
 static GtkWidget *worker_grid,*worker_button,*fleet_resume_button;
@@ -304,7 +304,7 @@ static gboolean perf_page_sample(gpointer unused){
  perf_eval_pending=TRUE;wk.evaluate(t->view,script,-1,"AetherPerformanceDiagnostics",NULL,NULL,perf_page_result,NULL);
  return G_SOURCE_CONTINUE;
 }
-static void load_changed(void *v,int event,gpointer data){(void)v;Tab *t=data;if(event==0){t->failed=0;t->navigation_serial++;}
+static void load_changed(void *v,int event,gpointer data){(void)v;Tab *t=data;if(event==0){t->failed=0;t->fleet_fresh_used=0;t->navigation_serial++;}
  if(active()==t){if(perf_trace&&event>=0&&event<=3){const char *stages[]={"load_started","load_redirected","load_committed","load_finished"};perf_mark(stages[event]);}connection_status(t);}
 }
 static gboolean decide_policy(void *v,void *decision,int type,gpointer data){
@@ -2016,23 +2016,31 @@ typedef struct {
  char *uri;
  unsigned nav,worker;
 } FleetTarget;
+typedef struct FleetBatch FleetBatch;
 typedef struct {
- FleetTarget target[FLEET_LIMIT];
- unsigned count,index,clicked,skipped,unknown,timer;
- GtkWidget *results;
+ FleetBatch *batch;
+ unsigned index,timer;
  GCancellable *cancel;
  void *world_script,*world_manager;
  void (*remove_script)(void*,void*),(*unref_script)(void*);
- char *body64;
  gboolean expired;
-} FleetBatch;
+} FleetSend;
+struct FleetBatch {
+ FleetTarget target[FLEET_LIMIT];
+ FleetSend work[FLEET_LIMIT];
+ unsigned count,next,active,finished,clicked,skipped,unknown,pump;
+ GtkWidget *results;
+ char *body64;
+};
 static FleetBatch *fleet_batch;
-static void fleet_next(FleetBatch *b);
-static void fleet_result(FleetBatch *b,const char *result){
- const unsigned row=b->target[b->index].worker;
- if(b->world_script){
-  b->remove_script(b->world_manager,b->world_script);b->unref_script(b->world_script);
-  g_object_unref(b->world_manager);b->world_script=b->world_manager=NULL;
+static gboolean fleet_pump(gpointer data);
+static void fleet_schedule(FleetBatch *b){if(!b->pump)b->pump=g_idle_add(fleet_pump,b);}
+static void fleet_result(FleetSend *send,const char *result){
+ FleetBatch *b=send->batch;
+ const unsigned row=b->target[send->index].worker;
+ if(send->world_script){
+  send->remove_script(send->world_manager,send->world_script);send->unref_script(send->world_script);
+  g_object_unref(send->world_manager);send->world_script=send->world_manager=NULL;
  }
  if(!strcmp(result,"send clicked"))b->clicked++;
  else if(!strcmp(result,"delivery unknown"))b->unknown++;
@@ -2044,15 +2052,15 @@ static void fleet_result(FleetBatch *b,const char *result){
   gtk_text_buffer_insert(buf,&end,line,-1);
  }
  g_free(line);
- b->index++;
- fleet_next(b);
+ b->finished++;b->active--;
+ fleet_schedule(b);
 }
 static gboolean fleet_expire(gpointer data){
- FleetBatch *b=data;b->timer=0;b->expired=TRUE;g_cancellable_cancel(b->cancel);return G_SOURCE_REMOVE;
+ FleetSend *send=data;send->timer=0;send->expired=TRUE;g_cancellable_cancel(send->cancel);return G_SOURCE_REMOVE;
 }
-static void fleet_clear_eval(FleetBatch *b){
- if(b->timer){g_source_remove(b->timer);b->timer=0;}
- g_clear_object(&b->cancel);
+static void fleet_clear_eval(FleetSend *send){
+ if(send->timer){g_source_remove(send->timer);send->timer=0;}
+ g_clear_object(&send->cancel);
 }
 static GtkWidget *fleet_target_view(FleetTarget *target){
  GObject *page=g_weak_ref_get(&target->page);if(!page)return NULL;
@@ -2060,7 +2068,7 @@ static GtkWidget *fleet_target_view(FleetTarget *target){
  GtkWidget *v=NULL;
  if(gtk_notebook_page_num(GTK_NOTEBOOK(notebook),GTK_WIDGET(page))>=0&&t&&t->view&&
     !t->failed&&!wk.loading(t->view)&&t->navigation_serial==target->nav&&
-    !g_strcmp0(wk.uri(t->view),target->uri))v=g_object_ref(t->view);
+    !g_strcmp0(wk.uri(t->view),target->uri)&&(!fleet_fresh_chat(target->uri)||!t->fleet_fresh_used))v=g_object_ref(t->view);
  g_object_unref(page);return v;
 }
 static const char *fleet_known_result(const char *s){
@@ -2077,50 +2085,64 @@ static char *fleet_script_result(GObject *view,GAsyncResult *result){
  g_clear_error(&error);if(value)g_object_unref(value);return out;
 }
 static void fleet_clicked(GObject *view,GAsyncResult *result,gpointer data){
- FleetBatch *b=data;char *s=fleet_script_result(view,result);
- const char *out=b->expired?"delivery unknown":fleet_known_result(s);
- fleet_clear_eval(b);g_free(s);fleet_result(b,out);
+ FleetSend *send=data;char *s=fleet_script_result(view,result);
+ const char *out=send->expired?"delivery unknown":fleet_known_result(s);
+ fleet_clear_eval(send);g_free(s);fleet_result(send,out);
 }
 static void fleet_staged(GObject *view,GAsyncResult *result,gpointer data);
-static gboolean fleet_install_world(FleetBatch *b,GtkWidget *view){
+static gboolean fleet_install_world(FleetSend *send,GtkWidget *view){
  void *(*manager)(void*)=NULL;
  void *(*create)(const char*,int,int,const char*,const char *const*,const char *const*)=NULL;
  void (*add)(void*,void*)=NULL;
  *(void**)(&manager)=dlsym(wk.handle,"webkit_web_view_get_user_content_manager");
  *(void**)(&create)=dlsym(wk.handle,"webkit_user_script_new_for_world");
  *(void**)(&add)=dlsym(wk.handle,"webkit_user_content_manager_add_script");
- *(void**)(&b->remove_script)=dlsym(wk.handle,"webkit_user_content_manager_remove_script");
- *(void**)(&b->unref_script)=dlsym(wk.handle,"webkit_user_script_unref");
- if(!manager||!create||!add||!b->remove_script||!b->unref_script)return FALSE;
+ *(void**)(&send->remove_script)=dlsym(wk.handle,"webkit_user_content_manager_remove_script");
+ *(void**)(&send->unref_script)=dlsym(wk.handle,"webkit_user_script_unref");
+ if(!manager||!create||!add||!send->remove_script||!send->unref_script)return FALSE;
  void *m=manager(view);if(!m)return FALSE;
- b->world_script=create("void 0;",1,0,"AetherFleetDispatch",NULL,NULL);
- if(!b->world_script)return FALSE;
- b->world_manager=g_object_ref(m);add(m,b->world_script);return TRUE;
+ send->world_script=create("void 0;",1,0,"AetherFleetDispatch",NULL,NULL);
+ if(!send->world_script)return FALSE;
+ send->world_manager=g_object_ref(m);add(m,send->world_script);return TRUE;
 }
-static void fleet_evaluate(FleetBatch *b,gboolean click){
- FleetTarget *t=&b->target[b->index];
+static void fleet_evaluate(FleetSend *send,gboolean click){
+ FleetBatch *b=send->batch;
+ FleetTarget *t=&b->target[send->index];
  GtkWidget *v=fleet_target_view(t);
- if(!v){fleet_result(b,"tab changed, closed, or loading");return;}
- if(!click&&!fleet_install_world(b,v)){g_object_unref(v);fleet_result(b,"isolated editor unavailable");return;}
+ if(!v){fleet_result(send,"tab changed, closed, or loading");return;}
+ if(!click&&!fleet_install_world(send,v)){g_object_unref(v);fleet_result(send,"isolated editor unavailable");return;}
  char *uri=g_base64_encode((const guchar*)t->uri,strlen(t->uri));
  char *js=g_strdup_printf(click?FLEET_CLICK_SCRIPT:FLEET_STAGE_SCRIPT,uri,b->body64,
      (long long)(g_get_real_time()/1000+4800));
  g_free(uri);
- b->expired=FALSE;b->cancel=g_cancellable_new();b->timer=g_timeout_add(5000,fleet_expire,b);
- wk.evaluate(v,js,-1,"AetherFleetDispatch",NULL,b->cancel,click?fleet_clicked:fleet_staged,b);
+ if(click&&fleet_fresh_chat(t->uri)){
+  GObject *page=g_weak_ref_get(&t->page);
+  if(page){Tab *owner=g_object_get_data(page,"tab");if(owner)owner->fleet_fresh_used=1;g_object_unref(page);}
+ }
+ send->expired=FALSE;send->cancel=g_cancellable_new();send->timer=g_timeout_add(5000,fleet_expire,send);
+ wk.evaluate(v,js,-1,"AetherFleetDispatch",NULL,send->cancel,click?fleet_clicked:fleet_staged,send);
  g_free(js);g_object_unref(v);
 }
 static gboolean fleet_do_click(gpointer data){fleet_evaluate(data,TRUE);return G_SOURCE_REMOVE;}
 static void fleet_staged(GObject *view,GAsyncResult *result,gpointer data){
- FleetBatch *b=data;char *s=fleet_script_result(view,result);
- gboolean staged=!b->expired&&!g_strcmp0(s,"staged");
- const char *out=b->expired?"delivery unknown":fleet_known_result(s);
- fleet_clear_eval(b);g_free(s);
- if(staged)g_timeout_add(250,fleet_do_click,b);
- else fleet_result(b,out);
+ FleetSend *send=data;char *s=fleet_script_result(view,result);
+ gboolean staged=!send->expired&&!g_strcmp0(s,"staged");
+ const char *out=send->expired?"delivery unknown":fleet_known_result(s);
+ fleet_clear_eval(send);g_free(s);
+ if(staged)g_timeout_add(250,fleet_do_click,send);
+ else fleet_result(send,out);
 }
-static void fleet_next(FleetBatch *b){
- if(b->index<b->count){fleet_evaluate(b,FALSE);return;}
+static gboolean fleet_pump(gpointer data){
+ FleetBatch *b=data;b->pump=0;
+ /* Three isolated views can prepare while others are waiting on their
+  * editor. Keep per-target timeouts and never retry an ambiguous click. */
+ while(b->active<3&&b->next<b->count){
+  unsigned i=b->next++;
+  FleetSend *send=&b->work[i];send->batch=b;send->index=i;b->active++;
+  fleet_evaluate(send,FALSE);
+ }
+ if(b->finished<b->count)return G_SOURCE_REMOVE;
+ if(b->pump)g_source_remove(b->pump);
  GtkWidget *dialog=b->results?gtk_widget_get_toplevel(b->results):NULL;
  char *s=g_strdup_printf("Fleet: %u send clicks, %u skipped, %u unknown. Check each chat for delivery.",
      b->clicked,b->skipped,b->unknown);
@@ -2128,16 +2150,25 @@ static void fleet_next(FleetBatch *b){
  if(dialog){gtk_window_set_title(GTK_WINDOW(dialog),s);gtk_dialog_set_response_sensitive(GTK_DIALOG(dialog),GTK_RESPONSE_CLOSE,TRUE);}
  g_free(s);
  for(unsigned i=0;i<b->count;++i){g_weak_ref_clear(&b->target[i].page);g_free(b->target[i].uri);}
- fleet_batch=NULL;g_free(b->body64);g_free(b);
+ fleet_batch=NULL;g_free(b->body64);g_free(b);return G_SOURCE_REMOVE;
 }
 static gboolean fleet_receipt_delete(GtkWidget *widget,GdkEvent *event,gpointer data){
  (void)widget;(void)event;(void)data;return fleet_batch!=NULL;
+}
+typedef struct{
+ GtkWidget *checks[FLEET_LIMIT];
+ gboolean fresh[FLEET_LIMIT];
+ unsigned count;
+} FleetChecks;
+static void fleet_only_fresh(GtkWidget *button,gpointer data){
+ (void)button;FleetChecks *rows=data;
+ for(unsigned i=0;i<rows->count;i++)gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(rows->checks[i]),rows->fresh[i]);
 }
 static void fleet_compose(GtkWidget *button,gpointer unused){
  (void)button;(void)unused;
  if(fleet_batch){say("Fleet is already dispatching.");return;}
  if(!worker_grid){say("Open Workers first. Fleet sends only to selected live ChatGPT conversations in the grid.");return;}
- FleetTarget targets[FLEET_LIMIT]={0};GtkWidget *checks[FLEET_LIMIT]={0};char ids[FLEET_LIMIT][37];
+ FleetTarget targets[FLEET_LIMIT]={0};FleetChecks rows={0};char ids[FLEET_LIMIT][37];
  unsigned count=0;
  GtkWidget *dialog=gtk_dialog_new_with_buttons("Fleet message",GTK_WINDOW(window),
      GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Cancel",GTK_RESPONSE_CANCEL,"Send selected",GTK_RESPONSE_ACCEPT,NULL);
@@ -2156,19 +2187,29 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  gtk_box_pack_start(GTK_BOX(content),targets_scroll,FALSE,FALSE,0);
  for(int i=0;i<WORKER_CAPACITY&&count<FLEET_LIMIT;++i){
   Tab *t=worker_tabs[i];if(!t||!t->view||t->failed||wk.loading(t->view))continue;
-  const char *uri=wk.uri(t->view);char id[37];if(!fleet_chat_id(uri,id))continue;
-  gboolean dup=FALSE;for(unsigned j=0;j<count;++j)if(!strcmp(ids[j],id))dup=TRUE;if(dup)continue;
-  memcpy(ids[count],id,sizeof id);
+  const char *uri=wk.uri(t->view);char id[37]={0};gboolean fresh=fleet_fresh_chat(uri);
+  if(fresh?t->fleet_fresh_used:!fleet_chat_id(uri,id))continue;
+  gboolean dup=FALSE;
+  if(!fresh)for(unsigned j=0;j<count;++j)if(!rows.fresh[j]&&!strcmp(ids[j],id))dup=TRUE;
+  if(dup)continue;
+  rows.fresh[count]=fresh;memcpy(ids[count],id,sizeof id);
   targets[count].uri=g_strdup(uri);targets[count].nav=t->navigation_serial;targets[count].worker=(unsigned)i+1;
   g_weak_ref_init(&targets[count].page,G_OBJECT(t->page));
   const char *title=gtk_label_get_text(GTK_LABEL(t->worker_title));
   char *short_title=g_utf8_substring(title,0,MIN(70,g_utf8_strlen(title,-1)));
-  char *label=g_strdup_printf("Worker %d: %s (%.8s)",i+1,short_title,id);g_free(short_title);
-  checks[count]=gtk_check_button_new_with_label(label);g_free(label);
-  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(checks[count]),TRUE);
-  gtk_box_pack_start(GTK_BOX(recipients),checks[count],FALSE,FALSE,0);++count;
+  char *label=fresh?g_strdup_printf("Worker %d: New chat",i+1):g_strdup_printf("Worker %d: %s (%.8s)",i+1,short_title,id);g_free(short_title);
+  rows.checks[count]=gtk_check_button_new_with_label(label);g_free(label);
+  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(rows.checks[count]),!fresh);
+  gtk_box_pack_start(GTK_BOX(recipients),rows.checks[count],FALSE,FALSE,0);++count;
  }
  if(!count){gtk_widget_destroy(dialog);say("No live ChatGPT conversation tabs in the Workers grid.");return;}
+ rows.count=count;
+ for(unsigned i=0;i<count;++i)if(rows.fresh[i]){
+  GtkWidget *only=gtk_button_new_with_label("Select only new chats");
+  gtk_widget_set_name(only,"fleet-select-fresh");
+  gtk_box_pack_start(GTK_BOX(content),only,FALSE,FALSE,0);
+  g_signal_connect(only,"clicked",G_CALLBACK(fleet_only_fresh),&rows);break;
+ }
  GtkWidget *edit=gtk_text_view_new();gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(edit),GTK_WRAP_WORD_CHAR);
  GtkWidget *scroll=gtk_scrolled_window_new(NULL,NULL);gtk_container_add(GTK_CONTAINER(scroll),edit);
  gtk_widget_set_size_request(scroll,-1,120);gtk_box_pack_start(GTK_BOX(content),scroll,TRUE,TRUE,0);
@@ -2178,12 +2219,12 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
   GtkTextBuffer *buf=gtk_text_view_get_buffer(GTK_TEXT_VIEW(edit));GtkTextIter begin,end;
   gtk_text_buffer_get_bounds(buf,&begin,&end);char *msg=gtk_text_buffer_get_text(buf,&begin,&end,FALSE);
   char *trimmed=g_strdup(msg);g_strstrip(trimmed);gboolean empty=!*trimmed;g_free(trimmed);unsigned selected=0;
-  for(unsigned i=0;i<count;++i)if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(checks[i])))++selected;
+  for(unsigned i=0;i<count;++i)if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(rows.checks[i])))++selected;
   if(empty||strlen(msg)>FLEET_MAX_BYTES||!selected){
    gtk_label_set_text(GTK_LABEL(tip),"Choose at least one chat and enter a message of up to " FLEET_MAX_BYTES_LABEL " (UTF-8).");g_free(msg);continue;
   }
   b=g_new0(FleetBatch,1);b->body64=g_base64_encode((const guchar*)msg,strlen(msg));g_free(msg);
-  for(unsigned i=0;i<count;++i)if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(checks[i]))){
+  for(unsigned i=0;i<count;++i)if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(rows.checks[i]))){
    GObject *page=g_weak_ref_get(&targets[i].page);
    FleetTarget *dst=&b->target[b->count++];g_weak_ref_init(&dst->page,page);
    if(page)g_object_unref(page);
@@ -2208,7 +2249,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  g_signal_connect_swapped(receipt,"response",G_CALLBACK(gtk_widget_destroy),receipt);
  g_signal_connect(receipt,"delete-event",G_CALLBACK(fleet_receipt_delete),NULL);
  gtk_widget_show_all(receipt);
- fleet_next(b);
+ fleet_schedule(b);
 }
 static void worker_toggle(GtkWidget *w,gpointer data){
  (void)w;(void)data;

@@ -8,7 +8,7 @@
 #include <assert.h>
 
 static gint64 started,grid_started,opened,send_started;
-static int phase,passed,cold;
+static int phase,passed,cold,fresh;
 static unsigned starts;
 static gint64 resume_started;
 static char *prompt;
@@ -35,6 +35,14 @@ static gboolean type_and_send(gpointer unused){
  if(!compose)return G_SOURCE_CONTINUE;
  GtkWidget *edit=find_widget(compose,NULL,GTK_TYPE_TEXT_VIEW);assert(edit&&gtk_widget_get_mapped(edit));
  opened=g_get_monotonic_time();
+ if(fresh){
+  GtkWidget *selector=find_widget(compose,"fleet-select-fresh",GTK_TYPE_BUTTON);
+  assert(selector&&gtk_widget_is_sensitive(selector));
+  GtkWidget *first=find_widget(compose,NULL,GTK_TYPE_CHECK_BUTTON);
+  assert(first&&!gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(first)));
+  gtk_button_clicked(GTK_BUTTON(selector));
+  assert(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(first)));
+ }
  gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(edit)),prompt,-1);
  send_started=g_get_monotonic_time();
  GtkWidget *send=gtk_dialog_get_widget_for_response(GTK_DIALOG(compose),GTK_RESPONSE_ACCEPT);
@@ -42,7 +50,7 @@ static gboolean type_and_send(gpointer unused){
  return G_SOURCE_REMOVE;
 }
 static void fixture_load(void *view,const char *url){
- assert(fleet_chat_id(url,(char[37]){0}));
+ assert(fleet_fresh_chat(url)||fleet_chat_id(url,(char[37]){0}));
  starts++;
  char *encoded=g_base64_encode((const guchar*)prompt,strlen(prompt));
  char *html=g_strdup_printf(
@@ -65,7 +73,7 @@ static gboolean measure(gpointer unused){
   for(unsigned i=0;i<WORKER_CAPACITY;++i){
    Tab *t=i?new_tab(NULL,0):active();
    assert(t);
-   char *url=g_strdup_printf("https://chatgpt.com/c/e9f32000-dcdf-4d0d-aca7-e4d5c56021e%x",i);
+   char *url=fresh?g_strdup("https://chatgpt.com/"):g_strdup_printf("https://chatgpt.com/c/e9f32000-dcdf-4d0d-aca7-e4d5c56021e%x",i);
    if(cold){
     g_strlcpy(t->url,url,sizeof t->url);t->dormant=1;
    }else{assert(wake(t));fixture_load(t->view,url);}
@@ -115,7 +123,8 @@ static gboolean measure(gpointer unused){
  assert(receipt);
  for(int i=0;i<WORKER_CAPACITY;++i)
   if(g_strcmp0(wk.title(worker_tabs[i]->view),"Started"))return G_SOURCE_CONTINUE;
- printf("FLEET_WINDOW send_12_to_fixture_work_started_ms=%.1f bytes=%zu\n",(now-send_started)/1000.,strlen(prompt));
+ if(fresh)for(int i=0;i<WORKER_CAPACITY;++i)assert(worker_tabs[i]->fleet_fresh_used);
+ printf("FLEET_WINDOW send_12_to_fixture_work_started_ms=%.1f bytes=%zu fresh=%d\n",(now-send_started)/1000.,strlen(prompt),fresh);
  assert(now-send_started<12*G_USEC_PER_SEC);
  assert(opened-grid_started<3*G_USEC_PER_SEC);
  g_signal_emit_by_name(receipt,"response",GTK_RESPONSE_CLOSE);
@@ -123,6 +132,7 @@ static gboolean measure(gpointer unused){
 }
 int main(int argc,char **argv){
  cold=argc==2&&!strcmp(argv[1],"--cold");
+ fresh=argc==2&&!strcmp(argv[1],"--fresh");
  setvbuf(stdout,NULL,_IOLBF,0);
  char *args[]={"aether-fleet-window-test","--private",NULL};
  GString *p=g_string_new("Continue the work.\n");

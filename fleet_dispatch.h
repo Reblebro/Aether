@@ -6,6 +6,7 @@
 #define FLEET_LIMIT 12
 #define FLEET_MAX_BYTES_LABEL "48 KiB"
 #define FLEET_MAX_BYTES (48u * 1024u)
+static inline int fleet_fresh_chat(const char *url){return url&&!strcmp(url,"https://chatgpt.com/");}
 /* Only existing conversations on the real origin. Canonicalize project and
  * direct links by conversation UUID to avoid dispatching twice to one chat. */
 static inline int fleet_chat_id(const char *url,char out[37]){
