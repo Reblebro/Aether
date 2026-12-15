@@ -52,6 +52,31 @@ def snapshot(root):
     return result
 
 
+def measure_pss(rows):
+    """One post-CPU-window sample; opt out of sums if a process denies access."""
+    total = {"tree": [0, 0, 0], "web": [0, 0, 0]}
+    for (pid, birth), p in rows.items():
+        groups = ["tree", "web"] if p.name.startswith("WebKitWebProc") else ["tree"]
+        for group in groups:
+            total[group][2] += 1
+        try:
+            mem = Path(f"/proc/{pid}/smaps_rollup").read_text()
+            current = parse_stat(Path(f"/proc/{pid}/stat").read_text(errors="replace"))
+            if current.birth != birth:
+                continue
+            value = int(next(line for line in mem.splitlines()
+                             if line.startswith("Pss:")).split()[1])
+        except (OSError, ValueError, IndexError, StopIteration):
+            continue
+        for group in groups:
+            total[group][0] += value
+            total[group][1] += 1
+    def portable(group):
+        kib, readable, count = total[group]
+        return f"{kib/1024:.1f}" if count and count == readable else "unavailable"
+    return (portable("tree"), portable("web"), total["tree"][1:], total["web"][1:])
+
+
 def measure(exe, mode):
     opts = {"one": ["full", "one"], "six": ["full"], "lite": ["lite"]}
     events = Queue()
@@ -67,6 +92,7 @@ def measure(exe, mode):
         deadline = time.monotonic() + 25
         begin = None
         samples = []
+        pss = None
         try:
             end_of_output = False
             while not end_of_output:
@@ -75,6 +101,8 @@ def measure(exe, mode):
                     raise TimeoutError(f"{mode} fixture exceeded 25 seconds")
                 if begin is not None and 0.3 <= now - begin <= 0.3 + WINDOW_SECONDS:
                     samples.append((now, snapshot(child.pid)))
+                if begin is not None and now - begin > 0.3 + WINDOW_SECONDS and pss is None:
+                    pss = measure_pss(snapshot(child.pid))
                 # Read arrivals without relying on TextIO/select buffering.
                 try:
                     while True:
@@ -84,7 +112,7 @@ def measure(exe, mode):
                             break
                         if line.startswith("RESOURCE_WINDOW_BEGIN"):
                             begin = time.monotonic()
-                        if line.startswith(("GRID_PACING", "LITE_VISIBILITY")):
+                        if line.startswith(("GRID_PACING", "LITE_VISIBILITY", "HIDDEN_CALLBACKS")):
                             print(line.rstrip(), flush=True)
                 except Empty:
                     pass
@@ -123,6 +151,11 @@ def measure(exe, mode):
           f"{samples[-1][0]-samples[0][0]:.2f} tree_cpu_pct={tree[0]:.1f} "
           f"tree_rss_mib={tree[1]:.1f} web_cpu_pct={web[0]:.1f} "
           f"web_rss_mib={web[1]:.1f} web_processes={web[2]:g}", flush=True)
+    if pss is None:
+        pss = ("unavailable", "unavailable", [0, 0], [0, 0])
+    print(f"FLEET_PSS mode={mode} tree_pss_mib={pss[0]} web_pss_mib={pss[1]} "
+          f"tree_readable={pss[2][0]}/{pss[2][1]} web_readable={pss[3][0]}/{pss[3][1]}",
+          flush=True)
     return tree[:2] + web
 
 

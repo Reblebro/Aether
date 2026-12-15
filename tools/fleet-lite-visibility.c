@@ -32,6 +32,11 @@ static void arrived(GObject *view,GAsyncResult *result,gpointer p){
  if(s){g_free(rows[index]);rows[index]=s;}
  pending--;
 }
+static const char hidden_arm[]=
+ "(()=>{self.hiddenFrames=0;self.hiddenTimers=0;const frame=()=>{self.hiddenFrames++;requestAnimationFrame(frame)};"
+ "requestAnimationFrame(frame);self.hiddenTimer=setInterval(()=>self.hiddenTimers++,100);return String(document.hidden)})()";
+static const char hidden_read[]=
+ "(()=>{clearInterval(self.hiddenTimer);return [document.hidden,self.hiddenFrames,self.hiddenTimers].join(' ')})()";
 static const char arm[]=
  "(()=>{if(self.pace)return 'armed';const box=document.querySelector('main');"
  "let points=[],prev=0,start=0,updates=0,hidden=0;const end=()=>{const x=points.sort((a,b)=>a-b);"
@@ -70,24 +75,29 @@ static gboolean tick(gpointer ignored){
    Tab *t=g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i)),"tab");
    used[i]=gtk_widget_get_mapped(t->view);
    visible_count+=used[i];pending++;
-   wk.evaluate(t->view,used[i]?arm:"String(document.hidden)",-1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(i));
+   wk.evaluate(t->view,used[i]?arm:hidden_arm,-1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(i));
   }
   assert(visible_count==(lite?1:panes));
   run_started=g_get_monotonic_time();puts("RESOURCE_WINDOW_BEGIN");phase=3;return G_SOURCE_CONTINUE;
  }
  if(pending||g_get_monotonic_time()-run_started<4*G_USEC_PER_SEC)return G_SOURCE_CONTINUE;
  if(phase==3){
-  for(unsigned i=0;i<panes;i++)if(used[i]){
+  for(unsigned i=0;i<panes;i++){
    Tab *t=g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i)),"tab");
-   assert(rows[i]&&!strcmp(rows[i],"armed"));
+   assert(rows[i]&&!strcmp(rows[i],used[i]?"armed":"true"));
    pending++;
-   wk.evaluate(t->view,"String(self.paceResult||'unfinished')",-1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(i));
+   wk.evaluate(t->view,used[i]?"String(self.paceResult||'unfinished')":hidden_read,-1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(i));
   }
   phase=4;return G_SOURCE_CONTINUE;
  }
  for(unsigned i=0;i<panes;i++){
   assert(rows[i]);
-  if(!used[i]){assert(!strcmp(rows[i],"true"));g_free(rows[i]);continue;}
+  if(!used[i]){
+   unsigned frames,timers;
+   assert(sscanf(rows[i],"true %u %u",&frames,&timers)==2);
+   printf("HIDDEN_CALLBACKS slot=%u frames=%u interval_ticks=%u\n",i+1,frames,timers);
+   g_free(rows[i]);continue;
+  }
   int frames,updates,hidden,w,h;double p95;
   if(sscanf(rows[i],"%d %lf %d %d %d %d",&frames,&p95,&updates,&hidden,&w,&h)!=6){fprintf(stderr,"Pacing sample not ready for %u: %s\n",i,rows[i]);gtk_main_quit();return G_SOURCE_REMOVE;}
   assert(frames>20&&updates>=110&&!hidden&&w>=180&&h>=110);
