@@ -23,14 +23,17 @@
 "const excluded='[data-message-author-role],form,[contenteditable],[hidden],[aria-hidden=true]';" \
 "const notice=e=>!e.closest(excluded)&&!e.querySelector('[data-message-author-role],textarea,[contenteditable]')&&" \
 "marker.test(normalized(e))&&e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible';" \
-"const candidates=root.querySelectorAll('[role=alert],[role=status],[data-testid*=error],button,[role=button],p,span');" \
-"for(let i=candidates.length-1;i>=0&&i>=candidates.length-160;i--){const n=candidates[i];" \
-"if(n.closest(excluded))continue;" \
-"if(notice(n))return true;" \
-"if(!n.matches('button,[role=button]')||!/^Retry$|^Try again$/i.test(normalized(n)))continue;" \
+"const candidate='[role=alert],[role=status],[data-testid*=error],button,[role=button],p,span';" \
+"const reverse=(start,next)=>{let n=start;while(n&&!n.matches(excluded)&&n.lastElementChild)n=n.lastElementChild;return n||next;};" \
+"let n=reverse(root.lastElementChild,null),checked=0;" \
+"for(let visited=0;n&&n!==root&&visited<1200&&checked<160;visited++){" \
+"if(!n.matches(excluded)&&n.matches(candidate)){" \
+"checked++;if(notice(n))return true;" \
+"if(n.matches('button,[role=button]')&&/^(Retry|Try again)$/i.test(normalized(n))){" \
 "for(let p=n.parentElement,depth=0;p&&p!==root&&depth<3;depth++,p=p.parentElement){" \
 "if(p.childElementCount>5||p.querySelector('[data-message-author-role],textarea,[contenteditable]'))break;" \
-"if(notice(p))return true;}}" \
+"if(notice(p))return true;}}}" \
+"n=reverse(n.previousElementSibling,n.parentElement);}" \
 "return false;};"
 /* Read the latest reply's completion controls; never return message text. */
 #define FLEET_STATUS_SCRIPT "(()=>{const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));" \

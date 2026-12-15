@@ -147,6 +147,14 @@ static void delivery_banners(void){
  check(v,click,world,"delivery timeout already shown");
  check(v,"document.querySelector('output').textContent",NULL,"1");
  puts("PASS timeout after click distinguished from delivery; preexisting error blocks staging and click; no retry; quoted or hidden text ignored");
+ check(v,"document.querySelector('#notice').innerHTML='<p>Message delivery timed out. Please try again.</p>';"
+     "const big=document.createElement('div');big.dataset.messageAuthorRole='assistant';"
+     "big.innerHTML='<span>historical message text</span>'.repeat(20000);"
+     "document.querySelector('#notice').after(big); 'ok'",NULL,"ok");
+ check(v,status,NULL,"delivery-timeout");
+ check(v,stage,world,"delivery timeout already shown");
+ check(v,"document.querySelector('output').textContent",NULL,"1");
+ puts("PASS recent notice detected with 20,000 transcript elements present");
  g_free(uri64);g_free(stage);g_free(click);g_free(status);
  webkit_user_content_manager_remove_script(m,ws);webkit_user_script_unref(ws);
  gtk_widget_destroy(win);g_object_unref(ctx);

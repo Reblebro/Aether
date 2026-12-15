@@ -1,7 +1,7 @@
 name: Aether Linux fleet composer
 on:
   push:
-    branches: [john/aether-fleet-submit-control, john/aether-fleet-fresh-roster, john/fleet-paced-delivery, john/omnilink-integrated, john/fleet-delivery-diagnosis]
+    branches: [john/aether-fleet-submit-control, john/aether-fleet-fresh-roster, john/fleet-paced-delivery, john/omnilink-integrated, john/fleet-delivery-diagnosis, john/fleet-long-chat]
   workflow_dispatch:
 permissions:
   contents: read
