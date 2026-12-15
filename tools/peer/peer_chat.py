@@ -116,7 +116,7 @@ class Session:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--transport", type=Path, required=True, help="Local OmniLink Python script")
+    parser.add_argument("--transport", type=Path, default=Path(__file__).with_name("omnilink.py"), help="Local OmniLink Python script")
     args = parser.parse_args()
     transport = args.transport.resolve()
     if not transport.is_file():
@@ -198,6 +198,12 @@ def main():
         field.focus_set()
         field.selection_range(0, "end")
 
+    def copy_game_folder():
+        if session and session.status() == "connected":
+            root.clipboard_clear()
+            root.clipboard_append(str(session.path))
+            status.set("Copied the local game folder. Open it with !Scale’s peer lab.")
+
     def send(_event=None):
         if not session:
             return
@@ -227,6 +233,7 @@ def main():
                 status.set("Could not read session status.")
         last = (session, state)
         send_button.state(["!disabled"] if state == "connected" else ["disabled"])
+        game_folder.state(["!disabled"] if state == "connected" else ["disabled"])
         root.after(150, poll)
 
     ttk.Button(forms, text="Host", command=lambda: start("host")).pack(side="left")
@@ -235,6 +242,8 @@ def main():
     send_button.pack(side="right")
     show = ttk.Button(controls, text="Show private invite", command=show_invite)
     show.pack(side="left")
+    game_folder = ttk.Button(controls, text="Copy !Scale game folder", command=copy_game_folder)
+    game_folder.pack(side="left")
     ttk.Button(controls, text="Disconnect", command=close_session).pack(side="left")
     compose.bind("<Return>", send)
     root.protocol("WM_DELETE_WINDOW", lambda: (close_session(), root.destroy()))
