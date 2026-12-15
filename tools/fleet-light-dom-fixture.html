@@ -1,0 +1,52 @@
+<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'"><main></main><pre id=result></pre>
+<script>
+const macro=__FLEET_STATUS_SOURCE__;
+const href='https://chatgpt.com/c/01234567-89ab-4cde-8f01-234567890abc';
+const key='aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const probe=new Function('location','document','return '+macro.replace('%s',btoa(href)));
+const loc={origin:'https://chatgpt.com',href};
+const wrong={origin:'https://chatgpt.com',href:href+'?other=1'};
+const main=document.querySelector('main');
+addEventListener('load',()=>{
+const results=[];
+for(const pairs of [25,250,1000]){
+const times=[];
+let unknown=0, checks=0, count={};
+for(let block=0;block<4;block++){
+const fragment=document.createDocumentFragment();
+for(let i=0;i<pairs;i++){
+ const turn=document.createElement('section');
+ turn.dataset.testid='conversation-turn-'+i;
+ turn.innerHTML='<article data-message-author-role="user" data-message-id="'+key+'"><p>Synthetic prompt</p></article><article data-message-author-role="assistant"><p>Synthetic reply</p></article><button>Helpful</button><button data-testid="copy-turn-action-button">Copy</button><button>Menu</button>';
+ fragment.append(turn);
+}
+main.replaceChildren(fragment);
+for(const state of ['finished','working','limited','unknown']){
+const marker=document.createElement(state==='working'?'button':'div');
+if(state==='working') marker.dataset.testid='stop-button';
+if(state==='limited'){
+ marker.setAttribute('role','alert');
+ marker.textContent='A temporary limit is preventing this chat from loading. Try again later.';
+}
+if(state==='unknown') main.lastElementChild.querySelector('[data-testid=copy-turn-action-button]').disabled=true;
+main.append(marker);
+const want=state==='finished'?'finished '+key:state;
+for(let j=0;j<60;j++){
+ const start=performance.now();
+ const actual=probe(loc,document);
+ const elapsed=performance.now()-start;
+ if(actual!==want)throw Error(state+': '+actual);
+ if(j>=10)times.push(elapsed);
+ count[state]=(count[state]||0)+1;
+}
+marker.remove();
+}
+}
+if(probe(wrong,document)!=='unknown')throw Error('guard');
+times.sort((a,b)=>a-b);
+const q=p=>times[Math.ceil(p*times.length)-1];
+results.push({pairs,turn_buttons:pairs*3,probes:times.length,p50_ms:q(.5),p95_ms:q(.95),p99_ms:q(.99),max_ms:q(1),counts:count});
+}
+document.querySelector('#result').textContent=JSON.stringify(results);
+});
+</script>

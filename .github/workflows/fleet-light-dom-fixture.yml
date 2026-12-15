@@ -1,0 +1,24 @@
+name: Offline Fleet light DOM cost
+on:
+  push:
+    branches: ['john/aether-fleet-light-dom-cost']
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth
+      - name: Measure status selector execution on local WebKit documents
+        run: |
+          set -eo pipefail
+          node tools/test-fleet-status.js
+          node tools/render-fleet-light-dom-fixture.js > /tmp/fleet-light-dom.html
+          cc -O2 -Wall -Wextra -Werror tools/fleet-light-dom-fixture.c -o /tmp/fleet-light-dom $(pkg-config --cflags --libs webkit2gtk-4.1)
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          xvfb-run -a bash -c 'for run in 1 2 3; do timeout 20s /tmp/fleet-light-dom /tmp/fleet-light-dom.html || exit; done' | tee /tmp/fleet-light-results
+          python3 -c 'import json; r=[json.loads(x) for x in open("/tmp/fleet-light-results")]; assert len(r)==3; assert all([x["pairs"] for x in run]==[25,250,1000] for run in r); assert all(x["probes"]==800 and all(n==240 for n in x["counts"].values()) for run in r for x in run)'
