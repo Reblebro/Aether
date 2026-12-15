@@ -1269,7 +1269,9 @@ static void editor_search(GtkWidget *w,gpointer data){
 static void editor_simple_refresh(SettingsEditor *e){
  gboolean simple=settings_state.prefs[P_SIMPLE];
  setting_visible(e->show_advanced,simple);
- setting_visible(e->studio_preview,!simple||gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(e->show_advanced)));
+ int cat=e->category;
+ gboolean has_preview=cat==CAT_WHOLE||cat==CAT_THEME||(cat>=CAT_TABS&&cat<=CAT_START)||cat==CAT_LAYOUT||cat==CAT_SCENE;
+ setting_visible(e->studio_preview,has_preview&&(!simple||gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(e->show_advanced))));
  editor_search(NULL,e);
 }
 static void editor_show_advanced(GtkWidget *w,gpointer data){(void)w;editor_simple_refresh(data);}
@@ -1295,7 +1297,6 @@ static void editor_select(GtkListBox *list,GtkListBoxRow *row,gpointer data){
  int cat=GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row),"index"));e->category=cat;e->selected=-1;
  if(e->studio_title){gtk_label_set_text(GTK_LABEL(e->studio_title),g_object_get_data(G_OBJECT(row),"name"));gtk_label_set_text(GTK_LABEL(e->studio_subtitle),studio_group(cat));}
  if(e->studio_scroll){GtkAdjustment *adjustment=gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(e->studio_scroll));gtk_adjustment_set_value(adjustment,0);}
- if(e->studio_preview)setting_visible(e->studio_preview,cat==CAT_WHOLE||cat==CAT_THEME||(cat>=CAT_TABS&&cat<=CAT_START)||cat==CAT_LAYOUT||cat==CAT_SCENE);
  if(cat>=CAT_TABS&&cat<=CAT_START){
   e->busy=1;gtk_combo_box_text_remove_all(GTK_COMBO_BOX_TEXT(e->elements));
   for(int i=0;i<E_COUNT;i++)if(categories[i]==cat){
