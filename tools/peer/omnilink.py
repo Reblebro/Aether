@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OmniLink v1: one invited LAN peer, authenticated direct TLS, no discovery."""
+"""OmniLink v1: one invited peer, authenticated direct TLS, no discovery or relay."""
 import argparse
 import base64
 import hashlib
@@ -24,6 +24,11 @@ MAX_INVITE = 512
 MAX_CHAT = 1000
 LAN = tuple(map(ipaddress.ip_network, ('10.0.0.0/8', '172.16.0.0/12',
                                        '192.168.0.0/16', '127.0.0.0/8')))
+ROUTED = tuple(map(ipaddress.ip_network, ('100.64.0.0/10', 'fd7a:115c:a1e0::/48',
+                                          '2000::/3')))
+# These special ranges must not be used to target local/synthetic endpoints.
+NO_ROUTED = tuple(map(ipaddress.ip_network, ('2001:db8::/32', '2001::/23',
+                                             '2002::/16', '3fff::/20')))
 HEX64 = re.compile(r'[0-9a-f]{64}')
 SCALE = re.compile(rb'SCALE1 ([1-9][0-9]{0,19}) (-?[0-9]{1,6}) (-?[0-9]{1,6}) ([0-3])\n')
 
@@ -35,18 +40,28 @@ def lan_ip(value):
     return str(ip)
 
 
+def routed_ip(value):
+    if '%' in value:
+        raise ValueError('Scoped addresses are not accepted.')
+    ip = ipaddress.ip_address(value)
+    if (any(ip in net for net in ROUTED) and not any(ip in net for net in NO_ROUTED)
+            and (ip.is_global or ip in ROUTED[0] or ip in ROUTED[1])):
+        return str(ip)
+    raise ValueError('Choose a global IPv6 address or a supported private mesh address.')
+
+
 def pack(obj):
     return json.dumps(obj, separators=(',', ':'), ensure_ascii=False).encode('utf-8') + b'\n'
 
 
-def encode_invite(ip, port, cert, token):
+def encode_invite(ip, port, cert, token, network='lan'):
     d = {'ip': ip, 'port': port, 'cert': cert, 'token': token}
-    return 'omni1.' + base64.urlsafe_b64encode(pack(d)).decode().rstrip('=')
+    return ('omni2.' if network == 'routed' else 'omni1.') + base64.urlsafe_b64encode(pack(d)).decode().rstrip('=')
 
 
 def decode_invite(value):
     value = value.strip()
-    if not re.fullmatch(r'omni1\.[A-Za-z0-9_-]{20,500}', value) or len(value) > MAX_INVITE:
+    if not re.fullmatch(r'omni[12]\.[A-Za-z0-9_-]{20,500}', value) or len(value) > MAX_INVITE:
         raise ValueError('Invalid OmniLink invite.')
     b = value[6:]
     d = json.loads(base64.b64decode(b + '=' * (-len(b) % 4), altchars=b'-_', validate=True))
@@ -57,7 +72,7 @@ def decode_invite(value):
     for field in ('cert', 'token'):
         if not isinstance(d[field], str) or not HEX64.fullmatch(d[field]):
             raise ValueError('Invalid invite key.')
-    d['ip'] = lan_ip(d['ip'])
+    d['ip'] = (routed_ip if value.startswith('omni2.') else lan_ip)(d['ip'])
     return d
 
 
@@ -161,16 +176,20 @@ class Link:
 
 
 def accept_peer(args, directory):
-    ip = lan_ip(args.ip)
+    validator = routed_ip if args.network == 'routed' else lan_ip
+    ip = validator(args.ip)
+    family = socket.AF_INET6 if ':' in ip else socket.AF_INET
     context, fingerprint = cert_context(directory)
     code = secrets.token_hex(32)
-    with socket.socket() as listener:
+    with socket.socket(family, socket.SOCK_STREAM) as listener:
+        if family == socket.AF_INET6:
+            listener.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
         listener.bind((ip, args.port))
         listener.listen(2)
         listener.settimeout(.5)
         atomic(directory / 'invite.txt',
-               (encode_invite(ip, listener.getsockname()[1], fingerprint, code) + '\n').encode())
-        update_status(directory, 'waiting', 'Waiting for one invited LAN peer.')
+               (encode_invite(ip, listener.getsockname()[1], fingerprint, code, args.network) + '\n').encode())
+        update_status(directory, 'waiting', 'Waiting for one invited peer.')
         end = time.monotonic() + 180
         while time.monotonic() < end:
             try:
@@ -179,8 +198,8 @@ def accept_peer(args, directory):
                 continue
             wrapped = None
             try:
-                lan_ip(address[0])
-                raw.settimeout(3)
+                validator(address[0])
+                raw.settimeout(1.5)
                 wrapped = context.wrap_socket(raw, server_side=True)
                 link = Link(wrapped)
                 hello = link.receive(2.5)
@@ -237,7 +256,7 @@ def exchange(link, directory):
     quota_since, quota = last_peer, 0
     transcript_bytes = 0
     with (directory / 'chat.out').open('rb') as outbound, (directory / 'chat.in').open('ab', buffering=0) as inbound:
-        update_status(directory, 'connected', 'One private LAN peer connected.')
+        update_status(directory, 'connected', 'One peer connected over direct TLS.')
         while True:
             now = time.monotonic()
             if now - last_peer > 12:
@@ -313,7 +332,8 @@ def main():
     host, join = sub.add_parser('host'), sub.add_parser('join')
     for parser in (host, join):
         parser.add_argument('--session-dir', type=Path, required=True)
-    host.add_argument('--ip', required=True, help='Your private IPv4 LAN address; no automatic discovery.')
+    host.add_argument('--ip', required=True, help='Your private LAN IPv4, global IPv6, or private mesh address.')
+    host.add_argument('--network', choices=('lan', 'routed'), default='lan')
     host.add_argument('--port', default=0, type=int, choices=range(65536), metavar='0-65535')
     sources = join.add_mutually_exclusive_group(required=True)
     sources.add_argument('--invite-file', type=Path)
@@ -339,7 +359,7 @@ def main():
         update_status(directory, 'closed', 'Peer disconnected.')
     except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
         # Parse errors can contain untrusted strings. Never surface raw peer data.
-        detail = ('Session ended or could not connect. Check the invite, LAN address, '
+        detail = ('Session ended or could not connect. Check the invite, reachability, '
                   'local firewall, and OpenSSL availability on the host.')
         update_status(directory, 'error', detail)
         print(detail, file=sys.stderr)

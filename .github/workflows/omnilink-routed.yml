@@ -1,0 +1,13 @@
+name: OmniLink Linux routed peers
+on:
+  push:
+    branches: ['john/omnilink-routed', 'john/omnilink-integrated']
+  workflow_dispatch:
+jobs:
+  routed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tools/peer -p 'test_*.py' -v
+      - run: bash tools/peer/test_routed_namespaces.sh
