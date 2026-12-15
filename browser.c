@@ -2452,6 +2452,26 @@ static void fleet_only_fresh(GtkWidget *button,gpointer data){
 static gboolean fleet_pending_chat(Tab *t,const char *uri){
  return t&&t->view&&t->fleet_fresh_used&&fleet_fresh_chat(uri);
 }
+#ifdef __linux__
+static void open_peer_companion(GtkWidget *widget,gpointer unused){
+ (void)widget;(void)unused;
+ GError *error=NULL;
+ g_autofree char *exe=g_file_read_link("/proc/self/exe",&error);
+ g_clear_error(&error);
+ if(!exe){say("Could not find the installed Aether companion.");return;}
+ g_autofree char *folder=g_path_get_dirname(exe);
+ g_autofree char *ui=g_build_filename(folder,"peer","peer_chat.py",NULL);
+ g_autofree char *transport=g_build_filename(folder,"peer","omnilink.py",NULL);
+ if(!g_file_test(ui,G_FILE_TEST_IS_REGULAR)||!g_file_test(transport,G_FILE_TEST_IS_REGULAR)){
+  say("Peer Chat is not installed beside this Aether build.");return;
+ }
+ char *argv[]={"/usr/bin/python3",ui,"--transport",transport,NULL};
+ if(!g_spawn_async(NULL,argv,NULL,0,NULL,NULL,NULL,&error)){
+  g_clear_error(&error);say("Could not open Peer Chat.");return;
+ }
+ say("Opened Peer Chat. No connection starts until you choose Host or Join.");
+}
+#endif
 static void fleet_compose(GtkWidget *button,gpointer unused){
  (void)button;(void)unused;
  if(fleet_batch){say("Fleet is already dispatching.");return;}
@@ -3498,6 +3518,11 @@ static gboolean ui_test(gpointer d){(void)d;
   assert(gtk_style_context_has_class(style,"fleet-control")&&border.left==1);
  }
  puts("PASS Studio-style Fleet actions use theme borders without changing remote pages");
+#ifdef __linux__
+ GtkWidget *peer_entry=test_named_widget(window,"aether-open-peers");
+ assert(GTK_IS_BUTTON(peer_entry));
+ if(g_getenv("AETHER_OFFLINE_TEST_PEER_ENTRY"))gtk_button_clicked(GTK_BUTTON(peer_entry));
+#endif
  assert(GTK_IS_MENU_BUTTON(worker_status_menu)&&gtk_menu_button_get_popover(GTK_MENU_BUTTON(worker_status_menu)));
  if(worker_lights_enabled){
   assert(gtk_widget_get_visible(worker_status_menu)&&test_named_widget(window,"worker-refresh-button"));
@@ -3745,6 +3770,14 @@ int main(int argc,char **argv){
  if(!private_mode){gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),NULL);gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(header),FALSE);}
  resize_attach(header);
  GtkWidget *customize=gtk_button_new_with_label("⚙");gtk_widget_set_name(customize,"settings-button");gtk_widget_set_tooltip_text(customize,"Aether Settings (Ctrl+Shift+S)");g_signal_connect(customize,"clicked",G_CALLBACK(chrome_edit),NULL);gtk_header_bar_pack_start(GTK_HEADER_BAR(header),customize);
+ #ifdef __linux__
+ GtkWidget *peers=gtk_button_new_with_label("Peers");
+ gtk_widget_set_name(peers,"aether-open-peers");
+ gtk_widget_set_tooltip_text(peers,"Open private Peer Chat (does not connect automatically)");
+ gtk_style_context_add_class(gtk_widget_get_style_context(peers),"fleet-control");
+ g_signal_connect(peers,"clicked",G_CALLBACK(open_peer_companion),NULL);
+ gtk_header_bar_pack_start(GTK_HEADER_BAR(header),peers);
+ #endif
  gtk_widget_show_all(tools);
  chrome_load(state_dir);memcpy(browser_prefs,settings_state.prefs,sizeof browser_prefs);g_strlcpy(preferred_download_dir,settings_state.download_dir,sizeof preferred_download_dir);gtk_window_set_default_size(GTK_WINDOW(window),browser_prefs[P_WINDOW_W],browser_prefs[P_WINDOW_H]);committed_autosave=settings_state.autosave;committed_save_delay=settings_state.save_delay;chrome_apply(chrome_layout);
  ResizeRule *saved_window_size=resize_rule(&settings_state,"browser-window",FALSE);

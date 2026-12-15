@@ -32,6 +32,8 @@ trap - EXIT
 install -m 0644 "$src/assets/aether-fleet.png" "$slot/aether-fleet.png"
 install -m 0644 "$src/tools/fleet-pop-trace.py" "$slot/fleet-pop-trace.py"
 install -m 0644 "$src/tools/fleet-rolling.py" "$slot/fleet-rolling.py"
+install -d -m 700 "$slot/peer"
+install -m 600 "$src/tools/peer/peer_chat.py" "$src/tools/peer/omnilink.py" "$slot/peer/"
 launcher="$(mktemp "$HOME/.local/bin/.aether-fleet.XXXXXX")"
 trap 'rm -f -- "$launcher"' EXIT
 printf '#!/usr/bin/env bash\nexec python3 %q %q %q "$@"\n' "$slot/fleet-rolling.py" "$slot/aether" "$commit" > "$launcher"

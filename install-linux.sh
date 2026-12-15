@@ -25,6 +25,8 @@ trap 'rm -f -- "$tmp"' EXIT
 install -m 700 aether "$tmp"
 mv -fT -- "$tmp" "$root/aether"
 install -m 644 assets/aether-64.png "$root/aether-64.png"
+install -d -m 700 "$root/peer"
+install -m 600 tools/peer/peer_chat.py tools/peer/omnilink.py "$root/peer/"
 install -m 600 update_aether.py preview_channel.py managed_activation.py README.md "$root/"
 mkdir -p "$root/tools"
 install -m 600 tools/calibrate.py tools/competitive.py tools/conversation-fixture.html tools/photon_diagnostics.py "$root/tools/"

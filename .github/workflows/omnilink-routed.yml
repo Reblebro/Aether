@@ -1,0 +1,22 @@
+name: OmniLink Linux routed peers
+on:
+  push:
+    branches: ['john/omnilink-routed', 'john/omnilink-integrated']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  routed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tools/peer -p 'test_*.py' -v
+      - uses: actions/checkout@v4
+        with:
+          repository: Reblebro/-Scale
+          ref: e876ca95294b5d0f6b3a480e6af5673ef784c4ab
+          path: scale
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - run: cd scale && bash build.sh
+      - run: OMNI_TEST_SCALE_BINARY="$PWD/scale/scale-frontier" bash tools/peer/test_routed_namespaces.sh
