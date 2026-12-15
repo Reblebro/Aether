@@ -81,7 +81,7 @@ static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_S
 typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button,*worker_cover,*worker_light;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial, load_finish_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used,worker_fleet_visible;guint worker_status_nav;gint64 worker_status_when;int worker_status,worker_status_awaiting,worker_status_seen_busy,worker_status_assigned;char worker_status_key[37];double worker_saved_zoom;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 #ifndef TEST_GTK_ABI
 #define WORKER_CAPACITY FLEET_LIMIT
-static GtkWidget *worker_grid,*worker_button,*fleet_resume_button,*worker_lite_button,*worker_ready_badge;
+static GtkWidget *worker_grid,*worker_button,*fleet_resume_button,*worker_lite_button,*worker_ready_badge,*worker_status_menu;
 static Tab *worker_tabs[WORKER_CAPACITY],*worker_active;
 static gboolean worker_building,worker_lite,worker_lights_enabled;
 static void worker_exit(void);
@@ -2377,7 +2377,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  FleetTarget targets[FLEET_LIMIT]={0};FleetChecks rows={0};char ids[FLEET_LIMIT][37];
  unsigned count=0;
  GtkWidget *dialog=gtk_dialog_new_with_buttons("Fleet message",GTK_WINDOW(window),
-     GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Cancel",GTK_RESPONSE_CANCEL,"Check selected",1,"Send selected",GTK_RESPONSE_ACCEPT,NULL);
+     GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Cancel",GTK_RESPONSE_CANCEL,"Check readiness",1,"Send selected",GTK_RESPONSE_ACCEPT,NULL);
  gtk_style_context_add_class(gtk_widget_get_style_context(dialog),"fleet-dialog");
  GtkWidget *send_action=gtk_dialog_get_widget_for_response(GTK_DIALOG(dialog),GTK_RESPONSE_ACCEPT);
  if(send_action)gtk_widget_set_name(send_action,"fleet-send-selected");
@@ -2385,7 +2385,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  GtkWidget *content=gtk_dialog_get_content_area(GTK_DIALOG(dialog));
  gtk_container_set_border_width(GTK_CONTAINER(content),12);
  gtk_box_set_spacing(GTK_BOX(content),6);
- GtkWidget *tip=gtk_label_new("Send one message to the checked chats. Busy chats are skipped.");
+ GtkWidget *tip=gtk_label_new("Choose who gets the message. Check readiness sends nothing. Busy chats are skipped when you send.");
  gtk_label_set_line_wrap(GTK_LABEL(tip),TRUE);gtk_label_set_xalign(GTK_LABEL(tip),0);
  gtk_box_pack_start(GTK_BOX(content),tip,FALSE,FALSE,0);
  GtkWidget *targets_scroll=gtk_scrolled_window_new(NULL,NULL);
@@ -2411,7 +2411,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(rows.checks[count]),!fresh);
   gtk_box_pack_start(GTK_BOX(recipients),rows.checks[count],FALSE,FALSE,0);++count;
  }
- if(!count){gtk_widget_destroy(dialog);say("No live ChatGPT conversation tabs in the Workers grid.");return;}
+ if(!count){gtk_widget_destroy(dialog);say("No chat is ready to check or send. Use Load chats for saved worker chats, or open one chat by hand.");return;}
  rows.count=count;
  for(unsigned i=0;i<count;++i)if(rows.fresh[i]){
   GtkWidget *only=gtk_button_new_with_label("Select only new chats");
@@ -2503,8 +2503,8 @@ static void worker_lights_render(void){
   }
  }
  gboolean all=assigned&&assigned==finished;
- char *plain=limited?g_strdup_printf("💬 %u/%u ready · %u limited",finished,assigned,limited):
-   g_strdup_printf("%s %u/%u ready",all?"●":"💬",finished,assigned);
+ char *plain=limited?g_strdup_printf("💬 %u/%u finished · %u limited",finished,assigned,limited):
+   g_strdup_printf("%s %u/%u finished",all?"●":"💬",finished,assigned);
  if(g_strcmp0(plain,gtk_label_get_text(GTK_LABEL(worker_ready_badge)))){
   char *label=all?g_strdup_printf("<span foreground='#59db91'>%s</span>",plain):g_strdup(plain);
   gtk_label_set_markup(GTK_LABEL(worker_ready_badge),label);g_free(label);
@@ -2567,7 +2567,11 @@ static void worker_lights_cancel(void){
  worker_light_epoch++;
  if(worker_light_clock){g_source_remove(worker_light_clock);worker_light_clock=0;}
  if(worker_light_probe)g_cancellable_cancel(worker_light_probe->cancel);
- if(worker_ready_badge)gtk_widget_hide(worker_ready_badge);
+ if(worker_status_menu){
+  GtkWidget *popover=GTK_WIDGET(gtk_menu_button_get_popover(GTK_MENU_BUTTON(worker_status_menu)));
+  if(popover)gtk_popover_popdown(GTK_POPOVER(popover));
+  gtk_widget_hide(worker_status_menu);
+ }
 }
 static void worker_toggle(GtkWidget *w,gpointer data){
  (void)w;(void)data;
@@ -2594,7 +2598,7 @@ static void worker_toggle(GtkWidget *w,gpointer data){
   Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(!t)continue;worker_tabs[i]=t;
   GtkWidget *card=gtk_box_new(GTK_ORIENTATION_VERTICAL,2),*head=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4);
   t->worker_body=gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-  t->worker_cover=gtk_button_new_with_label("Live · select to view");
+  t->worker_cover=gtk_button_new_with_label("Chat hidden · click to view");
   gtk_widget_set_no_show_all(t->worker_cover,TRUE);
   gtk_button_set_relief(GTK_BUTTON(t->worker_cover),GTK_RELIEF_NONE);
   g_signal_connect(t->worker_cover,"clicked",G_CALLBACK(worker_select_click),t);
@@ -2602,6 +2606,9 @@ static void worker_toggle(GtkWidget *w,gpointer data){
   char number[20];snprintf(number,sizeof number,"W%02d",i+1);
   t->worker_select_button=gtk_button_new_with_label(number);
   gtk_style_context_add_class(gtk_widget_get_style_context(t->worker_select_button),"fleet-control");
+  char *slot_tip=g_strdup_printf("Grid slot %d. Select this chat. Its name is shown next to the slot.",i+1);
+  gtk_widget_set_tooltip_text(t->worker_select_button,slot_tip);
+  atk_object_set_name(gtk_widget_get_accessible(t->worker_select_button),slot_tip);g_free(slot_tip);
   t->worker_title=gtk_label_new(gtk_label_get_text(GTK_LABEL(t->label)));
   gtk_label_set_ellipsize(GTK_LABEL(t->worker_title),PANGO_ELLIPSIZE_END);
   gtk_label_set_max_width_chars(GTK_LABEL(t->worker_title),24);
@@ -2636,7 +2643,7 @@ static void worker_toggle(GtkWidget *w,gpointer data){
  gtk_button_set_label(GTK_BUTTON(worker_button),"Tabs");
  if(fleet_resume_button)gtk_widget_show(fleet_resume_button);
  if(worker_lite_button)gtk_widget_show(worker_lite_button);
- if(worker_ready_badge&&worker_lights_enabled){gtk_widget_show(worker_ready_badge);worker_light_next=0;worker_lights_render();
+ if(worker_status_menu&&worker_lights_enabled){gtk_widget_show(worker_status_menu);worker_light_next=0;worker_lights_render();
   worker_light_clock=g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE,1800,worker_lights_tick,NULL,NULL);}
  worker_building=FALSE;worker_highlight();refresh(active());
  if(renderer_report)fprintf(stderr,"AETHER_WORKERS enter slots=%d live=%u\n",MIN(n,WORKER_CAPACITY),live_views);
@@ -3277,6 +3284,15 @@ static gboolean ui_test(gpointer d){(void)d;
   assert(gtk_style_context_has_class(style,"fleet-control")&&border.left==1);
  }
  puts("PASS Studio-style Fleet actions use theme borders without changing remote pages");
+ assert(GTK_IS_MENU_BUTTON(worker_status_menu)&&gtk_menu_button_get_popover(GTK_MENU_BUTTON(worker_status_menu)));
+ if(worker_lights_enabled){
+  assert(gtk_widget_get_visible(worker_status_menu));
+  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(worker_status_menu),TRUE);
+  assert(gtk_widget_get_visible(GTK_WIDGET(gtk_menu_button_get_popover(GTK_MENU_BUTTON(worker_status_menu)))));
+  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(worker_status_menu),FALSE);
+  assert(!wk.handle&&live_views==0);
+  puts("PASS worker status help opens without initializing WebKit");
+ }
  for(int j=0;j<WORKER_CAPACITY;j++)assert(worker_tabs[j]&&worker_tabs[j]->worker_body&&worker_tabs[j]->placeholder);
  worker_select(worker_tabs[3]);assert(active()==worker_tabs[3]);
  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(worker_lite_button),TRUE);
@@ -3454,7 +3470,7 @@ int main(int argc,char **argv){
  #ifndef TEST_GTK_ABI
  worker_button=gtk_button_new_with_label("Workers");gtk_widget_set_name(worker_button,"worker-grid-button");
  gtk_style_context_add_class(gtk_widget_get_style_context(worker_button),"fleet-control");
- gtk_widget_set_tooltip_text(worker_button,"Show twelve tabs together (Ctrl+Shift+G)");
+ gtk_widget_set_tooltip_text(worker_button,"Switch between the worker grid and normal tabs (Ctrl+Shift+G)");
  g_signal_connect(worker_button,"clicked",G_CALLBACK(worker_toggle),NULL);gtk_header_bar_pack_end(GTK_HEADER_BAR(header),worker_button);
  GtkWidget *fleet_button=gtk_button_new_with_label("Fleet");
  gtk_widget_set_name(fleet_button,"fleet-compose-button");
@@ -3465,20 +3481,42 @@ int main(int argc,char **argv){
  gtk_widget_set_name(fleet_resume_button,"fleet-resume-button");
  gtk_style_context_add_class(gtk_widget_get_style_context(fleet_resume_button),"fleet-control");
  gtk_widget_set_no_show_all(fleet_resume_button,TRUE);
- gtk_widget_set_tooltip_text(fleet_resume_button,"Load suspended saved ChatGPT conversations in this grid without sending anything");
+ gtk_widget_set_tooltip_text(fleet_resume_button,"Open saved chats that are not loaded. This never sends a message.");
  g_signal_connect(fleet_resume_button,"clicked",G_CALLBACK(fleet_resume_click),NULL);
  gtk_header_bar_pack_end(GTK_HEADER_BAR(header),fleet_resume_button);
  worker_lite_button=gtk_toggle_button_new_with_label("Lite");
  gtk_widget_set_name(worker_lite_button,"fleet-lite-button");
  gtk_style_context_add_class(gtk_widget_get_style_context(worker_lite_button),"fleet-control");
  gtk_widget_set_no_show_all(worker_lite_button,TRUE);
- gtk_widget_set_tooltip_text(worker_lite_button,"Hide background rendering. Load chats starts up to two at a time and defers when RAM is low, with a six-live-tab ceiling. Existing chats stay open.");
+ gtk_widget_set_tooltip_text(worker_lite_button,"Show one chat at a time to reduce drawing. Hide does not close chats. Load chats works in small batches and pauses if memory is low.");
  g_signal_connect(worker_lite_button,"toggled",G_CALLBACK(worker_lite_toggle),NULL);
  gtk_header_bar_pack_end(GTK_HEADER_BAR(header),worker_lite_button);
- worker_ready_badge=gtk_label_new("💬 0/0 ready");
- gtk_widget_set_no_show_all(worker_ready_badge,TRUE);
- gtk_widget_set_tooltip_text(worker_ready_badge,"Green means every assigned worker chat has a finished reply. Does not certify the work itself.");
- gtk_header_bar_pack_end(GTK_HEADER_BAR(header),worker_ready_badge);
+ worker_status_menu=gtk_menu_button_new();gtk_widget_set_name(worker_status_menu,"fleet-status-help");
+ gtk_style_context_add_class(gtk_widget_get_style_context(worker_status_menu),"fleet-control");
+ gtk_widget_set_no_show_all(worker_status_menu,TRUE);
+ worker_ready_badge=gtk_label_new("💬 0/0 finished");
+ gtk_container_add(GTK_CONTAINER(worker_status_menu),worker_ready_badge);gtk_widget_show(worker_ready_badge);
+ gtk_widget_set_tooltip_text(worker_status_menu,"Show what the worker lights mean. This does not open any chats.");
+ atk_object_set_name(gtk_widget_get_accessible(worker_status_menu),"Worker status and help");
+ GtkWidget *status_popover=gtk_popover_new(worker_status_menu),*status_notes=gtk_box_new(GTK_ORIENTATION_VERTICAL,6);
+ gtk_container_add(GTK_CONTAINER(status_popover),status_notes);gtk_container_set_border_width(GTK_CONTAINER(status_notes),12);
+ static const char *const status_lines[]={
+  "<b>Worker status</b>",
+  "<span foreground='#59db91'>●</span>  Latest reply finished",
+  "💬  A reply is in progress",
+  "○  Not confirmed. The chat may be unloaded.",
+  "<span foreground='#e8ba69'>⏳</span>  ChatGPT temporarily limited loading",
+  "<span foreground='#ff757e'>!</span>   Chat reported an error",
+  "All green means every assigned chat replied. It does not mean the work passed review.",
+  "Status checks never open, reload, or send to a chat."
+ };
+ for(unsigned i=0;i<G_N_ELEMENTS(status_lines);i++){
+  GtkWidget *line=gtk_label_new(NULL);gtk_label_set_markup(GTK_LABEL(line),status_lines[i]);
+  gtk_label_set_line_wrap(GTK_LABEL(line),TRUE);gtk_label_set_max_width_chars(GTK_LABEL(line),37);
+  gtk_label_set_xalign(GTK_LABEL(line),0);gtk_box_pack_start(GTK_BOX(status_notes),line,FALSE,FALSE,0);
+ }
+ gtk_widget_show_all(status_notes);gtk_menu_button_set_popover(GTK_MENU_BUTTON(worker_status_menu),status_popover);
+ gtk_header_bar_pack_end(GTK_HEADER_BAR(header),worker_status_menu);
  settings_header=header;settings_nav=bar;settings_tools=tools;settings_actions=actions;settings_stop=stop_button;settings_home=home_button;settings_go=go;
  settings_tab_menu=button(actions,"⋯",G_CALLBACK(tab_menu_clicked),NULL);gtk_widget_set_tooltip_text(settings_tab_menu,"Tab actions");
  if(!private_mode){gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),NULL);gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(header),FALSE);}
