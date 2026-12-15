@@ -3508,6 +3508,11 @@ static gboolean ui_test(gpointer d){(void)d;
   assert(gtk_style_context_has_class(style,"fleet-control")&&border.left==1);
  }
  puts("PASS Studio-style Fleet actions use theme borders without changing remote pages");
+#ifdef __linux__
+ GtkWidget *peer_entry=test_named_widget(window,"aether-open-peers");
+ assert(GTK_IS_BUTTON(peer_entry));
+ if(g_getenv("AETHER_OFFLINE_TEST_PEER_ENTRY"))gtk_button_clicked(GTK_BUTTON(peer_entry));
+#endif
  assert(GTK_IS_MENU_BUTTON(worker_status_menu)&&gtk_menu_button_get_popover(GTK_MENU_BUTTON(worker_status_menu)));
  if(worker_lights_enabled){
   assert(gtk_widget_get_visible(worker_status_menu)&&test_named_widget(window,"worker-refresh-button"));
