@@ -30,7 +30,7 @@ def read_text(path, limit):
 
 
 class Session:
-    def __init__(self, transport, role, value):
+    def __init__(self, transport, role, value, routed=False):
         self.offset = 0
         self.temp = tempfile.TemporaryDirectory(prefix="aether-peer-")
         self.path = Path(self.temp.name) / "session"
@@ -39,6 +39,8 @@ class Session:
         stdin = subprocess.DEVNULL
         if role == "host":
             args += ["--ip", str(ipaddress.ip_address(value))]
+            if routed:
+                args += ["--network", "routed"]
         else:
             if not value or len(value.encode("utf-8")) > MAX_INVITE or any(c in value for c in "\r\n"):
                 raise ValueError("Paste one valid invite from your peer.")
@@ -114,6 +116,48 @@ class Session:
         self.temp.cleanup()
 
 
+def clean_favorite(name):
+    name = name.strip()
+    if not 1 <= len(name) <= 48 or not name.isprintable():
+        raise ValueError("Enter a display name (1–48 characters).")
+    # Labels cannot store complete invitations or network endpoints by mistake.
+    if any(ch in name for ch in ":/\\") or name.lower().startswith(("omni1", "omni2")):
+        raise ValueError("Use a display name, not an address or invite.")
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return name
+    raise ValueError("Use a display name, not an IP address.")
+
+
+def favorite_path():
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+    return base / "aether-peer" / "favorites.json"
+
+
+def load_favorites(path):
+    try:
+        records = json.loads(read_text(path, 16384))
+        if not isinstance(records, list):
+            return []
+        return [clean_favorite(s) for s in records[:32] if isinstance(s, str)]
+    except (OSError, ValueError):
+        return []
+
+
+def save_favorites(path, records):
+    if len(records) > 32:
+        raise ValueError("Up to 32 favorite labels can be saved.")
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
+    try:
+        with temp:
+            json.dump([clean_favorite(s) for s in records], temp, ensure_ascii=False)
+        os.replace(temp.name, path)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--transport", type=Path, default=Path(__file__).with_name("omnilink.py"), help="Local OmniLink Python script")
@@ -131,7 +175,9 @@ def main():
     frame = ttk.Frame(root, padding=14)
     frame.pack(fill="both", expand=True)
     ttk.Label(frame, text="Aether Peer Chat", font=("TkDefaultFont", 15, "bold")).pack(anchor="w")
-    ttk.Label(frame, text="Private LAN preview · One peer · Text only").pack(anchor="w")
+    ttk.Label(frame, text="Private Peer Chat Preview · One peer · Text only").pack(anchor="w")
+    routed = tk.BooleanVar(value=False)
+    ttk.Checkbutton(frame, text="Across networks (reachable IPv6 or private mesh IP)", variable=routed).pack(anchor="w")
     forms = ttk.Frame(frame)
     forms.pack(fill="x", pady=8)
     ip = ttk.Entry(forms, width=18)
@@ -139,6 +185,31 @@ def main():
     invite = ttk.Entry(forms, show="•")
     invite.pack(side="left", fill="x", expand=True, padx=4)
     status = tk.StringVar(value="Enter your LAN IP to host, or paste an invite to join.")
+    favorites_path = favorite_path()
+    favorites = load_favorites(favorites_path)
+    favorite_row = ttk.Frame(frame)
+    favorite_row.pack(fill="x", pady=(0, 6))
+    ttk.Label(favorite_row, text="Favorite label:").pack(side="left")
+    favorite_box = ttk.Combobox(favorite_row, values=favorites, width=20)
+    favorite_box.pack(side="left", padx=5)
+
+    def change_favorite(remove=False):
+        try:
+            name = clean_favorite(favorite_box.get())
+            updated = [n for n in favorites if n != name]
+            if not remove:
+                updated.append(name)
+            save_favorites(favorites_path, updated)
+            favorites[:] = updated
+            favorite_box.configure(values=favorites)
+            if remove:
+                favorite_box.set("")
+            status.set("Favorite labels do not identify peers. Joining always needs a fresh invite.")
+        except (ValueError, OSError) as exc:
+            status.set(str(exc))
+
+    ttk.Button(favorite_row, text="Save label", command=change_favorite).pack(side="left")
+    ttk.Button(favorite_row, text="Remove", command=lambda: change_favorite(True)).pack(side="left")
     ttk.Label(frame, textvariable=status, wraplength=620).pack(anchor="w")
     log = tk.Text(frame, height=10, wrap="word", state="disabled")
     log.pack(fill="both", expand=True, pady=6)
@@ -173,7 +244,7 @@ def main():
             return
         value = (ip if which == "host" else invite).get().strip()
         try:
-            session = Session(transport, which, value)
+            session = Session(transport, which, value, routed=routed.get())
             role = which
             invite.delete(0, "end")
             status.set("Waiting for peer…" if which == "host" else "Connecting…")
