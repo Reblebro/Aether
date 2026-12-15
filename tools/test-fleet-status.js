@@ -2,8 +2,22 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync('fleet_status.h', 'utf8').split('\n').slice(3,-2)
-  .map(x=>JSON.parse(x.replace(/\\$/, '').trim().replace('#define FLEET_STATUS_SCRIPT ', ''))).join('');
+function scriptMacro(path, name, pieces = {}) {
+  const lines=fs.readFileSync(path,'utf8').split('\n');
+  const first=lines.findIndex(x=>x.startsWith('#define '+name+' '));
+  if(first===-1)throw Error(name);
+  let parts=[];
+  for(let i=first;i<lines.length;i++){
+    const line=(i===first ? lines[i].slice(('#define '+name+' ').length) : lines[i]).trim();
+    const continued=line.endsWith('\\');
+    const token=(continued?line.slice(0,-1):line).trim();
+    if(token)parts.push(Object.hasOwn(pieces,token)?pieces[token]:JSON.parse(token));
+    if(!continued)break;
+  }
+  return parts.join('');
+}
+const banner=scriptMacro('fleet_status.h','FLEET_LIMIT_BANNER');
+const source=scriptMacro('fleet_status.h','FLEET_STATUS_SCRIPT',{FLEET_LIMIT_BANNER:banner});
 const url = 'https://chatgpt.com/c/01234567-89ab-4cde-8f01-234567890abc';
 const key = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const encoded = Buffer.from(url).toString('base64');

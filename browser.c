@@ -10,6 +10,7 @@
 #include "checkpoint_worker.h"
 #include "fleet_dispatch.h"
 #include "fleet_status.h"
+#include "fleet_reload.h"
 #include "fleet_load_gate.h"
 #endif
 #include <dlfcn.h>
@@ -81,7 +82,7 @@ static void perf_mark(const char *event){if(perf_trace)fprintf(stderr,"AETHER_PE
 static gboolean perf_tick(gpointer unused){(void)unused;gint64 now=g_get_monotonic_time();double gap=(now-perf_last_tick)/1000.;perf_last_tick=now;if(gap>80.)fprintf(stderr,"AETHER_PERF main_gap ms=%.3f gap_ms=%.3f\n",(now-perf_origin)/1000.,gap);return G_SOURCE_CONTINUE;}
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button,*worker_cover,*worker_light;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial, load_finish_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used,worker_fleet_visible;guint worker_status_nav;gint64 worker_status_when;int worker_status,worker_status_awaiting,worker_status_seen_busy,worker_status_assigned;char worker_status_key[37];double worker_saved_zoom;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button,*worker_cover,*worker_light;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial, load_finish_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used,worker_fleet_visible;guint worker_status_nav;gint64 worker_status_when,tile_reload_last;int worker_status,worker_status_awaiting,worker_status_seen_busy,worker_status_assigned;char worker_status_key[37];double worker_saved_zoom;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 #ifndef TEST_GTK_ABI
 #define WORKER_CAPACITY FLEET_LIMIT
 static GtkWidget *worker_grid,*worker_button,*fleet_resume_button,*worker_lite_button,*worker_ready_badge,*worker_status_menu;
@@ -2659,6 +2660,73 @@ static void worker_lights_cancel(void){
   gtk_widget_hide(worker_status_menu);
  }
 }
+/* Explicit per-tile reload. The top, matching ChatGPT document owns the
+ * final idle/draft/limit check and reloads itself at most once. */
+typedef struct {GWeakRef button,page;GCancellable *cancel;guint timer;} TileReload;
+static TileReload *tile_reload;
+static void tile_reload_popover_closed(GtkPopover *popover,gpointer unused){(void)unused;gtk_widget_destroy(GTK_WIDGET(popover));}
+static void tile_reload_feedback(GtkWidget *button,const char *note){
+ say(note);
+ if(!button||!gtk_widget_get_mapped(button))return;
+ GtkWidget *popover=gtk_popover_new(button),*label=gtk_label_new(note);
+ gtk_label_set_line_wrap(GTK_LABEL(label),TRUE);gtk_label_set_max_width_chars(GTK_LABEL(label),36);
+ gtk_widget_set_margin_start(label,10);gtk_widget_set_margin_end(label,10);
+ gtk_widget_set_margin_top(label,8);gtk_widget_set_margin_bottom(label,8);
+ gtk_container_add(GTK_CONTAINER(popover),label);
+ g_signal_connect(popover,"closed",G_CALLBACK(tile_reload_popover_closed),NULL);
+ gtk_widget_show(label);gtk_popover_popup(GTK_POPOVER(popover));
+}
+static gboolean tile_reload_timeout(gpointer data){
+ TileReload *r=data;r->timer=0;g_cancellable_cancel(r->cancel);return G_SOURCE_REMOVE;
+}
+static void tile_reload_done(GObject *view,GAsyncResult *result,gpointer data){
+ TileReload *r=data;char *answer=fleet_script_result(view,result);
+ if(r->timer)g_source_remove(r->timer);
+ GObject *owned_button=g_weak_ref_get(&r->button),*page=g_weak_ref_get(&r->page);
+ Tab *t=page?g_object_get_data(page,"tab"):NULL;
+ GtkWidget *button=owned_button?GTK_WIDGET(owned_button):NULL;
+ if(button)gtk_widget_set_sensitive(button,TRUE);
+ if(t&&t->view==GTK_WIDGET(view)){
+  if(!g_strcmp0(answer,"requested")){
+   t->worker_status_when=0;worker_lights_render();say("Refreshing this chat only.");
+  }else if(!g_strcmp0(answer,"limited"))
+   tile_reload_feedback(button,"ChatGPT is limiting this chat. Fleet did not refresh it.");
+  else if(!g_strcmp0(answer,"working"))
+   tile_reload_feedback(button,"This chat is still replying. Nothing was refreshed.");
+  else if(!g_strcmp0(answer,"draft"))
+   tile_reload_feedback(button,"This chat has a draft or attachment. Nothing was refreshed.");
+  else tile_reload_feedback(button,"Fleet couldn’t confirm a safe refresh. It won’t try again on its own.");
+ }
+ if(page)g_object_unref(page);
+ if(owned_button)g_object_unref(owned_button);
+ g_weak_ref_clear(&r->button);g_weak_ref_clear(&r->page);g_object_unref(r->cancel);g_free(r);g_free(answer);tile_reload=NULL;
+}
+static void worker_refresh_one(GtkWidget *button,gpointer data){
+ Tab *t=data;
+ if(!worker_grid||!t||!t->page)return;
+ if(fleet_batch||fleet_resume_source||tile_reload){tile_reload_feedback(button,"Wait for the current Fleet action to finish.");return;}
+ if(!t->view||!wk.evaluate||!wk.evaluate_finish){
+  tile_reload_feedback(button,"This chat isn’t loaded. Refresh does not wake a saved tab.");return;
+ }
+ if(wk.loading(t->view)){
+  tile_reload_feedback(button,"This chat is already loading.");return;
+ }
+ const char *uri=wk.uri(t->view);char id[37];
+ if(!fleet_chat_id(uri,id)&&!fleet_fresh_chat(uri)){
+  tile_reload_feedback(button,"Use normal Reload for non-chat pages.");return;
+ }
+ if(t->tile_reload_last&&g_get_monotonic_time()-t->tile_reload_last<8*G_USEC_PER_SEC){
+  tile_reload_feedback(button,"Give this chat a moment before refreshing again.");return;
+ }
+ t->tile_reload_last=g_get_monotonic_time();
+ TileReload *r=g_new0(TileReload,1);tile_reload=r;
+ g_weak_ref_init(&r->button,G_OBJECT(button));g_weak_ref_init(&r->page,G_OBJECT(t->page));
+ r->cancel=g_cancellable_new();r->timer=g_timeout_add(2600,tile_reload_timeout,r);
+ char *uri64=g_base64_encode((const guchar *)uri,strlen(uri));
+ char *js=g_strdup_printf(FLEET_RELOAD_SCRIPT,uri64,(long long)(g_get_real_time()/1000+2100));g_free(uri64);
+ gtk_widget_set_sensitive(button,FALSE);
+ wk.evaluate(t->view,js,-1,NULL,NULL,r->cancel,tile_reload_done,r);g_free(js);
+}
 static void worker_toggle(GtkWidget *w,gpointer data){
  (void)w;(void)data;
  if(worker_grid){worker_exit();return;}
@@ -2714,6 +2782,15 @@ static void worker_toggle(GtkWidget *w,gpointer data){
   gtk_style_context_add_class(gtk_widget_get_style_context(full),"fleet-control");
   gtk_box_pack_end(GTK_BOX(head),full,FALSE,FALSE,0);
   g_signal_connect(full,"clicked",G_CALLBACK(worker_open_full),t);
+  if(worker_lights_enabled){
+   GtkWidget *refresh_one=gtk_button_new_from_icon_name("view-refresh-symbolic",GTK_ICON_SIZE_MENU);
+   gtk_widget_set_name(refresh_one,"worker-refresh-button");gtk_button_set_relief(GTK_BUTTON(refresh_one),GTK_RELIEF_NONE);
+   gtk_widget_set_tooltip_text(refresh_one,"Refresh just this chat. Leaves busy, limited, and unsent chats alone.");
+   atk_object_set_name(gtk_widget_get_accessible(refresh_one),"Refresh just this worker chat");
+   gtk_style_context_add_class(gtk_widget_get_style_context(refresh_one),"fleet-control");
+   g_signal_connect(refresh_one,"clicked",G_CALLBACK(worker_refresh_one),t);
+   gtk_box_pack_end(GTK_BOX(head),refresh_one,FALSE,FALSE,0);
+  }
   if(g_str_has_prefix(t->url,"https://chatgpt.com/dots/"))
    gtk_widget_set_tooltip_text(t->worker_title,"Dot conversation: excluded from Fleet");
   g_signal_connect(t->worker_select_button,"clicked",G_CALLBACK(worker_select_click),t);
@@ -3401,7 +3478,7 @@ static gboolean ui_test(gpointer d){(void)d;
  puts("PASS Studio-style Fleet actions use theme borders without changing remote pages");
  assert(GTK_IS_MENU_BUTTON(worker_status_menu)&&gtk_menu_button_get_popover(GTK_MENU_BUTTON(worker_status_menu)));
  if(worker_lights_enabled){
-  assert(gtk_widget_get_visible(worker_status_menu));
+  assert(gtk_widget_get_visible(worker_status_menu)&&test_named_widget(window,"worker-refresh-button"));
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(worker_status_menu),TRUE);
   assert(gtk_widget_get_visible(GTK_WIDGET(gtk_menu_button_get_popover(GTK_MENU_BUTTON(worker_status_menu)))));
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(worker_status_menu),FALSE);

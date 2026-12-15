@@ -1,7 +1,7 @@
 name: Fleet Lite load admission
 on:
   push:
-    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration, john/aether-fleet-rolling-diagnostics, john/aether-fleet-studio-controls, john/aether-approved-dock-icon, john/aether-cosmic-fleet-identity, john/aether-fleet-pressure-report, john/aether-fleet-worker-lights, john/aether-fleet-friendly, john/aether-simple-view, john/aether-interactive-resize]
+    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration, john/aether-fleet-rolling-diagnostics, john/aether-fleet-studio-controls, john/aether-approved-dock-icon, john/aether-cosmic-fleet-identity, john/aether-fleet-pressure-report, john/aether-fleet-worker-lights, john/aether-fleet-friendly, john/aether-simple-view, john/aether-interactive-resize, john/aether-fleet-tile-refresh]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined tools/test-fleet-load-gate.c -o /tmp/fleet-load-test
           /tmp/fleet-load-test
       - name: Verify worker lights fail closed on incomplete replies
-        run: node tools/test-fleet-status.js
+        run: node tools/test-fleet-status.js && node tools/test-fleet-reload.js
       - name: Verify rolling recorder boundaries
         run: python3 tools/test-fleet-rolling.py
       - name: Build and validate the offline Fleet shell
