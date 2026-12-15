@@ -16,11 +16,24 @@ typedef struct {
 } CheckpointQueue;
 static inline CheckpointSnapshot *checkpoint_snapshot(const char *const *urls,size_t n,size_t index){
  if(!n||n>TAB_MAX||index>=n)return NULL;
- CheckpointSnapshot *s=g_new0(CheckpointSnapshot,1);s->count=n;s->index=index;s->urls=g_new0(char *,n+1);
- for(size_t i=0;i<n;i++)s->urls[i]=g_strdup(urls[i]?urls[i]:"");
+ /* The UI thread hands off one owned block: header, aligned pointer table
+  * and copied URL bytes. The worker still never reads GTK-owned memory. */
+ size_t lengths[TAB_MAX],bytes=sizeof(CheckpointSnapshot)+(n+1)*sizeof(char *);
+ for(size_t i=0;i<n;i++){
+  lengths[i]=urls[i]?strlen(urls[i])+1:1;
+  if(lengths[i]>G_MAXSIZE-bytes)return NULL;
+  bytes+=lengths[i];
+ }
+ CheckpointSnapshot *s=g_malloc(bytes);
+ s->count=n;s->index=index;s->urls=(char **)(s+1);
+ char *data=(char *)(s->urls+n+1);
+ for(size_t i=0;i<n;i++){
+  s->urls[i]=data;memcpy(data,urls[i]?urls[i]:"",lengths[i]);data+=lengths[i];
+ }
+ s->urls[n]=NULL;
  return s;
 }
-static inline void checkpoint_free(CheckpointSnapshot *s){if(s){g_strfreev(s->urls);g_free(s);}}
+static inline void checkpoint_free(CheckpointSnapshot *s){g_free(s);}
 static inline gboolean checkpoint_equal(const CheckpointSnapshot *a,const CheckpointSnapshot *b){
  if(!a||!b||a->count!=b->count||a->index!=b->index)return FALSE;
  for(size_t i=0;i<a->count;i++)if(strcmp(a->urls[i],b->urls[i]))return FALSE;
