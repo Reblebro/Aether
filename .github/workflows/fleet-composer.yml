@@ -1,0 +1,27 @@
+name: Aether Linux fleet composer
+on:
+  push:
+    branches: [john/aether-fleet-composer]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fleet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install native GUI dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth librsvg2-common shared-mime-info adwaita-icon-theme
+      - name: Native Linux build and regressions
+        run: |
+          make core-test render-test checkpoint-test fleet-test all
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a ./aether --self-test-ui
+      - name: Real WebKit tests with an offline composer fixture
+        run: |
+          test "$(id -u)" -ne 0
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          cc -std=c11 -O2 -Wall -Wextra -Werror tools/fleet-webkit-fixture.c -o /tmp/aether-fleet-webkit $(pkg-config --cflags --libs webkit2gtk-4.1)
+          xvfb-run -a /tmp/aether-fleet-webkit
