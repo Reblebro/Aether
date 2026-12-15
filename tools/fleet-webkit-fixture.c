@@ -138,7 +138,7 @@ static void delivery_banners(void){
  check(v,click,world,"delivery timeout already shown");
  check(v,"document.querySelector('textarea').value",NULL,"test");
  check(v,"document.querySelector('output').textContent",NULL,"0");
- check(v,"document.querySelector('#notice').textContent='';document.querySelector('[data-testid=send-button]').onclick=()=>{document.querySelector('output').textContent='1';document.querySelector('textarea').value='';setTimeout(()=>document.querySelector('#notice').innerHTML='<p>Message delivery timed out. Please try again.</p>',0)}; 'ok'",NULL,"ok");
+ check(v,"document.querySelector('#notice').textContent='';document.querySelector('[data-testid=send-button]').onclick=()=>{document.querySelector('output').textContent='1';document.querySelector('textarea').value='';queueMicrotask(()=>document.querySelector('#notice').innerHTML='<p>Message delivery timed out. Please try again.</p>')}; 'ok'",NULL,"ok");
  check(v,stage,world,"existing draft");
  check(v,"document.querySelector('textarea').value=''; 'ok'",NULL,"ok");
  check(v,stage,world,"staged");

@@ -34,6 +34,7 @@ jobs:
           timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window --fresh
           timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window --shape
           timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window --paced
+          timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window --delivery
 
   pop-abi:
     runs-on: ubuntu-24.04

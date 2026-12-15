@@ -8,7 +8,7 @@
 #include <assert.h>
 
 static gint64 started,grid_started,opened,send_started;
-static int phase,passed,cold,fresh,shape,paced;
+static int phase,passed,cold,fresh,shape,paced,delivery;
 static unsigned paced_clicks;
 static gint64 paced_last, paced_min_gap=G_MAXINT64;
 static void paced_title(WebKitWebView *v,GParamSpec *prop,gpointer unused){
@@ -70,11 +70,12 @@ static void fixture_load(void *view,const char *url){
  char *encoded=g_base64_encode((const guchar*)prompt,strlen(prompt));
  char *html=g_strdup_printf(
     "<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; script-src 'unsafe-inline'\"><title>Ready</title>"
-    "%s<div data-local-editor %s contenteditable=true></div><button type=button disabled %s>Send</button>%s"
+    "%s%s<div data-local-editor %s contenteditable=true></div><button type=button disabled %s>Send</button>%s%s"
     "<script>const e=document.querySelector('[data-local-editor]'),b=document.querySelector('button');"
     "let due;let clicks=0;e.oninput=()=>{clearTimeout(due);due=setTimeout(()=>b.disabled=false,%d)};"
     "b.onclick=()=>{const s=e.innerText.trimEnd();++clicks;"
-    "document.title=clicks===1&&s===atob('%s')?'Started':'Invalid';};</script>",fresh?"<div>":"<form>",shape?"aria-placeholder=\"Search\"":fresh?"aria-placeholder=\"Ask ChatGPT anything\"":"id=prompt-textarea",fresh?"aria-label=\"Send prompt\"":"data-testid=send-button",fresh?"</div><form hidden></form>":"</form>",fresh?675:100, encoded);
+    "document.title=clicks===1&&s===atob('%s')?'Started':'Invalid';%s};</script>",delivery?"<main><section id=notice></section>":"",fresh?"<div>":"<form>",shape?"aria-placeholder=\"Search\"":fresh?"aria-placeholder=\"Ask ChatGPT anything\"":"id=prompt-textarea",fresh?"aria-label=\"Send prompt\"":"data-testid=send-button",fresh?"</div><form hidden></form>":"</form>",delivery?"</main>":"",fresh?675:100, encoded,
+    delivery?"setTimeout(()=>{document.querySelector('#notice').innerHTML=[0,1,3,6,9,11].includes(parseInt(location.pathname.slice(-1),16))?'<p>Message delivery timed out. Please try again.</p><button>Retry</button>':'<button data-testid=stop-button>Stop generating</button>';},60)":"");
  webkit_web_view_load_html(WEBKIT_WEB_VIEW(view),html,url);
  g_free(encoded);g_free(html);
  }
@@ -145,7 +146,7 @@ static gboolean measure(gpointer unused){
    if(!t||!t->view||wk.loading(t->view)||g_strcmp0(wk.title(t->view),"Ready"))return G_SOURCE_CONTINUE;
   }
   grid_started=g_get_monotonic_time();
-  if(fresh&&!shape)worker_lights_enabled=TRUE; /* Status widgets only; profile is ephemeral. */
+  if((fresh&&!shape)||delivery)worker_lights_enabled=TRUE; /* Status widgets only; profile is ephemeral. */
   if(!cold)gtk_button_clicked(GTK_BUTTON(worker_button));
   else{assert(starts==12&&!fleet_resume_source);printf("FLEET_WINDOW cold_resume_12_ms=%.1f\n",(grid_started-resume_started)/1000.);}
   phase=2;return G_SOURCE_CONTINUE;
@@ -164,6 +165,20 @@ static gboolean measure(gpointer unused){
   assert(send_started>=opened&&opened>=grid_ready);
   printf("FLEET_WINDOW dialog_ms=%.1f\n",(opened-grid_ready)/1000.);
   phase=3;return G_SOURCE_CONTINUE;
+ }
+ if(phase==4){
+  unsigned timeouts=0,working=0;
+  for(unsigned i=0;i<WORKER_CAPACITY;i++){
+   const int status=worker_tabs[i]->worker_status;
+   if(status==WORKER_STATUS_DELIVERY_TIMEOUT)timeouts++;
+   if(status==WORKER_STATUS_BUSY)working++;
+   assert(status!=WORKER_STATUS_FINISHED);
+   assert(!g_strcmp0(wk.title(worker_tabs[i]->view),"Started"));
+  }
+  if(timeouts!=6||working!=6)return G_SOURCE_CONTINUE;
+  assert(strstr(gtk_label_get_text(GTK_LABEL(worker_ready_badge)),"0/12 finished · 6 errors"));
+  puts("PASS mixed twelve-worker batch: six timeouts, six working, zero false completions or repeat clicks");
+  passed=1;gtk_main_quit();return G_SOURCE_REMOVE;
  }
  if(fleet_batch){if(paced)assert(fleet_batch->pace&&fleet_batch->active<=1);return G_SOURCE_CONTINUE;}
  if(shape){
@@ -193,6 +208,12 @@ static gboolean measure(gpointer unused){
  }
  assert(opened-grid_started<3*G_USEC_PER_SEC);
  g_signal_emit_by_name(receipt,"response",GTK_RESPONSE_CLOSE);
+ if(delivery){
+  /* Shorten only the sampling interval for the offline fixture. */
+  if(worker_light_clock)g_source_remove(worker_light_clock);
+  worker_light_clock=g_timeout_add(150,worker_lights_tick,NULL);
+  phase=4;return G_SOURCE_CONTINUE;
+ }
  if(fresh){
   worker_lights_cancel();
   original_uri=wk.uri;
@@ -210,6 +231,7 @@ static gboolean measure(gpointer unused){
  passed=1;gtk_main_quit();return G_SOURCE_REMOVE;
 }
 int main(int argc,char **argv){
+ delivery=argc==2&&!strcmp(argv[1],"--delivery");
  paced=argc==2&&!strcmp(argv[1],"--paced");
  cold=argc==2&&!strcmp(argv[1],"--cold");
  shape=argc==2&&!strcmp(argv[1],"--shape");

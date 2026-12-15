@@ -82,7 +82,7 @@ static void perf_mark(const char *event){if(perf_trace)fprintf(stderr,"AETHER_PE
 static gboolean perf_tick(gpointer unused){(void)unused;gint64 now=g_get_monotonic_time();double gap=(now-perf_last_tick)/1000.;perf_last_tick=now;if(gap>80.)fprintf(stderr,"AETHER_PERF main_gap ms=%.3f gap_ms=%.3f\n",(now-perf_origin)/1000.,gap);return G_SOURCE_CONTINUE;}
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button,*worker_cover,*worker_light;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial, load_finish_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used,worker_fleet_visible;guint worker_status_nav;gint64 worker_status_when,tile_reload_last;int worker_status,worker_status_awaiting,worker_status_seen_busy,worker_status_assigned;char worker_status_key[37];double worker_saved_zoom;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button,*worker_cover,*worker_light;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial, load_finish_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used,worker_fleet_visible;guint worker_status_nav;gint64 worker_status_when,worker_status_click_at,tile_reload_last;int worker_status,worker_status_awaiting,worker_status_seen_busy,worker_status_assigned;char worker_status_key[37];double worker_saved_zoom;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 #ifndef TEST_GTK_ABI
 #define WORKER_CAPACITY FLEET_LIMIT
 static GtkWidget *worker_grid,*worker_button,*fleet_resume_button,*worker_lite_button,*worker_ready_badge,*worker_status_menu;
@@ -1982,165 +1982,7 @@ static void popup_ready(void *view,gpointer data){
 }
 /* A single idle request follows the user's selection. Never load a tab
  * merely because session restoration created it. A weak lifetime check
- * plus a retained page protects against close/reorder before dispatch. */
-static gboolean auto_resume_ready=FALSE;
-static guint resume_source,launch_source;
-static void cancel_auto_resume(void){if(resume_source){g_source_remove(resume_source);resume_source=0;}}
-static gboolean auto_resume_eligible(Tab *t){
- return auto_resume_ready&&!test_mode&&browser_prefs[P_AUTO_RESUME]&&t&&t->dormant&&!t->view&&!t->defer_home&&secure_web_url(t->url);
-}
-static gboolean resume_selected(gpointer data){
- GtkWidget *page=data;resume_source=0;
- if(gtk_notebook_page_num(GTK_NOTEBOOK(notebook),page)<0)return G_SOURCE_REMOVE;
- Tab *t=active();
- if(!t||t->page!=page||!auto_resume_eligible(t))return G_SOURCE_REMOVE;
- if(renderer_report)fputs("AETHER_AUTO_RESUME selected\n",stderr);
- if(wake(t))refresh(t);
- else if(!t->placeholder)home(t);
- return G_SOURCE_REMOVE;
-}
-static void queue_auto_resume(Tab *t){
- cancel_auto_resume();
- /* Short dwell prevents every intermediate Ctrl+Tab selection from starting a renderer. */
- if(auto_resume_eligible(t))resume_source=g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE,120,resume_selected,g_object_ref(t->page),g_object_unref);
-}
-/* Let GTK map and paint the shell before the first costly WebKit context
- * creation. The pending tab is still owned by the notebook; if the user
- * switches away before dispatch, leave its URL in standby. */
-#if !defined(TEST_GTK_ABI) && !defined(AETHER_WEB_TEST)
-static gboolean launch_selected(gpointer data){
- GtkWidget *page=data;launch_source=0;
- if(gtk_notebook_page_num(GTK_NOTEBOOK(notebook),page)<0)return G_SOURCE_REMOVE;
- Tab *t=g_object_get_data(G_OBJECT(page),"tab");
- if(!t||!t->defer_home||t->view)return G_SOURCE_REMOVE;
- t->defer_home=0;
- if(active()!=t){update_tab(t);return G_SOURCE_REMOVE;}
- perf_mark("launch_dispatched");
- if(wake(t))refresh(t);
- else if(!t->placeholder)home(t);
- return G_SOURCE_REMOVE;
-}
-#endif
-#ifndef TEST_GTK_ABI
-/* Only the content widgets move. Notebook pages remain the canonical tab
- * owners for history, profile, checkpoints and popup opener relationships. */
-static void worker_move(GtkWidget *child,GtkWidget *target){
- GtkWidget *parent=gtk_widget_get_parent(child);if(parent==target)return;
- /* GTK3's native reparent operation preserves realized GDK windows when
-  * possible. Removing the view from its container first can break input. */
- if(parent){
- G_GNUC_BEGIN_IGNORE_DEPRECATIONS
- gtk_widget_reparent(child,target);
- G_GNUC_END_IGNORE_DEPRECATIONS
- gtk_box_set_child_packing(GTK_BOX(target),child,TRUE,TRUE,0,GTK_PACK_START);
- }else gtk_box_pack_start(GTK_BOX(target),child,TRUE,TRUE,0);
-}
-#ifdef AETHER_VISIBILITY_FIXTURE
-static unsigned worker_highlight_visits;
-#endif
-static void worker_highlight_tile(Tab *t,Tab *selected){
- if(!t||!t->worker_select_button)return;
-#ifdef AETHER_VISIBILITY_FIXTURE
- worker_highlight_visits++;
-#endif
- worker_apply_visibility(t);
- GtkStyleContext *style=gtk_widget_get_style_context(t->worker_select_button);
- gboolean hot=gtk_style_context_has_class(style,"suggested-action");
- if(t==selected&&!hot)gtk_style_context_add_class(style,"suggested-action");
- else if(t!=selected&&hot)gtk_style_context_remove_class(style,"suggested-action");
-}
-static void worker_highlight(void){
- Tab *selected=active();
- for(int i=0;i<WORKER_CAPACITY;i++)worker_highlight_tile(worker_tabs[i],selected);
-}
-static void worker_select(Tab *t){
- if(!worker_grid||worker_building||!t||!t->worker_body)return;
- Tab *previous=active();if(previous==t)return;
- if(gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page)<0)return;
- /* Selecting a hidden notebook page can steal focus from a live worker.
-  * Keep logical selection independent until the ordinary tab view returns. */
- worker_active=t;worker_highlight_tile(previous,t);worker_highlight_tile(t,t);
- refresh(t);schedule_session_save();queue_auto_resume(t);
-}
-static void worker_select_click(GtkWidget *w,gpointer data){
- (void)w;Tab *t=data;worker_select(t);
- if(t->view){gtk_window_set_focus(GTK_WINDOW(window),t->view);gtk_widget_grab_focus(t->view);}
- if(renderer_report)for(int i=0;i<WORKER_CAPACITY;i++)if(worker_tabs[i]==t)
-  fprintf(stderr,"AETHER_WORKER_SELECTED slot=%d focused=%d\n",i+1,t->view&&gtk_widget_has_focus(t->view));
-}
-static void worker_lite_toggle(GtkToggleButton *button,gpointer unused){
- (void)unused;worker_lite=gtk_toggle_button_get_active(button);
- if(worker_grid)worker_highlight();
- if(perf_trace)fprintf(stderr,"AETHER_FLEET lite_mode enabled=%u live=%u\n",(unsigned)worker_lite,live_views);
- if(worker_lite&&live_views>WORKER_LITE_LOAD_LIMIT)
-  say("Fleet Lite hides live tiles without closing them. Your current live tabs stay open.");
-}
-static void worker_open_full(GtkWidget *button,gpointer data){
- (void)button;Tab *t=data;
- if(!worker_grid||!t||!t->worker_body)return;
- worker_select(t);worker_exit();
-}
-typedef struct{
- GWeakRef page;
- char *url;
- char id[37];
- guint nav;
-} FleetResumeTarget;
-typedef struct{
- FleetResumeTarget targets[WORKER_CAPACITY];
- unsigned count,next,started,skipped,deferred,peak_in_flight;
- gboolean paced, memory_deferred;
- FleetLoadGate gate;
-} FleetResumeQueue;
-static guint fleet_resume_source;
-static void fleet_resume_free(gpointer data){
- FleetResumeQueue *q=data;
- for(unsigned i=0;i<q->count;i++){g_weak_ref_clear(&q->targets[i].page);g_free(q->targets[i].url);}
- g_free(q);
-}
-static void fleet_resume_cancel(void){
- if(fleet_resume_source){g_source_remove(fleet_resume_source);fleet_resume_source=0;}
- if(fleet_resume_button){gtk_widget_set_sensitive(fleet_resume_button,TRUE);gtk_button_set_label(GTK_BUTTON(fleet_resume_button),"Load chats");}
-}
-static gboolean fleet_chat_live(const char *id){
- for(unsigned i=0;i<WORKER_CAPACITY;i++){
-  Tab *t=worker_tabs[i];char other[37];
-  if(t&&t->view&&(fleet_chat_id(wk.uri(t->view),other)||fleet_chat_id(t->url,other))&&!strcmp(other,id))return TRUE;
- }
- return FALSE;
-}
-static unsigned fleet_resume_in_flight(void){
- unsigned pending=0;
- /* A view may be between wake() and WebKit announcing its first load.
-  * Its marker outlives grid cancellation, but never the view or its completion. */
- for(unsigned i=0;i<WORKER_CAPACITY;i++){
-  Tab *t=worker_tabs[i];
-  if(t&&t->view&&(wk.loading(t->view)||g_object_get_data(G_OBJECT(t->view),"aether-fleet-load-pending")))pending++;
- }
- return pending;
-}
-static gboolean fleet_resume_step(gpointer data){
- FleetResumeQueue *q=data;
- unsigned pending=q->paced?fleet_resume_in_flight():0;
- /* Wait for actual load completion in Lite. A stall leaves untouched
-  * targets suspended; it never closes or retries a renderer. */
- if(q->paced&&renderer_budget_available()&&worker_lite_room()){
-  enum FleetLoadDecision d=fleet_load_decide(&q->gate,pending,g_get_monotonic_time()/1000);
-  if(d==FLEET_LOAD_WAIT)return G_SOURCE_CONTINUE;
-  if(d==FLEET_LOAD_DEFER){q->deferred=q->count-q->next;goto done;}
-  /* Sample once per permitted start, never on blocked timer ticks. */
-  if(fleet_system_mem_low()){q->memory_deferred=TRUE;q->deferred=q->count-q->next;goto done;}
- }
- FleetResumeTarget *item=&q->targets[q->next++];
- GObject *page=g_weak_ref_get(&item->page);
- Tab *t=page&&gtk_notebook_page_num(GTK_NOTEBOOK(notebook),GTK_WIDGET(page))>=0?g_object_get_data(page,"tab"):NULL;
- if(worker_grid&&t&&t->worker_body&&!t->view&&t->dormant&&t->navigation_serial==item->nav&&
-    !strcmp(t->url,item->url)&&!fleet_chat_live(item->id)&&renderer_budget_available()&&worker_lite_room()){
-  const guint finish_at_start=t->load_finish_serial;
-  if(wake(t)){
-   q->started++;
-   if(t->load_finish_serial==finish_at_start)g_object_set_data(G_OBJECT(t->view),"aether-fleet-load-pending",GINT_TO_POINTER(1));
-   if(q->paced)q->peak_in_flight=MAX(q->peak_in_flight,pending+1);
+ * plus a retained…1961 tokens truncated…MAX(q->peak_in_flight,pending+1);
   }else q->skipped++;
  }else q->skipped++;
  if(page)g_object_unref(page);
@@ -2263,7 +2105,8 @@ static void fleet_result(FleetSend *send,const char *result){
    t->worker_fleet_visible=0;worker_apply_visibility(t);
    if(!strcmp(result,"send clicked")||!strcmp(result,"delivery unknown")){
     t->worker_status_awaiting=1;t->worker_status_seen_busy=0;
-    t->worker_status_when=0;t->worker_status=0;
+    t->worker_status_when=0;t->worker_status=0;t->worker_status_nav=t->navigation_serial;
+    t->worker_status_click_at=!strcmp(result,"send clicked")?g_get_monotonic_time():0;
    }
   }
   g_object_unref(worker_page);
@@ -2597,7 +2440,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  * navigates, reveals, focuses, sends to, or recreates a WebKit view. */
 enum { WORKER_STATUS_UNKNOWN,WORKER_STATUS_BUSY,WORKER_STATUS_FINISHED,WORKER_STATUS_ERROR,WORKER_STATUS_LIMITED,WORKER_STATUS_DELIVERY_TIMEOUT };
 typedef struct {
- GWeakRef page; char *uri; guint nav,timer,epoch;
+ GWeakRef page; char *uri; guint nav,timer,epoch,row;
  GCancellable *cancel;
 } WorkerLightProbe;
 static WorkerLightProbe *worker_light_probe;
@@ -2654,6 +2497,8 @@ static void worker_light_done(GObject *view,GAsyncResult *result,gpointer data){
  if(!g_cancellable_is_cancelled(probe->cancel)&&worker_grid&&probe->epoch==worker_light_epoch&&
     t&&t->worker_light&&t->view==GTK_WIDGET(view)&&!t->failed&&!wk.loading(t->view)&&
     t->navigation_serial==probe->nav&&!g_strcmp0(wk.uri(t->view),probe->uri)){
+  const int prior=t->worker_status;
+  if(t->worker_status_nav!=probe->nav)t->worker_status_click_at=0;
   t->worker_status_nav=probe->nav;t->worker_status_when=g_get_monotonic_time();
   t->worker_status=WORKER_STATUS_UNKNOWN;
   if(!g_strcmp0(answer,"limited")){
@@ -2673,6 +2518,10 @@ static void worker_light_done(GObject *view,GAsyncResult *result,gpointer data){
     g_strlcpy(t->worker_status_key,key,sizeof t->worker_status_key);
    }
   }
+  if(perf_trace&&t->worker_status!=prior&&t->worker_status!=WORKER_STATUS_UNKNOWN)
+   fprintf(stderr,"AETHER_FLEET observed ms=%.3f worker=%u state=%u click_known=%u after_click_ms=%.3f\n",
+    (t->worker_status_when-perf_origin)/1000.,probe->row,(unsigned)t->worker_status,
+    (unsigned)(t->worker_status_click_at!=0),t->worker_status_click_at?(t->worker_status_when-t->worker_status_click_at)/1000.:0.);
  }
  if(page)g_object_unref(page);
  g_weak_ref_clear(&probe->page);g_object_unref(probe->cancel);g_free(probe->uri);g_free(probe);g_free(answer);
@@ -2683,12 +2532,13 @@ static gboolean worker_lights_tick(gpointer unused){
  if(!worker_grid){worker_light_clock=0;return G_SOURCE_REMOVE;}
  if(fleet_batch||worker_light_probe||!wk.evaluate||!wk.evaluate_finish)return G_SOURCE_CONTINUE;
  for(unsigned i=0;i<WORKER_CAPACITY;i++){
-  Tab *t=worker_tabs[worker_light_next++%WORKER_CAPACITY];
+  unsigned row=worker_light_next++%WORKER_CAPACITY;
+  Tab *t=worker_tabs[row];
   if(!t||!t->view||t->failed||wk.loading(t->view))continue;
   const char *uri=worker_status_uri(t);if(!uri)continue;
   WorkerLightProbe *probe=g_new0(WorkerLightProbe,1);
   g_weak_ref_init(&probe->page,G_OBJECT(t->page));probe->uri=g_strdup(uri);
-  probe->nav=t->navigation_serial;probe->epoch=worker_light_epoch;
+  probe->nav=t->navigation_serial;probe->epoch=worker_light_epoch;probe->row=row+1;
   char *uri64=g_base64_encode((const guchar *)uri,strlen(uri));
   char *js=g_strdup_printf(FLEET_STATUS_SCRIPT,uri64);g_free(uri64);
   probe->cancel=g_cancellable_new();probe->timer=g_timeout_add(2400,worker_light_timeout,probe);
