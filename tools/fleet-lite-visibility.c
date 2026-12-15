@@ -73,7 +73,7 @@ static gboolean tick(gpointer ignored){
    wk.evaluate(t->view,used[i]?arm:"String(document.hidden)",-1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(i));
   }
   assert(visible_count==(lite?1:panes));
-  run_started=g_get_monotonic_time();phase=3;return G_SOURCE_CONTINUE;
+  run_started=g_get_monotonic_time();puts("RESOURCE_WINDOW_BEGIN");phase=3;return G_SOURCE_CONTINUE;
  }
  if(pending||g_get_monotonic_time()-run_started<4*G_USEC_PER_SEC)return G_SOURCE_CONTINUE;
  if(phase==3){
