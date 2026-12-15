@@ -21,7 +21,18 @@ static gint64 heartbeat_us[1200];
 static size_t heartbeats;
 static gint64 exit_sync_us, before_exit_max_us, after_exit_max_us, cross_exit_gap_us;
 static gboolean first_tick_after_exit;
-static gint64 exit_begin_us,frame_marks[5];
+static gint64 exit_begin_us,frame_marks[5],allocation_first[4],allocation_last[4],view_map_us;
+static unsigned allocation_hits[4];
+static void allocation_observed(GtkWidget *w,GtkAllocation *geometry,gpointer node){
+ (void)w;(void)geometry;unsigned i=GPOINTER_TO_UINT(node);
+ if(!exit_begin_us||frame_marks[4])return;
+ if(!allocation_hits[i])allocation_first[i]=g_get_monotonic_time();
+ allocation_last[i]=g_get_monotonic_time();allocation_hits[i]++;
+}
+static void view_mapped(GtkWidget *w,gpointer unused){
+ (void)w;(void)unused;if(exit_begin_us&&!view_map_us)view_map_us=g_get_monotonic_time();
+}
+static double exit_relative(gint64 at){return at?(at-exit_begin_us)/1000.:-1.;}
 static void frame_observed(GdkFrameClock *clock,gpointer phase){
  (void)clock;unsigned i=GPOINTER_TO_UINT(phase);
  if(exit_begin_us&&!frame_marks[i])frame_marks[i]=g_get_monotonic_time();
@@ -98,6 +109,12 @@ static gboolean tick(gpointer unused){
    g_signal_connect(frame,"layout",G_CALLBACK(frame_observed),GUINT_TO_POINTER(2));
    g_signal_connect(frame,"paint",G_CALLBACK(frame_observed),GUINT_TO_POINTER(3));
    g_signal_connect_after(frame,"after-paint",G_CALLBACK(frame_observed),GUINT_TO_POINTER(4));
+   g_signal_connect_after(window,"size-allocate",G_CALLBACK(allocation_observed),GUINT_TO_POINTER(0));
+   g_signal_connect_after(notebook,"size-allocate",G_CALLBACK(allocation_observed),GUINT_TO_POINTER(1));
+   for(unsigned i=0;i<2;i++){
+    g_signal_connect_after(targets[i]->view,"size-allocate",G_CALLBACK(allocation_observed),GUINT_TO_POINTER(i+2));
+    g_signal_connect_after(targets[i]->view,"map",G_CALLBACK(view_mapped),NULL);
+   }
    gint64 click=g_get_monotonic_time();exit_begin_us=click;
    gtk_button_clicked(GTK_BUTTON(worker_button));assert(!worker_grid&&!fleet_resume_source);
    exited_grid=TRUE;exited_us=g_get_monotonic_time();exit_sync_us=exited_us-click;
@@ -109,6 +126,10 @@ static gboolean tick(gpointer unused){
   assert(frame_marks[0]&&frame_marks[4]&&frame_marks[0]<=frame_marks[4]);
   printf("GTK_CANCEL_FRAME before_ms=%.3f update_ms=%.3f layout_ms=%.3f paint_ms=%.3f after_ms=%.3f\n",
          from_exit(0),from_exit(1),from_exit(2),from_exit(3),from_exit(4));
+  for(unsigned i=0;i<4;i++)
+   printf("GTK_CANCEL_ALLOCATION node=%u count=%u first_ms=%.3f last_ms=%.3f\n",i,allocation_hits[i],
+          exit_relative(allocation_first[i]),exit_relative(allocation_last[i]));
+  printf("GTK_CANCEL_MAP at_ms=%.3f\n",exit_relative(view_map_us));
  }else if(mode==PRESSURE){
   if(fleet_resume_source||finished<2)return G_SOURCE_CONTINUE;
   assert(starts==2&&finished==2&&live_views==2&&elapsed<15000);
