@@ -140,7 +140,7 @@ static gboolean tick(gpointer ignored){
 int main(int argc,char **argv){
  lite=argc>1&&!strcmp(argv[1],"lite");
  if(argc>2&&!strcmp(argv[2],"one"))panes=1;
- if(argc>2&&!strcmp(argv[2],"twelve")){assert(lite);panes=WORKER_CAPACITY;}
+ if(argc>2&&!strcmp(argv[2],"twelve"))panes=WORKER_CAPACITY;
  char *args[]={"aether-grid-pacing","--private","--renderer-report","--software-rendering",NULL};
  setvbuf(stdout,NULL,_IOLBF,0);start=g_get_monotonic_time();g_timeout_add(40,tick,NULL);
  int rc=aether_browser_main(4,args);

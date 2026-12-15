@@ -78,7 +78,7 @@ def measure_pss(rows):
 
 
 def measure(exe, mode):
-    opts = {"one": ["full", "one"], "six": ["full"], "lite": ["lite"], "lite12": ["lite", "twelve"]}
+    opts = {"one": ["full", "one"], "six": ["full"], "lite": ["lite"], "lite12": ["lite", "twelve"], "full12": ["full", "twelve"]}
     events = Queue()
     with subprocess.Popen([exe, *opts[mode]], stdout=subprocess.PIPE, text=True,
                           bufsize=1) as child:
@@ -147,6 +147,8 @@ def measure(exe, mode):
     two_or_more = mode != "one"
     if web[2] < (2 if two_or_more else 1):
         raise RuntimeError(f"{mode}: failed to identify WebKit renderer processes: median={web[2]}")
+    if mode.endswith("12") and web[2] != 12:
+        raise RuntimeError(f"{mode}: expected twelve resident WebKit renderers, got {web[2]}")
     print(f"FLEET_RESOURCE mode={mode} samples={len(samples)} duration_s="
           f"{samples[-1][0]-samples[0][0]:.2f} tree_cpu_pct={tree[0]:.1f} "
           f"tree_rss_mib={tree[1]:.1f} web_cpu_pct={web[0]:.1f} "
@@ -164,8 +166,11 @@ def main():
     p.add_argument("fixture")
     p.add_argument("--repeats", type=int, default=3, choices=range(1, 6))
     p.add_argument("--lite-capacity", action="store_true")
+    p.add_argument("--twelve-compare", action="store_true")
     opts = p.parse_args()
     modes = ["lite", "lite12"] if opts.lite_capacity else ["one", "six", "lite"]
+    if opts.twelve_compare:
+        modes = ["full12", "lite12"]
     rows = defaultdict(list)
     # Rotate ordering so warm caches and runner drift aren't tied to a mode.
     for repetition in range(opts.repeats):
