@@ -19,7 +19,8 @@ int main(int argc,char **argv){
     gtk_init(&argc,&argv); if(argc!=2)return 2;
     g_autofree char *uri=g_filename_to_uri(argv[1],NULL,NULL);if(!uri)return 2;
     GtkWidget *window=gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    GtkWidget *view=webkit_web_view_new_ephemeral();
+    g_autoptr(WebKitWebContext) context=webkit_web_context_new_ephemeral();
+    GtkWidget *view=webkit_web_view_new_with_context(context);
     gtk_container_add(GTK_CONTAINER(window),view);
     g_signal_connect(view,"load-changed",G_CALLBACK(loaded),NULL);
     gtk_widget_show_all(window);
