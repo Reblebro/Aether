@@ -37,6 +37,66 @@ def mem_available():
         return None
 
 
+def pressure_counters(pid, root=Path("/proc")):
+    """Read only aggregate kernel counters and Fleet's own CPU ticks."""
+    counters = {}
+    for label, name in (("cpu_wait_us", "cpu"), ("memory_wait_us", "memory"), ("io_wait_us", "io")):
+        try:
+            for line in (root / "pressure" / name).read_text().splitlines():
+                if line.startswith("some "):
+                    match = re.search(r"\btotal=(\d+)\b", line)
+                    if match:
+                        counters[label] = int(match[1])
+                    break
+        except OSError:
+            pass
+    try:
+        for line in (root / "vmstat").read_text().splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[0] in ("pswpin", "pswpout") and parts[1].isdigit():
+                counters["swap_in_pages" if parts[0] == "pswpin" else "swap_out_pages"] = int(parts[1])
+    except OSError:
+        pass
+    try:
+        # The command can contain parentheses. It is never returned or stored.
+        fields = (root / str(pid) / "stat").read_text().rsplit(")", 1)[1].split()
+        counters["native_cpu_ticks"] = int(fields[11]) + int(fields[12])
+    except (OSError, IndexError, ValueError):
+        pass
+    return counters
+
+
+class PressureWindow:
+    def __init__(self):
+        self.previous = None
+
+    def sample(self, pid, now=None, root=Path("/proc")):
+        if now is None:
+            now = time.monotonic_ns()
+        if self.previous and now - self.previous[0] < 1_500_000_000:
+            return None
+        current = pressure_counters(pid, root)
+        previous = self.previous
+        self.previous = (now, current)
+        if not previous:
+            return None
+        elapsed = (now - previous[0]) // 1000
+        old = previous[1]
+        out = {"window_ms": elapsed // 1000}
+        for key, value in current.items():
+            if key not in old or value < old[key]:
+                continue
+            delta = value - old[key]
+            if key.endswith("_wait_us") and delta <= elapsed:
+                out[key.replace("_wait_us", "_wait_pct")] = round(100 * delta / elapsed, 1)
+            elif key == "native_cpu_ticks":
+                # Percent of one logical CPU; GTK and its native threads may exceed 100%.
+                out["native_cpu_pct_one_core"] = round(100 * delta * 1_000_000 / (os.sysconf("SC_CLK_TCK") * elapsed), 1)
+            elif key.endswith("_pages"):
+                out[key] = delta
+        return out if len(out) > 1 else None
+
+
 def state_path():
     candidate = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
     if not candidate.is_absolute():
@@ -45,7 +105,7 @@ def state_path():
 
 
 def save(path, commit, rows):
-    doc = {"schema": 1, "build": commit, "samples": list(rows)}
+    doc = {"schema": 2, "build": commit, "samples": list(rows)}
     fd, temporary = tempfile.mkstemp(prefix=".rolling.", dir=path.parent)
     try:
         with os.fdopen(fd, "w") as out:
@@ -82,6 +142,16 @@ def collect(cmd, commit, path, reader, writer):
     publish = 0
     dirty = False
     proc = subprocess.Popen(cmd, env=env, pass_fds=(writer.fileno(),))
+    pressure = PressureWindow()
+
+    def append(row, capture=False):
+        row["mem_available_mib"] = mem_available()
+        if capture:
+            observation = pressure.sample(proc.pid)
+            if observation:
+                row["pressure"] = observation
+        rows.append(row)
+
     writer.close()
     while proc.poll() is None:
         try:
@@ -92,8 +162,7 @@ def collect(cmd, commit, path, reader, writer):
             proc.wait()
             break
         if row and (not rows or row["elapsed_ms"] > rows[-1]["elapsed_ms"]):
-            row["mem_available_mib"] = mem_available()
-            rows.append(row)
+            append(row, capture=True)
             dirty = True
         now = time.monotonic()
         if dirty and now >= publish:
@@ -113,8 +182,7 @@ def collect(cmd, commit, path, reader, writer):
         except OSError:
             break
         if row and (not rows or row["elapsed_ms"] > rows[-1]["elapsed_ms"]):
-            row["mem_available_mib"] = mem_available()
-            rows.append(row)
+            append(row)
             dirty = True
     if dirty:
         try:

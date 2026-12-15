@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -41,13 +42,39 @@ else:
     assert file.stat().st_mode & 0o777 == 0o600
     assert file.parent.stat().st_mode & 0o777 == 0o700
     raw = file.read_text()
-    assert len(raw) < 60000 and "example.invalid" not in raw
+    assert len(raw) < 100000 and "example.invalid" not in raw
     doc = json.loads(raw)
-    assert doc["schema"] == 1 and doc["build"] == COMMIT
+    assert doc["schema"] == 2 and doc["build"] == COMMIT
     rows = doc["samples"]
     assert len(rows) == 240 and rows[0]["elapsed_ms"] == 50000 and rows[-1]["elapsed_ms"] == 528000
-    assert set(rows[-1]) == {"elapsed_ms", "gtk_max_gap_ms", "live_views", "workers", "lite", "load_batch", "mem_available_mib"}
+    assert set(rows[-1]) - {"pressure"} == {"elapsed_ms", "gtk_max_gap_ms", "live_views", "workers", "lite", "load_batch", "mem_available_mib"}
     print("PASS rolling and owner-only; private/off gates; nonnumeric and out-of-bounds inputs excluded")
+
+spec = importlib.util.spec_from_file_location("fleet_rolling", SCRIPT)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+with tempfile.TemporaryDirectory() as d:
+    root = Path(d)
+    (root / "pressure").mkdir()
+    (root / "33").mkdir()
+    def counters(cpu, memory, swap, ticks):
+        (root / "pressure/cpu").write_text(f"some avg10=0.00 total={cpu}\n")
+        (root / "pressure/memory").write_text(f"some avg10=0.00 total={memory}\n")
+        (root / "vmstat").write_text(f"pswpin {swap}\npswpout 40\n")
+        (root / "33/stat").write_text("33 (private text including ) characters) "
+                                     + " ".join(["S"] + ["0"] * 10 + [str(ticks), "0"]))
+    window = module.PressureWindow()
+    counters(10, 200, 2, 0)
+    assert window.sample(33, 10**9, root) is None
+    assert window.sample(33, 2 * 10**9, root) is None
+    counters(500010, 100200, 9, os.sysconf("SC_CLK_TCK"))
+    assert window.sample(33, 3 * 10**9, root) == {
+        "window_ms": 2000, "cpu_wait_pct": 25.0, "memory_wait_pct": 5.0,
+        "swap_in_pages": 7, "swap_out_pages": 0, "native_cpu_pct_one_core": 50.0}
+    counters(1, 100200, 9, os.sysconf("SC_CLK_TCK"))
+    assert "cpu_wait_pct" not in window.sample(33, 5 * 10**9, root)
+    assert module.PressureWindow().sample(33, 10**9, root/"missing") is None
+    print("PASS aggregate deltas and native CPU rate; missing or reset counters omitted")
 
 if len(sys.argv) == 2:
     with tempfile.TemporaryDirectory() as d:
