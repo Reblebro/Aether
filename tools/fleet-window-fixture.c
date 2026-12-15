@@ -63,6 +63,37 @@ static void fixture_load(void *view,const char *url){
  webkit_web_view_load_html(WEBKIT_WEB_VIEW(view),html,url);
  g_free(encoded);g_free(html);
  }
+static const char *(*original_uri)(void *);
+static char promoted[6][96];
+static const char *mixed_uri(void *view){
+ for(unsigned i=0;i<G_N_ELEMENTS(promoted);i++)if(worker_tabs[i]->view==view)return promoted[i];
+ return original_uri(view);
+}
+static void count_roster(GtkWidget *widget,unsigned counts[2]){
+ if(GTK_IS_CHECK_BUTTON(widget)){
+  const char *label=gtk_button_get_label(GTK_BUTTON(widget));
+  if(label&&g_str_has_prefix(label,"Worker ")){
+   if(gtk_widget_is_sensitive(widget))counts[0]++;
+   else{
+    assert(strstr(label,"waiting for chat link"));
+    assert(!gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+    counts[1]++;
+   }
+  }
+ }
+ if(!GTK_IS_CONTAINER(widget))return;
+ GList *children=gtk_container_get_children(GTK_CONTAINER(widget));
+ for(GList *node=children;node;node=node->next)count_roster(node->data,counts);
+ g_list_free(children);
+}
+static gboolean verify_roster(gpointer unused){
+ (void)unused;
+ GtkWidget *compose=by_title("Fleet message");assert(compose);
+ unsigned counts[2]={0,0};count_roster(compose,counts);
+ assert(counts[0]==6&&counts[1]==6);
+ gtk_dialog_response(GTK_DIALOG(compose),GTK_RESPONSE_CANCEL);
+ return G_SOURCE_REMOVE;
+}
 static gboolean measure(gpointer unused){
  (void)unused;
  const gint64 now=g_get_monotonic_time();
@@ -99,6 +130,7 @@ static gboolean measure(gpointer unused){
    if(!t||!t->view||wk.loading(t->view)||g_strcmp0(wk.title(t->view),"Ready"))return G_SOURCE_CONTINUE;
   }
   grid_started=g_get_monotonic_time();
+  if(fresh&&!shape)worker_lights_enabled=TRUE; /* Status widgets only; profile is ephemeral. */
   if(!cold)gtk_button_clicked(GTK_BUTTON(worker_button));
   else{assert(starts==12&&!fleet_resume_source);printf("FLEET_WINDOW cold_resume_12_ms=%.1f\n",(grid_started-resume_started)/1000.);}
   phase=2;return G_SOURCE_CONTINUE;
@@ -142,6 +174,20 @@ static gboolean measure(gpointer unused){
  assert(now-send_started<12*G_USEC_PER_SEC);
  assert(opened-grid_started<3*G_USEC_PER_SEC);
  g_signal_emit_by_name(receipt,"response",GTK_RESPONSE_CLOSE);
+ if(fresh){
+  worker_lights_cancel();
+  original_uri=wk.uri;
+  for(unsigned i=0;i<G_N_ELEMENTS(promoted);i++)
+   g_snprintf(promoted[i],sizeof promoted[i],"https://chatgpt.com/c/e9f32000-dcdf-4d0d-aca7-%012u",i+1);
+  wk.uri=mixed_uri;
+  worker_lights_render();
+  assert(strstr(gtk_label_get_text(GTK_LABEL(worker_ready_badge)),"0/12 finished"));
+  g_timeout_add(10,verify_roster,NULL);
+  fleet_compose(NULL,NULL);
+  wk.uri=original_uri;
+  assert(!fleet_batch);
+  puts("FLEET_ROSTER assigned=12 selectable=6 pending_disabled=6 extra_sends=0");
+ }
  passed=1;gtk_main_quit();return G_SOURCE_REMOVE;
 }
 int main(int argc,char **argv){
