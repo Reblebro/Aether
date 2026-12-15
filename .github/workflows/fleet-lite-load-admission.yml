@@ -1,7 +1,7 @@
 name: Fleet Lite load admission
 on:
   push:
-    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration, john/aether-fleet-rolling-diagnostics, john/aether-fleet-studio-controls, john/aether-approved-dock-icon, john/aether-cosmic-fleet-identity, john/aether-fleet-pressure-report, john/aether-fleet-worker-lights, john/aether-fleet-friendly, john/aether-simple-view, john/aether-interactive-resize, john/aether-fleet-tile-refresh, john/aether-fleet-reopen-admission, john/aether-fleet-close-pending-fixture, john/aether-fleet-pressure-recovery-fixture, john/aether-fleet-capacity-fixture]
+    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration, john/aether-fleet-rolling-diagnostics, john/aether-fleet-studio-controls, john/aether-approved-dock-icon, john/aether-cosmic-fleet-identity, john/aether-fleet-pressure-report, john/aether-fleet-worker-lights, john/aether-fleet-friendly, john/aether-simple-view, john/aether-interactive-resize, john/aether-fleet-tile-refresh, john/aether-fleet-reopen-admission, john/aether-fleet-close-pending-fixture, john/aether-fleet-pressure-recovery-fixture, john/aether-fleet-capacity-fixture, john/aether-fleet-fresh-roster]
   workflow_dispatch:
 permissions:
   contents: read
