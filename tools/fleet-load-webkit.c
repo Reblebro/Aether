@@ -11,8 +11,8 @@ static int fixture_system_mem_low(void);
 #include <assert.h>
 #include <webkit2/webkit2.h>
 
-enum Mode { FULL, LITE, STALL, CANCEL, PRESSURE, REENTER, CLOSE_PENDING, RECOVER_PRESSURE };
-enum { TARGETS=6, LOCAL_DELAY_MS=1300 };
+enum Mode { FULL, LITE, STALL, CANCEL, PRESSURE, REENTER, CLOSE_PENDING, RECOVER_PRESSURE, AT_CAPACITY };
+enum { TARGETS=6, MAX_TARGETS=11, LOCAL_DELAY_MS=1300 };
 static enum Mode mode;
 static gboolean began, exited_grid, passed;
 static unsigned starts, finished, abandoned, peak, ticks;
@@ -25,7 +25,9 @@ static int gap_cmp(const void *a,const void *b){
  gint64 x=*(const gint64 *)a,y=*(const gint64 *)b;
  return (x>y)-(x<y);
 }
-static Tab *targets[TARGETS];
+static Tab *targets[MAX_TARGETS];
+static unsigned target_count=TARGETS;
+static GtkWidget *cap_survivors[TARGETS-1];
 static GtkWidget *before_exit;
 static int fixture_system_mem_low(void){return (mode==PRESSURE||mode==RECOVER_PRESSURE)&&starts>=2&&!memory_clear_at;}
 static const char html[]=
@@ -46,7 +48,7 @@ static gboolean local_finish(gpointer view){
 }
 static void delayed_local_load(void *view,const char *url){
  char id[37];
- assert(fleet_chat_id(url,id)&&starts<TARGETS);
+ assert(fleet_chat_id(url,id)&&starts<target_count);
  starts++;
  if(starts-finished-abandoned>peak)peak=starts-finished-abandoned;
  if(mode==CLOSE_PENDING&&starts==3)resumed_at=g_get_monotonic_time();
@@ -67,7 +69,7 @@ static gboolean tick(gpointer unused){
   browser_prefs[P_AUTO_RESUME]=0;
   browser_prefs[P_LIVE_LIMIT]=0;
   wk.load=delayed_local_load;
-  for(unsigned i=0;i<TARGETS;i++){
+  for(unsigned i=0;i<target_count;i++){
    char url[96];
    g_snprintf(url,sizeof url,"https://chatgpt.com/c/bbbbcccc-dddd-4aaa-8bbb-%012u",i+1);
    targets[i]=new_tab(url,0);assert(targets[i]&&targets[i]->dormant&&!targets[i]->view);
@@ -114,6 +116,28 @@ static gboolean tick(gpointer unused){
   }
   if(!exited_grid||now-exited_us<1900000||finished<2)return G_SOURCE_CONTINUE;
   assert(starts==2&&targets[0]->view==before_exit);
+ }else if(mode==AT_CAPACITY){
+  if(!exited_grid){
+   if(fleet_resume_source||finished<TARGETS)return G_SOURCE_CONTINUE;
+   assert(starts==TARGETS&&finished==TARGETS&&live_views==TARGETS&&peak==2);
+   for(unsigned i=TARGETS;i<target_count;i++)assert(!targets[i]->view&&targets[i]->dormant);
+   gtk_button_clicked(GTK_BUTTON(fleet_resume_button));
+   assert(!fleet_resume_source&&starts==TARGETS);
+   for(unsigned i=1;i<TARGETS;i++)cap_survivors[i-1]=targets[i]->view;
+   browser_prefs[P_CONFIRM]=0; /* Only the temporary fixture owns these tabs. */
+   close_specific(targets[0]);targets[0]=NULL;
+   assert(!worker_grid&&live_views==TARGETS-1);
+   gtk_button_clicked(GTK_BUTTON(worker_button));
+   assert(worker_grid&&worker_lite&&gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==WORKER_CAPACITY);
+   gtk_button_clicked(GTK_BUTTON(fleet_resume_button));assert(fleet_resume_source);
+   exited_grid=TRUE;
+   return G_SOURCE_CONTINUE;
+  }
+  if(fleet_resume_source||finished<TARGETS+1)return G_SOURCE_CONTINUE;
+  assert(starts==TARGETS+1&&finished==TARGETS+1&&live_views==TARGETS&&peak==2);
+  for(unsigned i=1;i<TARGETS;i++)assert(targets[i]->view==cap_survivors[i-1]);
+  printf("CAPACITY slots=%d first_loaded=%u second_started=1 final_live=%u survivor_views=%u dormant=%u peak=%u\n",
+         WORKER_CAPACITY,(unsigned)TARGETS,live_views,(unsigned)TARGETS-1,target_count-starts,peak);
  }else if(mode==RECOVER_PRESSURE){
   if(!memory_clear_at){
    if(fleet_resume_source||finished<2)return G_SOURCE_CONTINUE;
@@ -154,7 +178,7 @@ static gboolean tick(gpointer unused){
   if(mode==REENTER)printf("REENTER_LOADS starts=%u finishes=%u peak=%u original_view_preserved=%d\n",starts,finished,peak,targets[0]->view==before_exit);
   assert(peak==(mode==FULL?TARGETS:2));
  }
- for(unsigned i=starts;i<TARGETS;i++)assert(!targets[i]->view&&targets[i]->dormant);
+ for(unsigned i=starts;i<target_count;i++)assert(!targets[i]->view&&targets[i]->dormant);
  assert(ticks>=20&&heartbeats>=19);
  qsort(heartbeat_us,heartbeats,sizeof heartbeat_us[0],gap_cmp);
  unsigned over50=0;
@@ -172,6 +196,7 @@ int main(int argc,char **argv){
  else if(!strcmp(argv[1],"cancel"))mode=CANCEL;
  else if(!strcmp(argv[1],"pressure"))mode=PRESSURE;
  else if(!strcmp(argv[1],"pressure-recovery"))mode=RECOVER_PRESSURE;
+ else if(!strcmp(argv[1],"capacity")){mode=AT_CAPACITY;target_count=MAX_TARGETS;}
  else if(!strcmp(argv[1],"reenter"))mode=REENTER;
  else if(!strcmp(argv[1],"close-pending"))mode=CLOSE_PENDING;
  else assert(!strcmp(argv[1],"full"));
