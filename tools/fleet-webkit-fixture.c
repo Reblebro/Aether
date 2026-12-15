@@ -20,7 +20,15 @@ static void check(WebKitWebView *v,const char *script,const char *world,const ch
  webkit_web_view_evaluate_javascript(v,script,-1,world,NULL,NULL,evaluated,NULL);
  guint id=g_timeout_add_seconds(12,loop_timeout,NULL);
  g_main_loop_run(loop);g_source_remove(id);
- if(!answer||strcmp(answer,expected)){g_printerr("Expected <%s>, actual <%s>\n",expected,answer?answer:"missing");_Exit(3);}
+ gboolean matched=answer&&!strcmp(answer,expected);
+ if(answer&&!strcmp(expected,"waiting with no candidates")){
+  unsigned fields[8]={0};int end=0;
+  matched=sscanf(answer,"waiting %u %u %u %u %u %u %u %u%n",
+      &fields[0],&fields[1],&fields[2],&fields[3],&fields[4],&fields[5],&fields[6],&fields[7],&end)==8
+      &&answer[end]=='\0'&&fields[0]>0&&fields[1]>0;
+  for(unsigned i=2;i<8;i++)matched=matched&&fields[i]==0;
+ }
+ if(!matched){g_printerr("Expected <%s>, actual <%s>\n",expected,answer?answer:"missing");_Exit(3);}
  g_free(answer);
 }
 static void loaded(WebKitWebView *view,WebKitLoadEvent ev,gpointer ignored){
@@ -86,7 +94,7 @@ static void run_page(const char *initial,const char *stage_expected,gboolean cha
   if(change_draft)check(v,"document.querySelector('#prompt-textarea,[data-e2e]').textContent='different'; 'ok'",NULL,"ok");
   if(variant==10){
    check(v,"document.querySelector('button').removeAttribute('data-testid'); document.querySelector('button').setAttribute('aria-label','Start voice'); 'ok'",NULL,"ok");
-   check(v,click,world,"waiting for send control");
+   check(v,click,world,"waiting with no candidates");
    check(v,"document.querySelector('output').textContent",NULL,"0");
    check(v,"document.querySelector('button').setAttribute('aria-label','Send prompt'); 'ok'",NULL,"ok");
   }
