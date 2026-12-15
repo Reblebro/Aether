@@ -1978,7 +1978,7 @@ typedef struct{
 typedef struct{
  FleetResumeTarget targets[WORKER_CAPACITY];
  unsigned count,next,started,skipped,deferred,peak_in_flight;
- gboolean paced;
+ gboolean paced, memory_deferred;
  FleetLoadGate gate;
 } FleetResumeQueue;
 static guint fleet_resume_source;
@@ -2028,6 +2028,8 @@ static gboolean fleet_resume_step(gpointer data){
   enum FleetLoadDecision d=fleet_load_decide(&q->gate,pending,g_get_monotonic_time()/1000);
   if(d==FLEET_LOAD_WAIT)return G_SOURCE_CONTINUE;
   if(d==FLEET_LOAD_DEFER){q->deferred=q->count-q->next;goto done;}
+  /* Sample once per permitted start, never on blocked timer ticks. */
+  if(fleet_system_mem_low()){q->memory_deferred=TRUE;q->deferred=q->count-q->next;goto done;}
  }
  FleetResumeTarget *item=&q->targets[q->next++];
  GObject *page=g_weak_ref_get(&item->page);
@@ -2049,7 +2051,7 @@ done:;
  gtk_widget_set_sensitive(fleet_resume_button,TRUE);
  gtk_button_set_label(GTK_BUTTON(fleet_resume_button),"Load chats");
  char message[192];
- if(q->deferred)g_snprintf(message,sizeof message,"Started %u saved chat loads; skipped %u. %u still suspended because loads are slow. No retry was made.",q->started,q->skipped,q->deferred);
+ if(q->deferred)g_snprintf(message,sizeof message,"Started %u saved chat loads; skipped %u. %u still suspended because %s. No retry was made.",q->started,q->skipped,q->deferred,q->memory_deferred?"available RAM is low":"loads are slow");
  else g_snprintf(message,sizeof message,"Started %u saved chat loads; skipped %u. Open Fleet once the chats are ready.",q->started,q->skipped);
  say(message);
  return G_SOURCE_REMOVE;

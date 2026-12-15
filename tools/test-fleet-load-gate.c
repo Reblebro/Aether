@@ -23,7 +23,23 @@ static unsigned run(int lite){
  return peak;
 }
 
+static int mem_low(const char *text){
+ FILE *f=tmpfile();assert(f);
+ fputs(text,f);rewind(f);
+ int low=fleet_mem_low(f);fclose(f);return low;
+}
+
 int main(void){
+ assert(mem_low("MemTotal: 16108012 kB\nMemAvailable: 65372 kB\n"));
+ assert(!mem_low("MemTotal: 16108012 kB\nMemAvailable: 786432 kB\n"));
+ assert(mem_low("MemTotal: 4194304 kB\nMemAvailable: 500000 kB\n"));
+ assert(!mem_low("MemTotal: 4194304 kB\nMemAvailable: 600000 kB\n"));
+ assert(!mem_low("MemTotal: 16108012 kB\n"));
+ assert(!mem_low("MemTotal: 16108012 kB\nMemAvailable: 1 MB\n"));
+ assert(!mem_low("MemAvailable: 1 kB\nMemAvailable: 2 kB\nMemTotal: 16108012 kB\n"));
+ assert(!mem_low("MemAvailable: -1 kB\nMemTotal: 16108012 kB\n"));
+ assert(!mem_low("MemAvailable: 20000000 kB\nMemTotal: 16108012 kB\n"));
+ puts("PASS Linux RAM floor for low, sufficient and invalid samples");
  unsigned baseline=run(0),lite=run(1);
  assert(baseline==6&&lite==2);
  printf("Simulated peak overlapping starts for six two-second offline loads: %u -> %u\n",baseline,lite);

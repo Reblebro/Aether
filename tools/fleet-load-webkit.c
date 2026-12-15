@@ -1,12 +1,16 @@
 /* This binary never requests a remote URL. The normal 'Load chats' path
  * creates WebKit views, then the test hook takes them to synthetic HTML. */
+#include "../fleet_load_gate.h"
+static int fixture_system_mem_low(void);
+#define fleet_system_mem_low fixture_system_mem_low
 #define main aether_browser_main
 #include "../browser.c"
 #undef main
+#undef fleet_system_mem_low
 #include <assert.h>
 #include <webkit2/webkit2.h>
 
-enum Mode { FULL, LITE, STALL, CANCEL };
+enum Mode { FULL, LITE, STALL, CANCEL, PRESSURE };
 enum { TARGETS=6, LOCAL_DELAY_MS=1300 };
 static enum Mode mode;
 static gboolean began, exited_grid, passed;
@@ -14,6 +18,7 @@ static unsigned starts, finished, peak, ticks;
 static gint64 started, exited_us;
 static Tab *targets[TARGETS];
 static GtkWidget *before_exit;
+static int fixture_system_mem_low(void){return mode==PRESSURE&&starts>=2;}
 static const char html[]=
  "<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy "
  "content=\"default-src 'none'\"><title>Local Fleet load</title><main>Offline fixture</main>";
@@ -69,6 +74,9 @@ static gboolean tick(gpointer unused){
   }
   if(!exited_grid||now-exited_us<1900000||finished<2)return G_SOURCE_CONTINUE;
   assert(starts==2&&targets[0]->view==before_exit);
+ }else if(mode==PRESSURE){
+  if(fleet_resume_source||finished<2)return G_SOURCE_CONTINUE;
+  assert(starts==2&&finished==2&&live_views==2&&elapsed<15000);
  }else if(mode==STALL){
   if(fleet_resume_source)return G_SOURCE_CONTINUE;
   assert(starts==2&&finished==0&&elapsed>=15000);
@@ -89,6 +97,7 @@ int main(int argc,char **argv){
  if(!strcmp(argv[1],"lite"))mode=LITE;
  else if(!strcmp(argv[1],"stall"))mode=STALL;
  else if(!strcmp(argv[1],"cancel"))mode=CANCEL;
+ else if(!strcmp(argv[1],"pressure"))mode=PRESSURE;
  else assert(!strcmp(argv[1],"full"));
  char *args[]={"aether-load-fixture","--private","--software-rendering",NULL};
  started=g_get_monotonic_time();g_timeout_add(20,tick,NULL);
