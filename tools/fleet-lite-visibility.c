@@ -79,6 +79,10 @@ static gboolean tick(gpointer ignored){
    wk.evaluate(t->view,used[i]?arm:hidden_arm,-1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(i));
   }
   assert(visible_count==(lite?1:panes));
+  GdkMonitor *monitor=gdk_display_get_primary_monitor(gdk_display_get_default());
+  GdkRectangle rect={0};if(monitor)gdk_monitor_get_geometry(monitor,&rect);
+  assert(rect.width>0&&rect.height>0);
+  printf("FIXTURE_SCREEN width=%d height=%d\n",rect.width,rect.height);
   run_started=g_get_monotonic_time();puts("RESOURCE_WINDOW_BEGIN");phase=3;return G_SOURCE_CONTINUE;
  }
  if(pending)return G_SOURCE_CONTINUE;

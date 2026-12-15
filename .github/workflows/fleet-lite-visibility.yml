@@ -18,3 +18,8 @@ jobs:
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
           cc -std=c11 -O2 -Wall -Wextra -Werror tools/fleet-lite-visibility.c core.c -o /tmp/lite-visibility $(pkg-config --cflags --libs webkit2gtk-4.1) -ldl
           xvfb-run -a -s '-screen 0 1280x800x24' bash -c 'openbox >/tmp/wm.log 2>&1 & python3 tools/fleet-render-resources.py /tmp/lite-visibility'
+      - name: Check six loaded slots on a smaller screen
+        run: |
+          xvfb-run -a -s '-screen 0 1024x768x24' bash -c 'set -eo pipefail; openbox >/tmp/small-wm.log 2>&1 & /tmp/lite-visibility lite | tee /tmp/lite-small.log'
+          grep -Fx 'FIXTURE_SCREEN width=1024 height=768' /tmp/lite-small.log
+          grep -Fx 'LITE_VISIBILITY loaded=6 mapped=1 document_hidden=5 slots=12' /tmp/lite-small.log
