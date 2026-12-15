@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   fleet:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
@@ -28,4 +28,5 @@ jobs:
       - name: Time the actual eight-worker window and send flow offline
         run: |
           cc -std=c11 -O2 -Wall -Wextra -Werror tools/fleet-window-fixture.c core.c -o /tmp/aether-fleet-window $(pkg-config --cflags --libs webkit2gtk-4.1) -ldl
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
           timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window
