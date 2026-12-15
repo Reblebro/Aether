@@ -11,6 +11,8 @@ static void *count_alloc(gsize bytes){allocations++;return g_malloc(bytes);}
 static void *count_zero(gsize bytes){allocations++;return g_malloc0(bytes);}
 static char *count_strdup(const char *in){allocations++;return g_strdup(in);}
 #undef g_new0
+#undef g_strdup
+#undef g_malloc
 #define g_new0(type,n) ((type *)count_zero(sizeof(type)*(n)))
 #define g_strdup(x) count_strdup(x)
 #define g_malloc(x) count_alloc(x)
