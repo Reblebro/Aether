@@ -113,7 +113,7 @@ def main():
                 print(json.dumps(dict(event=kind, elapsed_s=round(time.monotonic()-start, 3), **data)),
                       file=report, flush=True)
         record("system", commit=args.commit, utc=datetime.datetime.now(datetime.timezone.utc).isoformat(), **environment())
-        child = subprocess.Popen([str(args.binary.resolve()), "--resume-after-update", "--perf-trace", "--scheduler-report"],
+        child = subprocess.Popen([str(args.binary.resolve()), "--fleet-preview", "--resume-after-update", "--perf-trace", "--scheduler-report"],
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         def consume():
             for line in child.stdout:
