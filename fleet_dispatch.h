@@ -83,7 +83,7 @@ FLEET_TIMEOUT_BANNER \
   "if(Array.from(document.querySelectorAll('dialog[open],[role=dialog][aria-modal=true]')).some(d=>visible(d)&&!d.contains(ed)))return 'close the ChatGPT overlay';" \
 "const raw=()=>box?ed.value:ed.textContent;const read=()=>(box?ed.value:ed.innerText).replace(/\\r\\n/g,'\\n').replace(/\\u00a0/g,' ');" \
 "const same=()=>box?read()===body:read().replace(/\\n+$/g,'')===body.replace(/\\n+$/g,'')||raw()===body;" \
-"if(document.querySelector('[data-testid=stop-button]'))return 'chat busy';" \
+"if(Array.from(document.querySelectorAll('button[data-testid=stop-button],button[aria-label=\"Stop generating\" i],button[aria-label=\"Stop response\" i],button[aria-label=\"Stop streaming\" i]')).some(b=>visible(b)&&!b.closest('[data-message-author-role],[hidden],[aria-hidden=true]')))return 'chat busy';" \
 "if(form.querySelector('[data-testid*=attachment-preview],[data-testid*=file-preview]')||Array.from(form.querySelectorAll('input[type=file]')).some(i=>i.files?.length))return 'attachment present';"
 #define FLEET_EMPTY "if(read().trim()||raw().trim())return 'existing draft';"
 #define FLEET_INSPECT_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER FLEET_EMPTY "return 'ready to stage';})()"
@@ -111,5 +111,7 @@ FLEET_TIMEOUT_BANNER \
 "return ['waiting',Math.min(innerWidth,10000),Math.min(innerHeight,10000),matched.length,matched.filter(visible).length,matched.filter(inView).length,candidates.length," \
 "candidates.filter(e=>e.disabled||e.getAttribute('aria-disabled')==='true').length,document.querySelector('#composer-submit-button')?1:0].join(' ');}" \
 "if(scope.querySelector('[data-testid*=attachment-preview],[data-testid*=file-preview]')||Array.from(scope.querySelectorAll('input[type=file]')).some(i=>i.files?.length)){clear();return 'attachment present';}" \
-"clear();candidates[0].click();return 'send clicked';})()"
+FLEET_PROMPT_ID \
+"const prior=users(document),previous=promptId(prior[prior.length-1]);" \
+"clear();candidates[0].click();return previous?'send clicked '+previous:'send clicked';})()"
 #endif

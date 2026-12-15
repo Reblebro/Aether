@@ -35,6 +35,11 @@
 "if(notice(p))return true;}}}" \
 "n=reverse(n.previousElementSibling,n.parentElement);}" \
 "return false;};"
+/* Match only the IDs that ChatGPT exposes on the user message. */
+#define FLEET_PROMPT_ID \
+"const promptId=e=>{const id=e?.getAttribute('data-message-id')||e?.closest('[data-message-id]')?.getAttribute('data-message-id');" \
+"return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id||'')?id.toLowerCase():'';};" \
+"const users=r=>r.querySelectorAll('[data-message-author-role=user]');"
 /* Read the latest reply's completion controls; never return message text. */
 #define FLEET_STATUS_SCRIPT "(()=>{const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));" \
 "if(location.origin!=='https://chatgpt.com'||location.href!==dec('%s')||document.readyState!=='complete')return 'unknown';" \
@@ -45,15 +50,18 @@ FLEET_TIMEOUT_BANNER \
 "if(observedDeliveryTimeout(root))return 'delivery-timeout';" \
 "if(root.querySelector('[data-testid=conversation-turn-error],[data-testid=rate-limit-error],[data-testid=conversation-error],[data-testid=error-message]'))return 'error';" \
 "if(root.querySelector('[role=alert],[data-testid*=rate-limit],[data-testid*=error]'))return 'unknown';" \
-"const busy='button[data-testid=stop-button],button[aria-label=\"Stop generating\" i]';" \
-"if(root.querySelector(busy))return 'working';" \
+FLEET_PROMPT_ID \
+"const busy=root.querySelector('button[data-testid=stop-button],button[aria-label=\"Stop generating\" i],button[aria-label=\"Stop response\" i],button[aria-label=\"Stop streaming\" i]');" \
+"const readings=users(root);const last=readings[readings.length-1];const key=promptId(last);" \
+"if(busy&&busy.getClientRects().length&&!busy.closest('[data-message-author-role],[hidden],[aria-hidden=true]'))return key?'working '+key:'working';" \
 "const messages=root.querySelectorAll('[data-message-author-role=user],[data-message-author-role=assistant]');" \
 "if(messages.length<2)return 'unknown';" \
 "const reply=messages[messages.length-1],prompt=messages[messages.length-2];" \
-"if(reply.getAttribute('data-message-author-role')!=='assistant'||prompt.getAttribute('data-message-author-role')!=='user')return 'unknown';" \
-"const turn=reply.closest('[data-testid^=conversation-turn-]');" \
-"const key=prompt.getAttribute('data-message-id');" \
-"const action=turn?.querySelector('button[data-testid=copy-turn-action-button]:not([disabled]):not([aria-disabled=true])');" \
-"if(!action||!key||!(/^[0-9a-f-]{36}$/i).test(key))return 'unknown';" \
-"return 'finished '+key;})()"
+"if(reply.getAttribute('data-message-author-role')!=='assistant'||prompt!==last||!key)return 'unknown';" \
+"const turn=reply.closest('[data-testid^=conversation-turn-],article,[data-turn=assistant]');" \
+"if(!turn||turn.contains(prompt))return 'unknown';" \
+"const buttons=turn.querySelectorAll('button[data-testid=copy-turn-action-button],button[aria-label=\"Copy\" i],button[aria-label=\"Copy response\" i]');" \
+"const done=Array.from(buttons).some(b=>!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length&&" \
+"(b.matches('[data-testid=copy-turn-action-button]')||!reply.contains(b))&&!b.closest('[hidden],[aria-hidden=true]'));" \
+"return done?'finished '+key:'unknown';})()"
 #endif

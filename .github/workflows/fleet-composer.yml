@@ -1,7 +1,7 @@
 name: Aether Linux fleet composer
 on:
   push:
-    branches: [john/aether-fleet-submit-control, john/aether-fleet-fresh-roster, john/fleet-paced-delivery, john/omnilink-integrated, john/fleet-delivery-diagnosis, john/fleet-long-chat]
+    branches: [john/aether-fleet-submit-control, john/aether-fleet-fresh-roster, john/fleet-paced-delivery, john/omnilink-integrated, john/fleet-delivery-diagnosis, john/fleet-long-chat, john/fleet-status-fix]
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +35,7 @@ jobs:
           timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window --shape
           timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window --paced
           timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window --delivery
+          timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window --badge
 
   pop-abi:
     runs-on: ubuntu-24.04

@@ -82,7 +82,7 @@ static void perf_mark(const char *event){if(perf_trace)fprintf(stderr,"AETHER_PE
 static gboolean perf_tick(gpointer unused){(void)unused;gint64 now=g_get_monotonic_time();double gap=(now-perf_last_tick)/1000.;perf_last_tick=now;if(gap>80.)fprintf(stderr,"AETHER_PERF main_gap ms=%.3f gap_ms=%.3f\n",(now-perf_origin)/1000.,gap);return G_SOURCE_CONTINUE;}
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button,*worker_cover,*worker_light;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial, load_finish_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used,worker_fleet_visible;guint worker_status_nav;gint64 worker_status_when,worker_status_click_at,tile_reload_last;int worker_status,worker_status_awaiting,worker_status_seen_busy,worker_status_assigned;char worker_status_key[37];double worker_saved_zoom;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button,*worker_cover,*worker_light;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial, load_finish_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used,worker_fleet_visible;guint worker_status_nav;gint64 worker_status_when,worker_status_click_at,tile_reload_last;int worker_status,worker_status_awaiting,worker_status_assigned;char worker_status_key[37],worker_status_click_base[37],worker_status_busy_key[37];double worker_saved_zoom;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 #ifndef TEST_GTK_ABI
 #define WORKER_CAPACITY FLEET_LIMIT
 static GtkWidget *worker_grid,*worker_button,*fleet_resume_button,*worker_lite_button,*worker_ready_badge,*worker_status_menu;
@@ -2262,7 +2262,7 @@ static void fleet_result(FleetSend *send,const char *result){
   if(t){
    t->worker_fleet_visible=0;worker_apply_visibility(t);
    if(!strcmp(result,"send clicked")||!strcmp(result,"delivery unknown")){
-    t->worker_status_awaiting=1;t->worker_status_seen_busy=0;
+    t->worker_status_awaiting=1;
     t->worker_status_when=0;t->worker_status=0;t->worker_status_nav=t->navigation_serial;
     t->worker_status_click_at=!strcmp(result,"send clicked")?g_get_monotonic_time():0;
    }
@@ -2331,7 +2331,18 @@ static void fleet_clicked(GObject *view,GAsyncResult *result,gpointer data){
  if(waiting&&send->send_checks>=6&&perf_trace)
   fprintf(stderr,"AETHER_FLEET send_shape worker=%u width=%u height=%u matches=%u visible=%u on_screen=%u local=%u disabled=%u submit_id=%u\n",
    send->batch->target[send->index].worker,geom[0],geom[1],geom[2],geom[3],geom[4],geom[5],geom[6],geom[7]);
- const char *out=waiting?"send unavailable; draft left":send->expired?"delivery unknown":fleet_known_result(s);
+ const gboolean keyed=!send->expired&&s&&g_str_has_prefix(s,"send clicked ")&&g_uuid_string_is_valid(s+13);
+ const char *out=waiting?"send unavailable; draft left":send->expired?"delivery unknown":keyed?"send clicked":fleet_known_result(s);
+ if(!strcmp(out,"send clicked")||!strcmp(out,"delivery unknown")){
+  FleetTarget *target=&send->batch->target[send->index];
+  GObject *page=g_weak_ref_get(&target->page);
+  Tab *owner=page?g_object_get_data(page,"tab"):NULL;
+  if(owner&&owner->navigation_serial==target->nav){
+   owner->worker_status_click_base[0]=owner->worker_status_busy_key[0]=0;
+   if(keyed)g_strlcpy(owner->worker_status_click_base,s+13,sizeof owner->worker_status_click_base);
+  }
+  if(page)g_object_unref(page);
+ }
  fleet_clear_eval(send);g_free(s);
  /* Only a positive no-click receipt permits another readiness check. Never
   * repeat a click or a request with an unconfirmed outcome. */
@@ -2611,7 +2622,7 @@ static const char *worker_status_uri(Tab *t){
 }
 static void worker_lights_render(void){
  if(!worker_grid||!worker_ready_badge)return;
- unsigned assigned=0,finished=0,limited=0,errors=0;gint64 now=g_get_monotonic_time();
+ unsigned assigned=0,finished=0,working=0,checking=0,limited=0,errors=0;gint64 now=g_get_monotonic_time();
  for(unsigned i=0;i<WORKER_CAPACITY;i++){
   Tab *t=worker_tabs[i];if(!t||!t->worker_light)continue;
   char id[37];
@@ -2621,6 +2632,8 @@ static void worker_lights_render(void){
     t->worker_status_when&&now-t->worker_status_when<40*G_USEC_PER_SEC?t->worker_status:WORKER_STATUS_UNKNOWN;
   if(known)assigned++;
   if(state==WORKER_STATUS_FINISHED)finished++;
+  if(state==WORKER_STATUS_BUSY)working++;
+  if(state==WORKER_STATUS_UNKNOWN&&known&&t->worker_status_awaiting)checking++;
   if(state==WORKER_STATUS_LIMITED)limited++;
   gboolean error=state==WORKER_STATUS_ERROR||state==WORKER_STATUS_DELIVERY_TIMEOUT;
   if(error)errors++;
@@ -2635,6 +2648,8 @@ static void worker_lights_render(void){
  gboolean all=assigned&&assigned==finished;
  GString *summary=g_string_new(NULL);
  g_string_printf(summary,"%s %u/%u finished",all?"●":"💬",finished,assigned);
+ if(working)g_string_append_printf(summary," · %u working",working);
+ if(checking)g_string_append_printf(summary," · %u checking",checking);
  if(limited)g_string_append_printf(summary," · %u limited",limited);
  if(errors)g_string_append_printf(summary," · %u errors",errors);
  char *plain=g_string_free(summary,FALSE);
@@ -2663,15 +2678,18 @@ static void worker_light_done(GObject *view,GAsyncResult *result,gpointer data){
    t->worker_status=WORKER_STATUS_LIMITED;
   }else if(!g_strcmp0(answer,"delivery-timeout")){
    t->worker_status=WORKER_STATUS_DELIVERY_TIMEOUT;
-   t->worker_status_seen_busy=0;
+   t->worker_status_busy_key[0]=0;
   }else if(!g_strcmp0(answer,"error")){
    t->worker_status=WORKER_STATUS_ERROR;
-  }else if(!g_strcmp0(answer,"working")){
-   t->worker_status=WORKER_STATUS_BUSY;t->worker_status_seen_busy=1;
+  }else if(!g_strcmp0(answer,"working")||(answer&&g_str_has_prefix(answer,"working ")&&g_uuid_string_is_valid(answer+8))){
+   t->worker_status=WORKER_STATUS_BUSY;
+   if(answer[7]==' '&&(!t->worker_status_click_base[0]||strcmp(answer+8,t->worker_status_click_base)))
+    g_strlcpy(t->worker_status_busy_key,answer+8,sizeof t->worker_status_busy_key);
   }else if(answer&&strlen(answer)==45&&g_str_has_prefix(answer,"finished ")&&g_uuid_string_is_valid(answer+9)){
    const char *key=answer+9;
-   if(!t->worker_status_awaiting||t->worker_status_seen_busy||
-      (t->worker_status_key[0]&&strcmp(t->worker_status_key,key))){
+   const char *before=t->worker_status_click_base[0]?t->worker_status_click_base:t->worker_status_key;
+   if(!t->worker_status_awaiting||(before[0]&&strcmp(before,key))||
+      (t->worker_status_busy_key[0]&&!strcmp(t->worker_status_busy_key,key))){
     t->worker_status=WORKER_STATUS_FINISHED;t->worker_status_awaiting=0;
     g_strlcpy(t->worker_status_key,key,sizeof t->worker_status_key);
    }
@@ -2865,7 +2883,7 @@ static void worker_toggle(GtkWidget *w,gpointer data){
  if(fleet_resume_button)gtk_widget_show(fleet_resume_button);
  if(worker_lite_button)gtk_widget_show(worker_lite_button);
  if(worker_status_menu&&worker_lights_enabled){gtk_widget_show(worker_status_menu);worker_light_next=0;worker_lights_render();
-  worker_light_clock=g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE,1800,worker_lights_tick,NULL,NULL);}
+  worker_light_clock=g_timeout_add_full(G_PRIORITY_DEFAULT,1200,worker_lights_tick,NULL,NULL);}
  worker_building=FALSE;resize_apply_all();refresh(active());
  if(renderer_report)fprintf(stderr,"AETHER_WORKERS enter slots=%d live=%u\n",MIN(n,WORKER_CAPACITY),live_views);
 }
