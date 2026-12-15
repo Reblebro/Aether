@@ -1,0 +1,48 @@
+name: Aether Workers responsiveness
+on:
+  push:
+    branches: [john/aether-workers-responsiveness]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  worker-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth xdotool openbox librsvg2-common shared-mime-info adwaita-icon-theme
+      - name: Native workspace recycling regression
+        run: |
+          make core-test render-test checkpoint-test all
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a ./aether --self-test-ui
+      - name: Count the same ten round trips on the unmodified workspace code
+        run: |
+          git show HEAD^:browser.c > /tmp/aether-worker-before.c
+          python3 - <<'PYBASE'
+          from pathlib import Path
+          p = Path('/tmp/aether-worker-before.c')
+          s = p.read_text()
+          marker = ' puts("PASS eight native worker panels'
+          assert s.count(marker) == 1
+          pos = s.index(marker)
+          p.write_text(s[:pos] + """ unsigned long before=home_builds;
+           for(int i=0;i<10;i++){worker_toggle(NULL,NULL);worker_exit();}
+           printf("Baseline ten Workers round trips: %lu builds\\n",home_builds-before);
+           assert(home_builds-before==90);
+           gtk_main_quit();return FALSE;
+          """ + s[pos:])
+          PYBASE
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I. /tmp/aether-worker-before.c core.c -o /tmp/aether-worker-before $(pkg-config --cflags --libs gtk+-3.0) -ldl
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a /tmp/aether-worker-before --self-test-ui
+      - name: Eight real WebKit pages and trusted input without reload
+        run: |
+          xvfb-run -a -s "-screen 0 1600x1000x24" sh -c '
+            openbox >/tmp/aether-workers-wm.log 2>&1 &
+            trap "kill $! 2>/dev/null || true" EXIT
+            python3 -u tools/workers-grid-real.py
+          '

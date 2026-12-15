@@ -71,7 +71,7 @@ static void perf_mark(const char *event){if(perf_trace)fprintf(stderr,"AETHER_PE
 static gboolean perf_tick(gpointer unused){(void)unused;gint64 now=g_get_monotonic_time();double gap=(now-perf_last_tick)/1000.;perf_last_tick=now;if(gap>80.)fprintf(stderr,"AETHER_PERF main_gap ms=%.3f gap_ms=%.3f\n",(now-perf_origin)/1000.,gap);return G_SOURCE_CONTINUE;}
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button,*worker_placeholder;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 #ifndef TEST_GTK_ABI
 #define WORKER_CAPACITY 8
 static GtkWidget *worker_grid,*worker_button;
@@ -398,13 +398,18 @@ static gboolean draw_core(GtkWidget *w,cairo_t *cr,gpointer data){
 static unsigned long home_builds=0, direct_launches=0;
 static GtkWidget *tab_content(Tab *t){return t->worker_body?t->worker_body:t->page;}
 static void home(Tab *t){
- if(t->view||t->placeholder)return;
+ if(t->view)return;
+#ifndef TEST_GTK_ABI
+ if(t->worker_body?t->worker_placeholder!=NULL:t->placeholder!=NULL)return;
+#else
+ if(t->placeholder)return;
+#endif
  t->defer_home=0;
  if(scheduler_report)home_builds++;
 #ifndef TEST_GTK_ABI
  if(t->worker_body){
   GtkWidget *panel=gtk_box_new(GTK_ORIENTATION_VERTICAL,4);
-  t->placeholder=panel;
+  t->worker_placeholder=panel;
   GtkWidget *open=gtk_button_new_with_label(t->dormant?"Resume tab":"Open ChatGPT");
   gtk_widget_set_halign(open,GTK_ALIGN_CENTER);gtk_widget_set_valign(open,GTK_ALIGN_CENTER);
   gtk_box_pack_start(GTK_BOX(panel),open,TRUE,FALSE,0);
@@ -458,6 +463,9 @@ static gboolean worker_view_focus(GtkWidget *w,GdkEvent *event,gpointer data){
 }
 #endif
 static void attach_view(Tab *t,GtkWidget *v){
+#ifndef TEST_GTK_ABI
+ if(t->worker_placeholder){gtk_widget_destroy(t->worker_placeholder);t->worker_placeholder=NULL;}
+#endif
  if(t->placeholder){gtk_widget_destroy(t->placeholder);t->placeholder=NULL;}
  t->view=v;t->defer_home=0;live_views++;t->dormant=0;gtk_box_pack_start(GTK_BOX(tab_content(t)),v,TRUE,TRUE,0);
  wk.zoom_set(v,browser_prefs[P_ZOOM]/100.0);
@@ -1916,7 +1924,7 @@ static void worker_exit(void){
  for(int i=0;i<WORKER_CAPACITY;i++){
   Tab *t=worker_tabs[i];if(!t)continue;
   if(t->view)worker_move(t->view,t->page);
-  if(t->placeholder){gtk_widget_destroy(t->placeholder);t->placeholder=NULL;}
+  t->worker_placeholder=NULL; /* The grid owns the compact placeholder. */
   t->worker_body=t->worker_title=t->worker_select_button=NULL;worker_tabs[i]=NULL;
  }
  gtk_widget_destroy(grid);gtk_widget_show(notebook);
@@ -1980,7 +1988,8 @@ static void worker_toggle(GtkWidget *w,gpointer data){
   gtk_box_pack_start(GTK_BOX(card),t->worker_body,TRUE,TRUE,0);
   gtk_widget_set_hexpand(card,TRUE);gtk_widget_set_vexpand(card,TRUE);
   gtk_grid_attach(GTK_GRID(worker_grid),card,i%4,i/4,1,1);gtk_widget_show_all(card);
-  if(t->placeholder){gtk_widget_destroy(t->placeholder);t->placeholder=NULL;}
+  /* Keep the ordinary workspace in the hidden notebook. Only its compact
+   * worker tile belongs to the grid; neither needs to rebuild the other. */
   if(t->view)worker_move(t->view,t->worker_body);else home(t);
  }
  g_signal_connect_after(worker_grid,"size-allocate",G_CALLBACK(worker_geometry),NULL);
@@ -2609,10 +2618,25 @@ static gboolean ui_test(gpointer d){(void)d;
  assert(!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *t=new_tab(SETH_ORIGIN "/",1);assert(t&&t->dormant&&t->placeholder&&!t->view&&!wk.handle);scheduler_report=1;unsigned long events=info_events,coalesced=info_coalesced,skips=tooltip_skips;for(int j=0;j<100;j++)info_changed(NULL,NULL,t);assert(t->info_idle&&info_events==events+100&&info_coalesced==coalesced+99);cancel_tab_info(t);assert(!t->info_idle);unsigned long flushes=info_flushes;info_changed(NULL,NULL,t);for(int i=0;i<100&&t->info_idle;i++)g_main_context_iteration(NULL,FALSE);assert(!t->info_idle&&info_flushes==flushes+1);update_tab(t);update_tab(t);assert(tooltip_skips>=skips+4);puts("PASS scheduler burst coalescing, cancellation and unchanged tooltip guards");assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==2);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);unsigned long homes=home_builds;Tab *direct_test=new_tab_internal(NULL,1,1);assert(direct_test&&!direct_test->placeholder&&home_builds==homes&&!wk.handle);home(direct_test);assert(direct_test->placeholder&&home_builds==homes+1);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);puts("PASS direct-launch lazy home and fallback; pending metadata flush delivered");Tab *blank=new_tab(NULL,0);assert(blank&&!blank->placeholder&&!blank->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(blank->placeholder&&!blank->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,blank);puts("PASS background blank tabs allocate native home only when selected");Tab *other=new_tab(SETH_ORIGIN "/",0);assert(other&&active()!=other&&!other->placeholder);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(other->placeholder&&!other->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,other);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);
 #ifndef TEST_GTK_ABI
  worker_toggle(NULL,NULL);assert(worker_grid&&gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==8&&!wk.handle);
- for(int j=0;j<8;j++)assert(worker_tabs[j]&&worker_tabs[j]->worker_body&&worker_tabs[j]->placeholder);
+ for(int j=0;j<8;j++)assert(worker_tabs[j]&&worker_tabs[j]->worker_body&&worker_tabs[j]->worker_placeholder);
  worker_select(worker_tabs[3]);assert(active()==worker_tabs[3]);
  worker_exit();assert(!worker_grid&&gtk_widget_get_visible(notebook)&&!wk.handle);
  gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);
+ while(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))>1){
+  GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),1);
+  close_specific(g_object_get_data(G_OBJECT(p),"tab"));
+ }
+ Tab *same=active();assert(same->placeholder);
+ GtkWidget *workspace=g_object_ref(same->placeholder);
+ unsigned long before_switches=home_builds;
+ for(int i=0;i<10;++i){
+  worker_toggle(NULL,NULL);assert(active()==same&&same->worker_placeholder&&!wk.handle);
+  worker_exit();assert(active()==same&&same->placeholder==workspace&&!same->worker_placeholder);
+ }
+ unsigned long switch_builds=home_builds-before_switches;
+ printf("PASS 10 Workers round trips: %lu compact builds, 0 regular home rebuilds\n",switch_builds);
+ assert(switch_builds==10*WORKER_CAPACITY);
+ g_object_unref(workspace);
  while(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))>1){
   GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),1);
   close_specific(g_object_get_data(G_OBJECT(p),"tab"));
