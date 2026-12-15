@@ -1,7 +1,7 @@
 name: Aether Linux fleet composer
 on:
   push:
-    branches: [john/aether-fleet-cold-start]
+    branches: [john/aether-fleet-twelve]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
           test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
           cc -std=c11 -O2 -Wall -Wextra -Werror tools/fleet-webkit-fixture.c -o /tmp/aether-fleet-webkit $(pkg-config --cflags --libs webkit2gtk-4.1)
           xvfb-run -a /tmp/aether-fleet-webkit
-      - name: Time the actual eight-worker window and send flow offline
+      - name: Time the actual twelve-worker window and send flow offline
         run: |
           cc -std=c11 -O2 -Wall -Wextra -Werror tools/fleet-window-fixture.c core.c -o /tmp/aether-fleet-window $(pkg-config --cflags --libs webkit2gtk-4.1) -ldl
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true

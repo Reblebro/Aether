@@ -71,7 +71,7 @@ def main():
                     x("windowmove",win,"0","0")
                     x("windowsize",win,"1360","820")
                     x("key","ctrl+l","ctrl+shift+g")
-                    wait(lambda:"AETHER_WORKERS enter slots=8 live=8" in log.read_text(),child,log)
+                    wait(lambda:"AETHER_WORKERS enter slots=12 live=8" in log.read_text(),child,log)
                     wait(lambda:visible <= seen(),child,log)
                     def point(kind):
                         lines=[line.split() for line in log.read_text().splitlines() if line.startswith("AETHER_WORKER_"+kind+" 6 ")]
@@ -94,7 +94,7 @@ def main():
                     x("key","ctrl+l","ctrl+shift+g")
                     wait(lambda:"AETHER_WORKERS exit" in log.read_text(),child,log)
                     x("key","ctrl+l","ctrl+shift+g")
-                    wait(lambda:log.read_text().count("AETHER_WORKERS enter slots=8 live=8")==2,child,log)
+                    wait(lambda:log.read_text().count("AETHER_WORKERS enter slots=12 live=8")==2,child,log)
                     time.sleep(.5)
                     with lock:
                         assert all(requests.count(p)==1 for p in pages),requests

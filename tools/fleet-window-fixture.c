@@ -44,13 +44,16 @@ static gboolean type_and_send(gpointer unused){
 static void fixture_load(void *view,const char *url){
  assert(fleet_chat_id(url,(char[37]){0}));
  starts++;
- webkit_web_view_load_html(WEBKIT_WEB_VIEW(view),
+ char *encoded=g_base64_encode((const guchar*)prompt,strlen(prompt));
+ char *html=g_strdup_printf(
     "<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; script-src 'unsafe-inline'\"><title>Ready</title>"
     "<form><div id=prompt-textarea contenteditable=true></div><button type=button disabled data-testid=send-button>Send</button></form>"
     "<script>const e=document.querySelector('#prompt-textarea'),b=document.querySelector('button');"
     "let due;let clicks=0;e.oninput=()=>{clearTimeout(due);due=setTimeout(()=>b.disabled=false,100)};"
     "b.onclick=()=>{const s=e.innerText.trimEnd();++clicks;"
-    "document.title=clicks===1&&s.startsWith('Continue the work.\\n')&&s.endsWith('End of prompt.')&&s.length>2500?'Started':'Invalid';};</script>",url);
+    "document.title=clicks===1&&s===atob('%s')?'Started':'Invalid';};</script>",encoded);
+ webkit_web_view_load_html(WEBKIT_WEB_VIEW(view),html,url);
+ g_free(encoded);g_free(html);
  }
 static gboolean measure(gpointer unused){
  (void)unused;
@@ -62,7 +65,7 @@ static gboolean measure(gpointer unused){
   for(unsigned i=0;i<WORKER_CAPACITY;++i){
    Tab *t=i?new_tab(NULL,0):active();
    assert(t);
-   char *url=g_strdup_printf("https://chatgpt.com/c/e9f32000-dcdf-4d0d-aca7-e4d5c56021e%u",i);
+   char *url=g_strdup_printf("https://chatgpt.com/c/e9f32000-dcdf-4d0d-aca7-e4d5c56021e%x",i);
    if(cold){
     g_strlcpy(t->url,url,sizeof t->url);t->dormant=1;
    }else{assert(wake(t));fixture_load(t->view,url);}
@@ -89,7 +92,7 @@ static gboolean measure(gpointer unused){
   }
   grid_started=g_get_monotonic_time();
   if(!cold)gtk_button_clicked(GTK_BUTTON(worker_button));
-  else{assert(starts==8&&!fleet_resume_source);printf("FLEET_WINDOW cold_resume_8_ms=%.1f\n",(grid_started-resume_started)/1000.);}
+  else{assert(starts==12&&!fleet_resume_source);printf("FLEET_WINDOW cold_resume_12_ms=%.1f\n",(grid_started-resume_started)/1000.);}
   phase=2;return G_SOURCE_CONTINUE;
  }
  if(phase==2){
@@ -108,12 +111,12 @@ static gboolean measure(gpointer unused){
   phase=3;return G_SOURCE_CONTINUE;
  }
  if(fleet_batch)return G_SOURCE_CONTINUE;
- GtkWidget *receipt=by_title("Fleet: 8 send clicks, 0 skipped, 0 unknown.");
+ GtkWidget *receipt=by_title("Fleet: 12 send clicks, 0 skipped, 0 unknown.");
  assert(receipt);
  for(int i=0;i<WORKER_CAPACITY;++i)
   if(g_strcmp0(wk.title(worker_tabs[i]->view),"Started"))return G_SOURCE_CONTINUE;
- printf("FLEET_WINDOW send_8_to_fixture_work_started_ms=%.1f\n",(now-send_started)/1000.);
- assert(now-send_started<8*G_USEC_PER_SEC);
+ printf("FLEET_WINDOW send_12_to_fixture_work_started_ms=%.1f bytes=%zu\n",(now-send_started)/1000.,strlen(prompt));
+ assert(now-send_started<12*G_USEC_PER_SEC);
  assert(opened-grid_started<3*G_USEC_PER_SEC);
  g_signal_emit_by_name(receipt,"response",GTK_RESPONSE_CLOSE);
  passed=1;gtk_main_quit();return G_SOURCE_REMOVE;
@@ -123,8 +126,9 @@ int main(int argc,char **argv){
  setvbuf(stdout,NULL,_IOLBF,0);
  char *args[]={"aether-fleet-window-test","--private",NULL};
  GString *p=g_string_new("Continue the work.\n");
- for(int i=0;i<48;++i)g_string_append(p,"Keep the changes reversible and measure each improvement.\n");
+ for(int i=0;i<175;++i)g_string_append(p,"Keep the changes reversible and measure each improvement. Record the baseline, implement the smallest change that meets the goal, and test it before dispatch.\n");
  g_string_append(p,"End of prompt.");prompt=g_string_free(p,FALSE);
+ assert(strlen(prompt)>24000&&strlen(prompt)<FLEET_MAX_BYTES);
  started=g_get_monotonic_time();g_timeout_add(20,measure,NULL);
  int result=aether_browser_main(2,args);g_free(prompt);return result?result:!passed;
 }

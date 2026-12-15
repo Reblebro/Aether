@@ -74,7 +74,7 @@ static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tool
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
 typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 #ifndef TEST_GTK_ABI
-#define WORKER_CAPACITY 8
+#define WORKER_CAPACITY FLEET_LIMIT
 static GtkWidget *worker_grid,*worker_button,*fleet_resume_button;
 static Tab *worker_tabs[WORKER_CAPACITY],*worker_active;
 static gboolean worker_building;
@@ -2141,13 +2141,19 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  unsigned count=0;
  GtkWidget *dialog=gtk_dialog_new_with_buttons("Fleet message",GTK_WINDOW(window),
      GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Cancel",GTK_RESPONSE_CANCEL,"Send selected",GTK_RESPONSE_ACCEPT,NULL);
- gtk_window_set_default_size(GTK_WINDOW(dialog),460,410);
+ gtk_window_set_default_size(GTK_WINDOW(dialog),500,420);
  GtkWidget *content=gtk_dialog_get_content_area(GTK_DIALOG(dialog));
  gtk_container_set_border_width(GTK_CONTAINER(content),12);
  gtk_box_set_spacing(GTK_BOX(content),6);
  GtkWidget *tip=gtk_label_new("Send one message to the checked chats. Busy chats and existing drafts are skipped.");
  gtk_label_set_line_wrap(GTK_LABEL(tip),TRUE);gtk_label_set_xalign(GTK_LABEL(tip),0);
  gtk_box_pack_start(GTK_BOX(content),tip,FALSE,FALSE,0);
+ GtkWidget *targets_scroll=gtk_scrolled_window_new(NULL,NULL);
+ gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(targets_scroll),GTK_POLICY_NEVER,GTK_POLICY_AUTOMATIC);
+ gtk_widget_set_size_request(targets_scroll,-1,155);
+ GtkWidget *recipients=gtk_box_new(GTK_ORIENTATION_VERTICAL,1);
+ gtk_container_add(GTK_CONTAINER(targets_scroll),recipients);
+ gtk_box_pack_start(GTK_BOX(content),targets_scroll,FALSE,FALSE,0);
  for(int i=0;i<WORKER_CAPACITY&&count<FLEET_LIMIT;++i){
   Tab *t=worker_tabs[i];if(!t||!t->view||t->failed||wk.loading(t->view))continue;
   const char *uri=wk.uri(t->view);char id[37];if(!fleet_chat_id(uri,id))continue;
@@ -2160,7 +2166,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
   char *label=g_strdup_printf("Worker %d: %s (%.8s)",i+1,short_title,id);g_free(short_title);
   checks[count]=gtk_check_button_new_with_label(label);g_free(label);
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(checks[count]),TRUE);
-  gtk_box_pack_start(GTK_BOX(content),checks[count],FALSE,FALSE,0);++count;
+  gtk_box_pack_start(GTK_BOX(recipients),checks[count],FALSE,FALSE,0);++count;
  }
  if(!count){gtk_widget_destroy(dialog);say("No live ChatGPT conversation tabs in the Workers grid.");return;}
  GtkWidget *edit=gtk_text_view_new();gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(edit),GTK_WRAP_WORD_CHAR);
@@ -2174,7 +2180,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
   char *trimmed=g_strdup(msg);g_strstrip(trimmed);gboolean empty=!*trimmed;g_free(trimmed);unsigned selected=0;
   for(unsigned i=0;i<count;++i)if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(checks[i])))++selected;
   if(empty||strlen(msg)>FLEET_MAX_BYTES||!selected){
-   gtk_label_set_text(GTK_LABEL(tip),"Choose at least one chat and enter a message of up to 12,000 UTF-8 bytes.");g_free(msg);continue;
+   gtk_label_set_text(GTK_LABEL(tip),"Choose at least one chat and enter a message of up to " FLEET_MAX_BYTES_LABEL " (UTF-8).");g_free(msg);continue;
   }
   b=g_new0(FleetBatch,1);b->body64=g_base64_encode((const guchar*)msg,strlen(msg));g_free(msg);
   for(unsigned i=0;i<count;++i)if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(checks[i]))){
@@ -2193,7 +2199,11 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
      GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Close",GTK_RESPONSE_CLOSE,NULL);
  gtk_window_set_default_size(GTK_WINDOW(receipt),550,195);
  b->results=gtk_text_view_new();gtk_text_view_set_editable(GTK_TEXT_VIEW(b->results),FALSE);
- gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(receipt))),b->results);
+ GtkWidget *result_scroll=gtk_scrolled_window_new(NULL,NULL);
+ gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(result_scroll),GTK_POLICY_NEVER,GTK_POLICY_AUTOMATIC);
+ gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(b->results),GTK_WRAP_WORD_CHAR);
+ gtk_container_add(GTK_CONTAINER(result_scroll),b->results);
+ gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(receipt))),result_scroll,TRUE,TRUE,0);
  gtk_dialog_set_response_sensitive(GTK_DIALOG(receipt),GTK_RESPONSE_CLOSE,FALSE);
  g_signal_connect_swapped(receipt,"response",G_CALLBACK(gtk_widget_destroy),receipt);
  g_signal_connect(receipt,"delete-event",G_CALLBACK(fleet_receipt_delete),NULL);
@@ -2871,8 +2881,8 @@ static gboolean ui_test(gpointer d){(void)d;
 #endif
  assert(!wk.handle);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);Tab *t=new_tab(SETH_ORIGIN "/",1);assert(t&&t->dormant&&t->placeholder&&!t->view&&!wk.handle);scheduler_report=1;unsigned long events=info_events,coalesced=info_coalesced,skips=tooltip_skips;for(int j=0;j<100;j++)info_changed(NULL,NULL,t);assert(t->info_idle&&info_events==events+100&&info_coalesced==coalesced+99);cancel_tab_info(t);assert(!t->info_idle);unsigned long flushes=info_flushes;info_changed(NULL,NULL,t);for(int i=0;i<100&&t->info_idle;i++)g_main_context_iteration(NULL,FALSE);assert(!t->info_idle&&info_flushes==flushes+1);update_tab(t);update_tab(t);assert(tooltip_skips>=skips+4);puts("PASS scheduler burst coalescing, cancellation and unchanged tooltip guards");assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==2);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);unsigned long homes=home_builds;Tab *direct_test=new_tab_internal(NULL,1,1);assert(direct_test&&!direct_test->placeholder&&home_builds==homes&&!wk.handle);home(direct_test);assert(direct_test->placeholder&&home_builds==homes+1);close_tab(NULL,NULL);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);puts("PASS direct-launch lazy home and fallback; pending metadata flush delivered");Tab *blank=new_tab(NULL,0);assert(blank&&!blank->placeholder&&!blank->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(blank->placeholder&&!blank->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,blank);puts("PASS background blank tabs allocate native home only when selected");Tab *other=new_tab(SETH_ORIGIN "/",0);assert(other&&active()!=other&&!other->placeholder);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),1);assert(other->placeholder&&!other->view);gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);tab_close_click(NULL,other);assert(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==1);
 #ifndef TEST_GTK_ABI
- worker_toggle(NULL,NULL);assert(worker_grid&&gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==8&&!wk.handle);
- for(int j=0;j<8;j++)assert(worker_tabs[j]&&worker_tabs[j]->worker_body&&worker_tabs[j]->placeholder);
+ worker_toggle(NULL,NULL);assert(worker_grid&&gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==WORKER_CAPACITY&&!wk.handle);
+ for(int j=0;j<WORKER_CAPACITY;j++)assert(worker_tabs[j]&&worker_tabs[j]->worker_body&&worker_tabs[j]->placeholder);
  worker_select(worker_tabs[3]);assert(active()==worker_tabs[3]);
  worker_exit();assert(!worker_grid&&gtk_widget_get_visible(notebook)&&!wk.handle);
  gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);
@@ -2880,7 +2890,7 @@ static gboolean ui_test(gpointer d){(void)d;
   GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),1);
   close_specific(g_object_get_data(G_OBJECT(p),"tab"));
  }
- puts("PASS eight native worker panels, independent focus, return to tabs, no speculative renderer");
+ puts("PASS twelve native worker panels, independent focus, return to tabs, no speculative renderer");
  unsigned long passes=chrome_tab_passes;chrome_batch_begin();
 #endif
  for(int i=0;i<499;i++){Tab *idle=new_tab(SETH_ORIGIN "/",0);assert(idle&&!idle->placeholder&&!idle->view); }
@@ -2968,7 +2978,7 @@ int main(int argc,char **argv){
  GtkWidget *actions=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,7);gtk_widget_set_name(actions,"tab-actions");tab_count=gtk_label_new("0 / 500");gtk_widget_set_name(tab_count,"tab-count");gtk_box_pack_start(GTK_BOX(actions),tab_count,FALSE,FALSE,0);GtkWidget *add=button(actions,"+",G_CALLBACK(plus),NULL);gtk_widget_set_name(add,"new-tab");gtk_widget_set_tooltip_text(add,"New tab (Ctrl+T)");gtk_widget_show_all(actions);gtk_notebook_set_action_widget(GTK_NOTEBOOK(notebook),actions,GTK_PACK_END);g_signal_connect(notebook,"page-added",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-removed",G_CALLBACK(count_tabs),NULL);g_signal_connect(notebook,"page-reordered",G_CALLBACK(tabs_reordered),NULL);
  #ifndef TEST_GTK_ABI
  worker_button=gtk_button_new_with_label("Workers");gtk_widget_set_name(worker_button,"worker-grid-button");
- gtk_widget_set_tooltip_text(worker_button,"Show eight tabs together (Ctrl+Shift+G)");
+ gtk_widget_set_tooltip_text(worker_button,"Show twelve tabs together (Ctrl+Shift+G)");
  g_signal_connect(worker_button,"clicked",G_CALLBACK(worker_toggle),NULL);gtk_header_bar_pack_end(GTK_HEADER_BAR(header),worker_button);
  GtkWidget *fleet_button=gtk_button_new_with_label("Fleet");
  gtk_widget_set_name(fleet_button,"fleet-compose-button");
