@@ -234,8 +234,12 @@ static void connection_status(Tab *t){
  else if(t->view)say("Web view ready. Address above is the actual destination.");
  else say("Ready to explore");
 }
+static void cancel_tab_info(Tab *t);
 static void refresh(Tab *t){
  if(!t)return;
+ /* This already publishes title and, for the active tab, history controls.
+  * Don't run a queued metadata callback for the same state afterward. */
+ cancel_tab_info(t);
  update_tab(t);
  if(active()!=t)return;
  sensitive_if_changed(back_button,t->view&&wk.can_back(t->view));sensitive_if_changed(forward_button,t->view&&wk.can_forward(t->view));sensitive_if_changed(reload_button,t->view!=NULL);sensitive_if_changed(sleep_button,t->view!=NULL);
@@ -294,13 +298,20 @@ static gboolean perf_page_sample(gpointer unused){
  if(!url||(!g_str_has_prefix(url,"https://chatgpt.com/")&&strcmp(url,"https://chatgpt.com")))return G_SOURCE_CONTINUE;
  const char *script=
  "(()=>{const p=performance,n=p.getEntriesByType('navigation')[0],old=globalThis.__aetherPerf;"
+ "if(document.hidden){if(old&&!old.done)old.stop(true);return '';}"
  "const ds=(a,b)=>Math.max(0,(a||0)-(b||0));let out='';"
- "if(old&&old.done&&n){const f=old.frames.slice().sort((a,b)=>a-b);out=[ds(n.domainLookupEnd,n.domainLookupStart),ds(n.connectEnd,n.connectStart),ds(n.responseStart,n.requestStart),n.domContentLoadedEventEnd||0,n.loadEventEnd||0,old.elapsed,f.length,f[Math.max(0,Math.ceil(f.length*.95)-1)]||0,f[f.length-1]||0,f.filter(x=>x>50).length,old.longTasks,old.hidden?1:0].join(' ');}"
- "if(!old||old.done){const s={frames:[],done:false,elapsed:0,longTasks:0,hidden:document.hidden};globalThis.__aetherPerf=s;let observer=null;"
+ "if(old&&old.done&&!old.hidden&&n){const f=old.frames.slice().sort((a,b)=>a-b);out=[ds(n.domainLookupEnd,n.domainLookupStart),ds(n.connectEnd,n.connectStart),ds(n.responseStart,n.requestStart),n.domContentLoadedEventEnd||0,n.loadEventEnd||0,old.elapsed,f.length,f[Math.max(0,Math.ceil(f.length*.95)-1)]||0,f[f.length-1]||0,f.filter(x=>x>50).length,old.longTasks,0].join(' ');}"
+ "if(!old||old.done){const s={frames:[],done:false,elapsed:0,longTasks:0,hidden:false};globalThis.__aetherPerf=s;"
+ "let observer=null,frameId=0,timer=0;"
  "try{observer=new PerformanceObserver(list=>{s.longTasks+=list.getEntries().length});observer.observe({entryTypes:['longtask']})}catch(e){}"
- "const start=p.now();let last=start;function stop(){if(s.done)return;s.done=true;s.elapsed=p.now()-start;if(observer)observer.disconnect()}"
- "function frame(t){if(s.done)return;s.hidden=s.hidden||document.hidden;s.frames.push(Math.max(0,t-last));last=t;if(t-start>=8000||s.frames.length>=2400)stop();else requestAnimationFrame(frame)}"
- "requestAnimationFrame(frame);setTimeout(stop,8500)}return out})()";
+ "const start=p.now();let last=start;"
+ "function visibility(){if(document.hidden)stop(true)}"
+ "function stop(hidden){if(s.done)return;s.done=true;s.hidden=hidden;s.elapsed=p.now()-start;"
+ "if(frameId)cancelAnimationFrame(frameId);if(timer)clearTimeout(timer);if(observer)observer.disconnect();document.removeEventListener('visibilitychange',visibility)}"
+ "s.stop=stop;document.addEventListener('visibilitychange',visibility);"
+ "function frame(t){frameId=0;if(s.done)return;if(document.hidden){stop(true);return}"
+ "s.frames.push(Math.max(0,t-last));last=t;if(t-start>=8000||s.frames.length>=2400)stop(false);else frameId=requestAnimationFrame(frame)}"
+ "frameId=requestAnimationFrame(frame);timer=setTimeout(()=>stop(document.hidden),8500)}return out})()";
  perf_eval_pending=TRUE;wk.evaluate(t->view,script,-1,"AetherPerformanceDiagnostics",NULL,NULL,perf_page_result,NULL);
  return G_SOURCE_CONTINUE;
 }
@@ -481,7 +492,7 @@ static gboolean apply_page_effects(GtkWidget *view,int mode){
  void *m=manager(view);if(!m)return FALSE;
  const char *css=mode==1?
  "*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}":
- "*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation-duration:0.001s!important;transition-duration:0.001s!important;scroll-behavior:auto!important}";
+ "*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation-duration:0.001s!important;animation-iteration-count:1!important;transition-duration:0.001s!important;scroll-behavior:auto!important}";
  /* All frames, user style level. No script, remote resource or permission. */
  void *sheet=create(css,0,0,NULL,NULL);if(!sheet)return FALSE;
  add(m,sheet);release(sheet);return TRUE;
@@ -1949,6 +1960,8 @@ static gboolean fleet_resume_step(gpointer data){
  if(page)g_object_unref(page);
  if(q->next<q->count)return G_SOURCE_CONTINUE;
  fleet_resume_source=0;
+ if(perf_trace)fprintf(stderr,"AETHER_FLEET loads_started ms=%.3f started=%u skipped=%u\n",
+  (g_get_monotonic_time()-perf_origin)/1000.,q->started,q->skipped);
  gtk_widget_set_sensitive(fleet_resume_button,TRUE);
  gtk_button_set_label(GTK_BUTTON(fleet_resume_button),"Load chats");
  char message[128];g_snprintf(message,sizeof message,"Started %u saved chat loads; skipped %u. Open Fleet once the chats are ready.",q->started,q->skipped);say(message);
@@ -1974,6 +1987,8 @@ static void fleet_resume_click(GtkWidget *w,gpointer unused){
   * views, no retry, no automatic message, and nothing outside this grid. */
  gtk_button_set_label(GTK_BUTTON(fleet_resume_button),"Loading chats…");
  gtk_widget_set_sensitive(fleet_resume_button,FALSE);
+ if(perf_trace)fprintf(stderr,"AETHER_FLEET loads_requested ms=%.3f targets=%u\n",
+  (g_get_monotonic_time()-perf_origin)/1000.,q->count);
  fleet_resume_source=g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE,100,fleet_resume_step,q,fleet_resume_free);
 }
 static void worker_exit(void){
@@ -2038,6 +2053,8 @@ static void fleet_schedule(FleetBatch *b){if(!b->pump)b->pump=g_idle_add(fleet_p
 static void fleet_result(FleetSend *send,const char *result){
  FleetBatch *b=send->batch;
  const unsigned row=b->target[send->index].worker;
+ if(perf_trace)fprintf(stderr,"AETHER_FLEET worker_done ms=%.3f worker=%u clicked=%u unknown=%u\n",
+  (g_get_monotonic_time()-perf_origin)/1000.,row,(unsigned)!strcmp(result,"send clicked"),(unsigned)!strcmp(result,"delivery unknown"));
  if(send->world_script){
   send->remove_script(send->world_manager,send->world_script);send->unref_script(send->world_script);
   g_object_unref(send->world_manager);send->world_script=send->world_manager=NULL;
@@ -2146,6 +2163,8 @@ static gboolean fleet_pump(gpointer data){
  GtkWidget *dialog=b->results?gtk_widget_get_toplevel(b->results):NULL;
  char *s=g_strdup_printf("Fleet: %u send clicks, %u skipped, %u unknown. Check each chat for delivery.",
      b->clicked,b->skipped,b->unknown);
+ if(perf_trace)fprintf(stderr,"AETHER_FLEET batch_done ms=%.3f clicked=%u skipped=%u unknown=%u\n",
+  (g_get_monotonic_time()-perf_origin)/1000.,b->clicked,b->skipped,b->unknown);
  say(s);
  if(dialog){gtk_window_set_title(GTK_WINDOW(dialog),s);gtk_dialog_set_response_sensitive(GTK_DIALOG(dialog),GTK_RESPONSE_CLOSE,TRUE);}
  g_free(s);
@@ -2236,6 +2255,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  gtk_widget_destroy(dialog);
  if(!b)return;
  fleet_batch=b;
+ if(perf_trace)fprintf(stderr,"AETHER_FLEET batch_start ms=%.3f targets=%u\n",(g_get_monotonic_time()-perf_origin)/1000.,b->count);
  GtkWidget *receipt=gtk_dialog_new_with_buttons("Fleet dispatch",GTK_WINDOW(window),
      GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Close",GTK_RESPONSE_CLOSE,NULL);
  gtk_window_set_default_size(GTK_WINDOW(receipt),550,195);
@@ -3061,6 +3081,18 @@ int main(int argc,char **argv){
  if(!private_mode&&!test_mode&&!perf_single)update_install(header);
 #endif
  perf_mark("shell_built");gtk_widget_show_all(window);refresh(selected);gtk_widget_grab_focus(address);perf_mark("shell_shown");
+#ifndef TEST_GTK_ABI
+ if(perf_trace){
+  GdkWindow *surface=gtk_widget_get_window(window);
+  GdkMonitor *monitor=surface?gdk_display_get_monitor_at_window(gtk_widget_get_display(window),surface):NULL;
+  if(monitor){
+   GdkRectangle bounds;gdk_monitor_get_geometry(monitor,&bounds);
+   fprintf(stderr,"AETHER_DISPLAY width=%d height=%d scale=%d refresh_mhz=%d\n",
+    bounds.width,bounds.height,gdk_monitor_get_scale_factor(monitor),gdk_monitor_get_refresh_rate(monitor));
+  }
+ }
+#endif
+
 #ifndef TEST_GTK_ABI
  if(!test_mode){if(browser_prefs[P_FULLSCREEN])gtk_window_fullscreen(GTK_WINDOW(window));else if(browser_prefs[P_MAXIMIZED])gtk_window_maximize(GTK_WINDOW(window));}
 #endif

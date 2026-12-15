@@ -1,0 +1,28 @@
+name: Aether checkpoint allocation count
+on:
+  push:
+    branches: [john/aether-checkpoint-one-block]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checkpoints:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-3-dev xvfb xauth librsvg2-common shared-mime-info adwaita-icon-theme
+      - name: Count baseline and candidate allocations using the same harness
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/checkpoint-before" ec3bb0a301e0e353213263d1c26a1c73257b795f
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I"$RUNNER_TEMP/checkpoint-before" tools/test-checkpoint-allocations.c $(pkg-config --cflags --libs gthread-2.0) -o /tmp/checkpoint-before
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I. tools/test-checkpoint-allocations.c $(pkg-config --cflags --libs gthread-2.0) -o /tmp/checkpoint-after
+          /tmp/checkpoint-before 502
+          /tmp/checkpoint-after 1
+      - name: Verify persistence, coalescing and GTK shell regressions
+        run: |
+          make core-test checkpoint-test all
+          NO_AT_BRIDGE=1 G_DEBUG=fatal-warnings xvfb-run -a ./aether --self-test-ui

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+commit="$(git -C "$src" rev-parse HEAD)"
+if [[ ${1:-} != "$commit" || ! "$commit" =~ ^[a-f0-9]{40}$ ]]; then
+  echo 'Expected the exact Fleet preview commit; not installing.' >&2
+  exit 2
+fi
+if [[ -n "$(git -C "$src" status --porcelain --untracked-files=no)" ]]; then
+  echo 'Tracked sources are modified; not installing.' >&2
+  exit 2
+fi
+if ! command -v cc >/dev/null || ! command -v make >/dev/null || ! command -v pkg-config >/dev/null ||
+   ! pkg-config --exists gtk+-3.0 || ! ldconfig -p | grep -F 'libwebkit2gtk-4.1.so.0' >/dev/null; then
+  printf '%s\n' 'Missing build/runtime dependencies. Install, then repeat:' \
+    'sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-0' >&2
+  exit 3
+fi
+make -C "$src" all
+base="${XDG_DATA_HOME:-$HOME/.local/share}/aether-fleet-preview"
+slot="$base/$commit"
+mkdir -p "$slot" "$HOME/.local/bin"
+binary_tmp="$(mktemp "$slot/.aether.XXXXXX")"
+trap 'rm -f -- "$binary_tmp"' EXIT
+install -m 0755 "$src/aether" "$binary_tmp"
+mv -fT -- "$binary_tmp" "$slot/aether"
+trap - EXIT
+install -m 0644 "$src/tools/fleet-pop-trace.py" "$slot/fleet-pop-trace.py"
+launcher="$(mktemp "$HOME/.local/bin/.aether-fleet.XXXXXX")"
+trap 'rm -f -- "$launcher"' EXIT
+printf '#!/usr/bin/env bash\nexec %q "$@"\n' "$slot/aether" > "$launcher"
+chmod 0755 "$launcher"
+mv -fT -- "$launcher" "$HOME/.local/bin/aether-fleet"
+trap - EXIT
+mkdir -p "$HOME/Downloads"
+report="$HOME/Downloads/Aether-Fleet-Trace-$(date -u +%Y%m%dT%H%M%SZ)-$$.jsonl"
+printf 'Fleet preview installed separately. Report: %s\n' "$report"
+printf 'Test Workers and Fleet, then close Aether normally to finish.\n'
+exec python3 "$slot/fleet-pop-trace.py" --binary "$slot/aether" --commit "$commit" --report "$report"
