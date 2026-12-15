@@ -326,7 +326,7 @@ static gboolean perf_page_sample(gpointer unused){
  perf_eval_pending=TRUE;wk.evaluate(t->view,script,-1,"AetherPerformanceDiagnostics",NULL,NULL,perf_page_result,NULL);
  return G_SOURCE_CONTINUE;
 }
-static void load_changed(void *v,int event,gpointer data){(void)v;Tab *t=data;if(event==0){t->failed=0;t->fleet_fresh_used=0;t->navigation_serial++;}else if(event==3)t->load_finish_serial++;
+static void load_changed(void *v,int event,gpointer data){Tab *t=data;if(event==0){t->failed=0;t->fleet_fresh_used=0;t->navigation_serial++;}else if(event==3){t->load_finish_serial++;g_object_set_data(G_OBJECT(v),"aether-fleet-load-pending",NULL);}
  if(active()==t){if(perf_trace&&event>=0&&event<=3){const char *stages[]={"load_started","load_redirected","load_committed","load_finished"};perf_mark(stages[event]);}connection_status(t);}
 }
 static gboolean decide_policy(void *v,void *decision,int type,gpointer data){
@@ -2084,9 +2084,7 @@ typedef struct{
  GWeakRef page;
  char *url;
  char id[37];
- guint nav,finish_at_start;
- GWeakRef started_view;
- gboolean in_flight;
+ guint nav;
 } FleetResumeTarget;
 typedef struct{
  FleetResumeTarget targets[WORKER_CAPACITY];
@@ -2097,7 +2095,7 @@ typedef struct{
 static guint fleet_resume_source;
 static void fleet_resume_free(gpointer data){
  FleetResumeQueue *q=data;
- for(unsigned i=0;i<q->count;i++){g_weak_ref_clear(&q->targets[i].page);if(q->targets[i].in_flight)g_weak_ref_clear(&q->targets[i].started_view);g_free(q->targets[i].url);}
+ for(unsigned i=0;i<q->count;i++){g_weak_ref_clear(&q->targets[i].page);g_free(q->targets[i].url);}
  g_free(q);
 }
 static void fleet_resume_cancel(void){
@@ -2111,30 +2109,19 @@ static gboolean fleet_chat_live(const char *id){
  }
  return FALSE;
 }
-static unsigned fleet_resume_in_flight(FleetResumeQueue *q){
+static unsigned fleet_resume_in_flight(void){
  unsigned pending=0;
- /* Include loads left running by an earlier batch or started manually. */
+ /* A view may be between wake() and WebKit announcing its first load.
+  * Its marker outlives grid cancellation, but never the view or its completion. */
  for(unsigned i=0;i<WORKER_CAPACITY;i++){
-  Tab *t=worker_tabs[i];if(t&&t->view&&wk.loading(t->view))pending++;
- }
- for(unsigned i=0;i<q->next;i++){
-  FleetResumeTarget *item=&q->targets[i];if(!item->in_flight)continue;
-  GObject *page=g_weak_ref_get(&item->page),*view=g_weak_ref_get(&item->started_view);
-  Tab *t=page&&gtk_notebook_page_num(GTK_NOTEBOOK(notebook),GTK_WIDGET(page))>=0?g_object_get_data(page,"tab"):NULL;
-  if(t&&view&&t->view==GTK_WIDGET(view)){
-   if(wk.loading(view))goto next;
-   if(t->load_finish_serial==item->finish_at_start){pending++;goto next;}
-  }
-  g_weak_ref_clear(&item->started_view);item->in_flight=FALSE;
-next:
-  if(view)g_object_unref(view);
-  if(page)g_object_unref(page);
+  Tab *t=worker_tabs[i];
+  if(t&&t->view&&(wk.loading(t->view)||g_object_get_data(G_OBJECT(t->view),"aether-fleet-load-pending")))pending++;
  }
  return pending;
 }
 static gboolean fleet_resume_step(gpointer data){
  FleetResumeQueue *q=data;
- unsigned pending=q->paced?fleet_resume_in_flight(q):0;
+ unsigned pending=q->paced?fleet_resume_in_flight():0;
  /* Wait for actual load completion in Lite. A stall leaves untouched
   * targets suspended; it never closes or retries a renderer. */
  if(q->paced&&renderer_budget_available()&&worker_lite_room()){
@@ -2149,10 +2136,11 @@ static gboolean fleet_resume_step(gpointer data){
  Tab *t=page&&gtk_notebook_page_num(GTK_NOTEBOOK(notebook),GTK_WIDGET(page))>=0?g_object_get_data(page,"tab"):NULL;
  if(worker_grid&&t&&t->worker_body&&!t->view&&t->dormant&&t->navigation_serial==item->nav&&
     !strcmp(t->url,item->url)&&!fleet_chat_live(item->id)&&renderer_budget_available()&&worker_lite_room()){
-  item->finish_at_start=t->load_finish_serial;
+  const guint finish_at_start=t->load_finish_serial;
   if(wake(t)){
    q->started++;
-   if(q->paced){g_weak_ref_init(&item->started_view,G_OBJECT(t->view));item->in_flight=TRUE;q->peak_in_flight=MAX(q->peak_in_flight,pending+1);}
+   if(t->load_finish_serial==finish_at_start)g_object_set_data(G_OBJECT(t->view),"aether-fleet-load-pending",GINT_TO_POINTER(1));
+   if(q->paced)q->peak_in_flight=MAX(q->peak_in_flight,pending+1);
   }else q->skipped++;
  }else q->skipped++;
  if(page)g_object_unref(page);
