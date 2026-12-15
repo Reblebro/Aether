@@ -3246,7 +3246,7 @@ int main(int argc,char **argv){
  gtk_header_bar_pack_end(GTK_HEADER_BAR(header),fleet_resume_button);
  worker_lite_button=gtk_toggle_button_new_with_label("Lite");
  gtk_widget_set_no_show_all(worker_lite_button,TRUE);
- gtk_widget_set_tooltip_text(worker_lite_button,"Hide background tile rendering and cap new grid loads at six live tabs. Does not suspend existing chats.");
+ gtk_widget_set_tooltip_text(worker_lite_button,"Hide background rendering. Load chats starts up to two at a time and defers when RAM is low, with a six-live-tab ceiling. Existing chats stay open.");
  g_signal_connect(worker_lite_button,"toggled",G_CALLBACK(worker_lite_toggle),NULL);
  gtk_header_bar_pack_end(GTK_HEADER_BAR(header),worker_lite_button);
  settings_header=header;settings_nav=bar;settings_tools=tools;settings_actions=actions;settings_stop=stop_button;settings_home=home_button;settings_go=go;

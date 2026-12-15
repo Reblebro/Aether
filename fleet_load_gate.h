@@ -26,7 +26,8 @@ static inline int fleet_mem_low(FILE *input){
  if(seen!=3||!total||available>total)return 0;
  uint64_t floor=total/8;
  if(floor<256u*1024)floor=256u*1024;
- if(floor>768u*1024)floor=768u*1024;
+ /* Prefer headroom over another start when renderers are still growing. */
+ if(floor>1536u*1024)floor=1536u*1024;
  return available<floor;
 }
 

@@ -31,7 +31,11 @@ static int mem_low(const char *text){
 
 int main(void){
  assert(mem_low("MemTotal: 16108012 kB\nMemAvailable: 65372 kB\n"));
- assert(!mem_low("MemTotal: 16108012 kB\nMemAvailable: 786432 kB\n"));
+ assert(mem_low("MemTotal: 16108012 kB\nMemAvailable: 786432 kB\n"));
+ assert(mem_low("MemTotal: 16108012 kB\nMemAvailable: 1433600 kB\n"));
+ assert(!mem_low("MemTotal: 16108012 kB\nMemAvailable: 1572864 kB\n"));
+ assert(mem_low("MemTotal: 8388608 kB\nMemAvailable: 1000000 kB\n"));
+ assert(!mem_low("MemTotal: 8388608 kB\nMemAvailable: 1048576 kB\n"));
  assert(mem_low("MemTotal: 4194304 kB\nMemAvailable: 500000 kB\n"));
  assert(!mem_low("MemTotal: 4194304 kB\nMemAvailable: 600000 kB\n"));
  assert(!mem_low("MemTotal: 16108012 kB\n"));
