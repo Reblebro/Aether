@@ -2,6 +2,7 @@
 #define AETHER_FLEET_DISPATCH_H
 #include <stddef.h>
 #include <string.h>
+#include "fleet_status.h"
 
 #define FLEET_LIMIT 12
 #define FLEET_MAX_BYTES_LABEL "48 KiB"
@@ -48,6 +49,8 @@ static inline int fleet_chat_id(const char *url,char out[37]){
 "Math.min(document.querySelectorAll('form,[data-type=unified-composer],[data-testid=composer],[data-testid=composer-container]').length,200)," \
 "Math.min(document.querySelectorAll('button#composer-plus-btn,button[data-testid=composer-plus-btn],button#composer-submit-button,button[data-testid=send-button]').length,200)].join(' ');})()"
 #define FLEET_COMPOSER \
+FLEET_TIMEOUT_BANNER \
+"if(observedDeliveryTimeout(document.querySelector('main')))return 'delivery timeout already shown';" \
 "const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible';" \
  "const known='form,[data-type=unified-composer],[data-testid=composer],[data-testid=composer-container]';" \
  "const chrome='button#composer-plus-btn,button[data-testid=composer-plus-btn],button#composer-submit-button,button[data-testid=send-button]';" \

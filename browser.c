@@ -2268,7 +2268,7 @@ static void fleet_result(FleetSend *send,const char *result){
   }
   g_object_unref(worker_page);
  }
- const char *const reasons[]={"editor not found","more than one editor","editor is not editable","composer container not found","close the ChatGPT overlay","chat busy","attachment present","existing draft","editor not focused","insert not confirmed","draft changed","send unavailable; draft left","page changed or expired", "ready to stage"};
+ const char *const reasons[]={"editor not found","more than one editor","editor is not editable","composer container not found","close the ChatGPT overlay","chat busy","attachment present","existing draft","editor not focused","insert not confirmed","draft changed","send unavailable; draft left","page changed or expired", "ready to stage","delivery timeout already shown"};
  for(unsigned i=0;i<G_N_ELEMENTS(reasons);i++)if(!strcmp(result,reasons[i]))reason=i+1;
  if(perf_trace)fprintf(stderr,"AETHER_FLEET worker_done ms=%.3f worker=%u clicked=%u unknown=%u reason=%u\n",
   (g_get_monotonic_time()-perf_origin)/1000.,row,(unsigned)!strcmp(result,"send clicked"),(unsigned)!strcmp(result,"delivery unknown"),reason);
@@ -2311,7 +2311,7 @@ static GtkWidget *fleet_target_view(FleetTarget *target){
 static const char *fleet_known_result(const char *s){
  static const char *const allowed[]={"page changed or expired","editor not found","more than one editor","editor is not editable","composer container not found","close the ChatGPT overlay","ready to stage","chat busy",
   "attachment present","existing draft","editor not focused","insert not confirmed","draft changed",
-  "send unavailable; draft left","multiple send controls; draft left","send clicked",NULL};
+  "send unavailable; draft left","multiple send controls; draft left","send clicked","delivery timeout already shown",NULL};
  for(unsigned i=0;allowed[i];++i)if(!g_strcmp0(s,allowed[i]))return allowed[i];
  return "delivery unknown";
 }
@@ -2595,7 +2595,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
 }
 /* Read a single already-resident top document at a time. This never
  * navigates, reveals, focuses, sends to, or recreates a WebKit view. */
-enum { WORKER_STATUS_UNKNOWN,WORKER_STATUS_BUSY,WORKER_STATUS_FINISHED,WORKER_STATUS_ERROR,WORKER_STATUS_LIMITED };
+enum { WORKER_STATUS_UNKNOWN,WORKER_STATUS_BUSY,WORKER_STATUS_FINISHED,WORKER_STATUS_ERROR,WORKER_STATUS_LIMITED,WORKER_STATUS_DELIVERY_TIMEOUT };
 typedef struct {
  GWeakRef page; char *uri; guint nav,timer,epoch;
  GCancellable *cancel;
@@ -2610,7 +2610,7 @@ static const char *worker_status_uri(Tab *t){
 }
 static void worker_lights_render(void){
  if(!worker_grid||!worker_ready_badge)return;
- unsigned assigned=0,finished=0,limited=0;gint64 now=g_get_monotonic_time();
+ unsigned assigned=0,finished=0,limited=0,errors=0;gint64 now=g_get_monotonic_time();
  for(unsigned i=0;i<WORKER_CAPACITY;i++){
   Tab *t=worker_tabs[i];if(!t||!t->worker_light)continue;
   char id[37];
@@ -2621,17 +2621,22 @@ static void worker_lights_render(void){
   if(known)assigned++;
   if(state==WORKER_STATUS_FINISHED)finished++;
   if(state==WORKER_STATUS_LIMITED)limited++;
-  const char *label=state==WORKER_STATUS_FINISHED?"●":state==WORKER_STATUS_BUSY?"💬":state==WORKER_STATUS_ERROR?"!":state==WORKER_STATUS_LIMITED?"⏳":"○";
+  gboolean error=state==WORKER_STATUS_ERROR||state==WORKER_STATUS_DELIVERY_TIMEOUT;
+  if(error)errors++;
+  const char *label=state==WORKER_STATUS_FINISHED?"●":state==WORKER_STATUS_BUSY?"💬":error?"!":state==WORKER_STATUS_LIMITED?"⏳":"○";
   if(g_strcmp0(label,gtk_label_get_text(GTK_LABEL(t->worker_light)))){
-   gtk_label_set_markup(GTK_LABEL(t->worker_light),state==WORKER_STATUS_FINISHED?"<span foreground='#59db91'>●</span>":state==WORKER_STATUS_ERROR?"<span foreground='#ff757e'>!</span>":state==WORKER_STATUS_LIMITED?"<span foreground='#e8ba69'>⏳</span>":label);
-   const char *tip=state==WORKER_STATUS_FINISHED?"Latest reply finished":state==WORKER_STATUS_BUSY?"Chat is working":state==WORKER_STATUS_ERROR?"Chat reported an error; nothing was retried":state==WORKER_STATUS_LIMITED?"ChatGPT temporarily limited loading; nothing was retried":"Not checked or not confirmed";
+   gtk_label_set_markup(GTK_LABEL(t->worker_light),state==WORKER_STATUS_FINISHED?"<span foreground='#59db91'>●</span>":error?"<span foreground='#ff757e'>!</span>":state==WORKER_STATUS_LIMITED?"<span foreground='#e8ba69'>⏳</span>":label);
+   const char *tip=state==WORKER_STATUS_FINISHED?"Latest reply finished":state==WORKER_STATUS_BUSY?"Chat is working":state==WORKER_STATUS_DELIVERY_TIMEOUT?"ChatGPT reported a delivery timeout; check the original chat before retrying":error?"Chat reported an error; nothing was retried":state==WORKER_STATUS_LIMITED?"ChatGPT temporarily limited loading; nothing was retried":"Not checked or not confirmed";
    gtk_widget_set_tooltip_text(t->worker_light,tip);
    atk_object_set_name(gtk_widget_get_accessible(t->worker_light),tip);
   }
  }
  gboolean all=assigned&&assigned==finished;
- char *plain=limited?g_strdup_printf("💬 %u/%u finished · %u limited",finished,assigned,limited):
-   g_strdup_printf("%s %u/%u finished",all?"●":"💬",finished,assigned);
+ GString *summary=g_string_new(NULL);
+ g_string_printf(summary,"%s %u/%u finished",all?"●":"💬",finished,assigned);
+ if(limited)g_string_append_printf(summary," · %u limited",limited);
+ if(errors)g_string_append_printf(summary," · %u errors",errors);
+ char *plain=g_string_free(summary,FALSE);
  if(g_strcmp0(plain,gtk_label_get_text(GTK_LABEL(worker_ready_badge)))){
   char *label=all?g_strdup_printf("<span foreground='#59db91'>%s</span>",plain):g_strdup(plain);
   gtk_label_set_markup(GTK_LABEL(worker_ready_badge),label);g_free(label);
@@ -2653,6 +2658,9 @@ static void worker_light_done(GObject *view,GAsyncResult *result,gpointer data){
   t->worker_status=WORKER_STATUS_UNKNOWN;
   if(!g_strcmp0(answer,"limited")){
    t->worker_status=WORKER_STATUS_LIMITED;
+  }else if(!g_strcmp0(answer,"delivery-timeout")){
+   t->worker_status=WORKER_STATUS_DELIVERY_TIMEOUT;
+   t->worker_status_seen_busy=0;
   }else if(!g_strcmp0(answer,"error")){
    t->worker_status=WORKER_STATUS_ERROR;
   }else if(!g_strcmp0(answer,"working")){

@@ -7,6 +7,8 @@
 "const root=document.querySelector('main');if(!root)return 'unavailable';" \
 FLEET_LIMIT_BANNER \
 "if(observedLimit(root))return 'limited';" \
+FLEET_TIMEOUT_BANNER \
+"if(observedDeliveryTimeout(root))return 'unavailable';" \
 "if(root.querySelector('button[data-testid=stop-button],button[aria-label^=\"Stop\" i],[aria-busy=true]'))return 'working';" \
 "if(document.querySelector('[role=alert],[role=alertdialog],[role=dialog][aria-modal=true],[data-testid*=rate-limit],[data-testid*=error]'))return 'unavailable';" \
 "const editors=root.querySelectorAll('#prompt-textarea,[data-testid=prompt-textarea]');if(editors.length!==1)return 'unavailable';" \

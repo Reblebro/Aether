@@ -13,12 +13,33 @@
 "if(p.childElementCount>8||p.querySelector('[data-message-author-role]'))break;" \
 "if(limit.test(normalized(p)))return true;}}" \
 "return false;};"
+/* Exact first-party delivery banner, including the inline layout without
+ * role=alert. Chat text, drafts and hidden notices can't block dispatch. */
+#define FLEET_TIMEOUT_BANNER \
+"const observedDeliveryTimeout=root=>{" \
+"if(!root)return false;" \
+"const marker=/^Message delivery timed out\\. Please try again\\.(?:\\s*(?:Retry|Try again))?$/i;" \
+"const normalized=e=>(e.textContent||'').trim().replace(/\\s+/g,' ');" \
+"const excluded='[data-message-author-role],form,[contenteditable],[hidden],[aria-hidden=true]';" \
+"const notice=e=>!e.closest(excluded)&&!e.querySelector('[data-message-author-role],textarea,[contenteditable]')&&" \
+"marker.test(normalized(e))&&e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible';" \
+"const candidates=root.querySelectorAll('[role=alert],[role=status],[data-testid*=error],button,[role=button],p,span');" \
+"for(let i=candidates.length-1;i>=0&&i>=candidates.length-160;i--){const n=candidates[i];" \
+"if(n.closest(excluded))continue;" \
+"if(notice(n))return true;" \
+"if(!n.matches('button,[role=button]')||!/^Retry$|^Try again$/i.test(normalized(n)))continue;" \
+"for(let p=n.parentElement,depth=0;p&&p!==root&&depth<3;depth++,p=p.parentElement){" \
+"if(p.childElementCount>5||p.querySelector('[data-message-author-role],textarea,[contenteditable]'))break;" \
+"if(notice(p))return true;}}" \
+"return false;};"
 /* Read the latest reply's completion controls; never return message text. */
 #define FLEET_STATUS_SCRIPT "(()=>{const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));" \
 "if(location.origin!=='https://chatgpt.com'||location.href!==dec('%s')||document.readyState!=='complete')return 'unknown';" \
 "const root=document.querySelector('main');if(!root)return 'unknown';" \
 FLEET_LIMIT_BANNER \
 "if(observedLimit(root))return 'limited';" \
+FLEET_TIMEOUT_BANNER \
+"if(observedDeliveryTimeout(root))return 'delivery-timeout';" \
 "if(root.querySelector('[data-testid=conversation-turn-error],[data-testid=rate-limit-error],[data-testid=conversation-error],[data-testid=error-message]'))return 'error';" \
 "if(root.querySelector('[role=alert],[data-testid*=rate-limit],[data-testid*=error]'))return 'unknown';" \
 "const busy='button[data-testid=stop-button],button[aria-label=\"Stop generating\" i]';" \
