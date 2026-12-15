@@ -1,4 +1,5 @@
 #include "../fleet_dispatch.h"
+#include "../fleet_status.h"
 #include <gtk/gtk.h>
 #include <webkit2/webkit2.h>
 #include <assert.h>
@@ -107,8 +108,52 @@ static void run_page(const char *initial,const char *stage_expected,gboolean cha
  webkit_user_content_manager_remove_script(manager,script);webkit_user_script_unref(script);
  gtk_widget_destroy(win);g_object_unref(ctx);
 }
+static void delivery_banners(void){
+ WebKitWebContext *ctx=webkit_web_context_new_ephemeral();
+ GtkWidget *win=gtk_window_new(GTK_WINDOW_TOPLEVEL);
+ WebKitWebView *v=WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(ctx));
+ gtk_container_add(GTK_CONTAINER(win),GTK_WIDGET(v));gtk_widget_show_all(win);
+ WebKitUserContentManager *m=webkit_web_view_get_user_content_manager(v);
+ WebKitUserScript *ws=webkit_user_script_new_for_world("void 0;",1,0,world,NULL,NULL);
+ webkit_user_content_manager_add_script(m,ws);
+ g_signal_connect(v,"load-changed",G_CALLBACK(loaded),NULL);
+ webkit_web_view_load_html(v,"<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'\"><main>"
+    "<section id=notice></section><form><textarea id=prompt-textarea></textarea>"
+    "<button type=button data-testid=send-button>Send</button></form><output>0</output></main>",origin);
+ guint id=g_timeout_add_seconds(12,loop_timeout,NULL);g_main_loop_run(loop);g_source_remove(id);
+ char *uri64=g_base64_encode((const guchar*)origin,strlen(origin));
+ long long deadline=(long long)(g_get_real_time()/1000+30000);
+ char *stage=g_strdup_printf(FLEET_STAGE_SCRIPT,uri64,"dGVzdA==",deadline);
+ char *click=g_strdup_printf(FLEET_CLICK_SCRIPT,uri64,"dGVzdA==",deadline);
+ char *status=g_strdup_printf(FLEET_STATUS_SCRIPT,uri64);
+ check(v,"const n=document.querySelector('#notice'); "
+   "n.innerHTML='<div role=alert>Message delivery timed out. Please try again.</div>'; 'ok'",NULL,"ok");
+ check(v,status,NULL,"delivery-timeout");
+ check(v,stage,world,"delivery timeout already shown");
+ check(v,"document.querySelector('textarea').value",NULL,"");
+ check(v,"document.querySelector('#notice').innerHTML='<div data-message-author-role=assistant><p>Message delivery timed out. Please try again.</p><button>Retry</button></div><p hidden>Message delivery timed out. Please try again.</p>'; 'ok'",NULL,"ok");
+ check(v,stage,world,"staged");
+ check(v,"document.querySelector('#notice').innerHTML='<div><span>Message delivery timed out. Please try again.</span><button>Retry</button></div>'; 'ok'",NULL,"ok");
+ check(v,status,NULL,"delivery-timeout");
+ check(v,click,world,"delivery timeout already shown");
+ check(v,"document.querySelector('textarea').value",NULL,"test");
+ check(v,"document.querySelector('output').textContent",NULL,"0");
+ check(v,"document.querySelector('#notice').textContent='';document.querySelector('[data-testid=send-button]').onclick=()=>{document.querySelector('output').textContent='1';document.querySelector('textarea').value='';setTimeout(()=>document.querySelector('#notice').innerHTML='<p>Message delivery timed out. Please try again.</p>',0)}; 'ok'",NULL,"ok");
+ check(v,stage,world,"existing draft");
+ check(v,"document.querySelector('textarea').value=''; 'ok'",NULL,"ok");
+ check(v,stage,world,"staged");
+ check(v,click,world,"send clicked");
+ check(v,status,NULL,"delivery-timeout");
+ check(v,click,world,"delivery timeout already shown");
+ check(v,"document.querySelector('output').textContent",NULL,"1");
+ puts("PASS timeout after click distinguished from delivery; preexisting error blocks staging and click; no retry; quoted or hidden text ignored");
+ g_free(uri64);g_free(stage);g_free(click);g_free(status);
+ webkit_user_content_manager_remove_script(m,ws);webkit_user_script_unref(ws);
+ gtk_widget_destroy(win);g_object_unref(ctx);
+}
 int main(int argc,char **argv){
  gtk_init(&argc,&argv);loop=g_main_loop_new(NULL,FALSE);
+ delivery_banners();
  run_page("<p><br></p>","staged",FALSE,0);
  run_page("leave my draft here","existing draft",FALSE,0);
  run_page("","staged",TRUE,0);
