@@ -1932,22 +1932,32 @@ static void worker_move(GtkWidget *child,GtkWidget *target){
  gtk_box_set_child_packing(GTK_BOX(target),child,TRUE,TRUE,0,GTK_PACK_START);
  }else gtk_box_pack_start(GTK_BOX(target),child,TRUE,TRUE,0);
 }
+#ifdef AETHER_VISIBILITY_FIXTURE
+static unsigned worker_highlight_visits;
+#endif
+static void worker_highlight_tile(Tab *t,Tab *selected){
+ if(!t||!t->worker_select_button)return;
+#ifdef AETHER_VISIBILITY_FIXTURE
+ worker_highlight_visits++;
+#endif
+ worker_apply_visibility(t);
+ GtkStyleContext *style=gtk_widget_get_style_context(t->worker_select_button);
+ gboolean hot=gtk_style_context_has_class(style,"suggested-action");
+ if(t==selected&&!hot)gtk_style_context_add_class(style,"suggested-action");
+ else if(t!=selected&&hot)gtk_style_context_remove_class(style,"suggested-action");
+}
 static void worker_highlight(void){
  Tab *selected=active();
- for(int i=0;i<WORKER_CAPACITY;i++)if(worker_tabs[i]){
-  worker_apply_visibility(worker_tabs[i]);
-  GtkStyleContext *style=gtk_widget_get_style_context(worker_tabs[i]->worker_select_button);
-  if(worker_tabs[i]==selected)gtk_style_context_add_class(style,"suggested-action");
-  else gtk_style_context_remove_class(style,"suggested-action");
- }
+ for(int i=0;i<WORKER_CAPACITY;i++)worker_highlight_tile(worker_tabs[i],selected);
 }
 static void worker_select(Tab *t){
  if(!worker_grid||worker_building||!t||!t->worker_body)return;
- if(active()==t)return;
+ Tab *previous=active();if(previous==t)return;
  if(gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page)<0)return;
  /* Selecting a hidden notebook page can steal focus from a live worker.
   * Keep logical selection independent until the ordinary tab view returns. */
- worker_active=t;worker_highlight();refresh(t);schedule_session_save();queue_auto_resume(t);
+ worker_active=t;worker_highlight_tile(previous,t);worker_highlight_tile(t,t);
+ refresh(t);schedule_session_save();queue_auto_resume(t);
 }
 static void worker_select_click(GtkWidget *w,gpointer data){
  (void)w;Tab *t=data;worker_select(t);
