@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L
 /* This binary never requests a remote URL. The normal 'Load chats' path
  * creates WebKit views, then the test hook takes them to synthetic HTML. */
 #include "../fleet_load_gate.h"
