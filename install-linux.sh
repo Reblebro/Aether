@@ -6,6 +6,7 @@ if ! command -v xvfb-run >/dev/null || ! command -v Xvfb >/dev/null || ! command
   sudo apt-get update
   sudo apt-get install -y build-essential pkg-config python3 curl libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth
 fi
+printf '%s  %s\n' 'e4b9a2e0a1cb157eef254d0811d263563e38910d39d8f21a437cdc1e305881d0' assets/aether-64.png | sha256sum --check --status
 make clean
 make core-test render-test all
 python3 -m unittest -v test_update_aether test_launcher test_preview_channel test_managed_activation test_calibration test_managed_bundle test_photon_diagnostics
@@ -23,6 +24,7 @@ tmp=$(mktemp "$root/.aether.XXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
 install -m 700 aether "$tmp"
 mv -fT -- "$tmp" "$root/aether"
+install -m 644 assets/aether-64.png "$root/aether-64.png"
 install -m 600 update_aether.py preview_channel.py managed_activation.py README.md "$root/"
 mkdir -p "$root/tools"
 install -m 600 tools/calibrate.py tools/competitive.py tools/conversation-fixture.html tools/photon_diagnostics.py "$root/tools/"
@@ -64,7 +66,7 @@ Type=Application
 Name=Aether
 Comment=Browse the internet without bloat
 Exec="$HOME/.local/bin/aether"
-Icon=web-browser
+Icon=$root/aether-64.png
 Terminal=false
 Categories=Network;WebBrowser;
 Actions=Private;Software;

@@ -3286,6 +3286,16 @@ int main(int argc,char **argv){
    }
  }
  perf_mark("profile_ready");window=gtk_window_new(GTK_WINDOW_TOPLEVEL);gtk_window_set_title(GTK_WINDOW(window),private_mode?"Aether 0.3.38 | Private session":"Aether 0.3.38 | Horizon");gtk_window_set_default_size(GTK_WINDOW(window),1100,720);g_signal_connect(window,"delete-event",G_CALLBACK(save_on_close),NULL);g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);g_signal_connect(window,"key-press-event",G_CALLBACK(shortcuts),NULL);
+ #if defined(__linux__) && !defined(TEST_GTK_ABI)
+ /* The dock reads the desktop entry; the same artwork also labels X11 windows. */
+ char *image_binary=g_file_read_link("/proc/self/exe",NULL);
+ if(image_binary){
+  char *image_dir=g_path_get_dirname(image_binary);
+  char *icon_path=g_build_filename(image_dir,"aether-64.png",NULL);
+  if(g_file_test(icon_path,G_FILE_TEST_IS_REGULAR))gtk_window_set_icon_from_file(GTK_WINDOW(window),icon_path,NULL);
+  g_free(icon_path);g_free(image_dir);g_free(image_binary);
+ }
+#endif
  GtkWidget *header=gtk_header_bar_new();gtk_widget_set_name(header,"aether-header");gtk_header_bar_set_title(GTK_HEADER_BAR(header),fleet_preview?"✦  AETHER FLEET":"✦  A E T H E R");gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),private_mode?(software_rendering?"PRIVATE · SOFTWARE · 0.3.38":"PRIVATE SESSION  ·  0.3.38"):(software_rendering?"SOFTWARE · 0.3.38":"0.3.38"));gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header),TRUE);gtk_window_set_titlebar(GTK_WINDOW(window),header);
  GtkCssProvider *css=gtk_css_provider_new();
  if(!gtk_css_provider_load_from_data(css,AETHER_CSS,-1,NULL)){fputs("Aether interface failed to load.\n",stderr);return 1;}
