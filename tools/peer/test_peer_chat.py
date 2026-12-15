@@ -4,7 +4,7 @@ import tempfile
 import time
 import unittest
 
-from peer_chat import Session, message_line
+from peer_chat import Session, message_line, clean_favorite, load_favorites, save_favorites
 
 FAKE = r'''
 import argparse, json, pathlib, sys, time
@@ -25,6 +25,15 @@ time.sleep(20)
 '''
 
 class PeerChatTest(unittest.TestCase):
+    def test_favorites_are_display_names_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "peer" / "favorites.json"
+            save_favorites(path, [" Axl ", "Co-op friend"])
+            self.assertEqual(load_favorites(path), ["Axl", "Co-op friend"])
+            for value in ("omni2example", "127.0.0.1", "example:443", "x\\y"):
+                with self.assertRaises(ValueError):
+                    clean_favorite(value)
+
     def test_text_bounds(self):
         self.assertEqual(json.loads(message_line("🙂 <hello>")), "🙂 <hello>")
         self.assertEqual(json.loads(message_line("é" * 500)), "é" * 500)
