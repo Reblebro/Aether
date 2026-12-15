@@ -16,7 +16,13 @@ enum { TARGETS=6, LOCAL_DELAY_MS=1300 };
 static enum Mode mode;
 static gboolean began, exited_grid, passed;
 static unsigned starts, finished, peak, ticks;
-static gint64 started, exited_us;
+static gint64 started, exited_us, tick_previous;
+static gint64 heartbeat_us[1200];
+static size_t heartbeats;
+static int gap_cmp(const void *a,const void *b){
+ gint64 x=*(const gint64 *)a,y=*(const gint64 *)b;
+ return (x>y)-(x<y);
+}
 static Tab *targets[TARGETS];
 static GtkWidget *before_exit;
 static int fixture_system_mem_low(void){return mode==PRESSURE&&starts>=2;}
@@ -50,6 +56,8 @@ static gboolean tick(gpointer unused){
  (void)unused;
  ticks++;
  gint64 now=g_get_monotonic_time(),elapsed=(now-started)/1000;
+ if(tick_previous&&heartbeats<G_N_ELEMENTS(heartbeat_us))heartbeat_us[heartbeats++]=now-tick_previous;
+ tick_previous=now;
  if(elapsed>22000){fprintf(stderr,"Local load fixture timed out: starts=%u finishes=%u\n",starts,finished);gtk_main_quit();return G_SOURCE_REMOVE;}
  if(!began){
   began=TRUE;assert(private_mode&&engine()&&!live_views&&!worker_grid);
@@ -64,6 +72,7 @@ static gboolean tick(gpointer unused){
   gtk_button_clicked(GTK_BUTTON(worker_button));assert(worker_grid&&fleet_resume_button);
   if(mode!=FULL)gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(worker_lite_button),TRUE);
   gtk_button_clicked(GTK_BUTTON(fleet_resume_button));assert(fleet_resume_source);
+  tick_previous=g_get_monotonic_time();
   return G_SOURCE_CONTINUE;
  }
  if(mode==CANCEL){
@@ -88,7 +97,12 @@ static gboolean tick(gpointer unused){
   assert(peak==(mode==FULL?TARGETS:2));
  }
  for(unsigned i=starts;i<TARGETS;i++)assert(!targets[i]->view&&targets[i]->dormant);
- assert(ticks>=20);
+ assert(ticks>=20&&heartbeats>=19);
+ qsort(heartbeat_us,heartbeats,sizeof heartbeat_us[0],gap_cmp);
+ unsigned over50=0;
+ for(size_t i=0;i<heartbeats;i++)over50+=heartbeat_us[i]>50000;
+ printf("GTK_HEARTBEAT mode=%d samples=%zu p95_ms=%.3f max_ms=%.3f over50=%u\n",mode,heartbeats,
+        heartbeat_us[(heartbeats*95+99)/100-1]/1000.,heartbeat_us[heartbeats-1]/1000.,over50);
  printf("LOAD_FIXTURE mode=%d starts=%u finished=%u peak=%u ticks=%u elapsed_ms=%ld\n",
         mode,starts,finished,peak,ticks,(long)elapsed);
  passed=TRUE;gtk_main_quit();return G_SOURCE_REMOVE;
