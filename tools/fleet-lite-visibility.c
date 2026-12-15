@@ -7,7 +7,10 @@
 #include <assert.h>
 #include <webkit2/webkit2.h>
 
-static gboolean lite,accepted;
+static gboolean lite,accepted,reopen;
+static unsigned hidden_maps;
+static GtkWidget *reopen_active;
+static void on_reopen_map(GtkWidget *view,gpointer unused){(void)unused;if(view!=reopen_active)hidden_maps++;}
 static unsigned panes=6;
 static unsigned used[WORKER_CAPACITY];
 static guint phase,pending,visible_count;
@@ -53,6 +56,7 @@ static gboolean tick(gpointer ignored){
  if(g_get_monotonic_time()-start>22*G_USEC_PER_SEC){fputs("Frame pacing fixture timed out\n",stderr);gtk_main_quit();return G_SOURCE_REMOVE;}
  if(!phase){
   assert(private_mode&&engine());
+  if(reopen)browser_prefs[P_LIVE_LIMIT]=0;
   for(unsigned i=0;i<panes;i++){
    Tab *t=i?new_tab(NULL,0):active();assert(t&&wake(t));
    webkit_web_view_load_html(WEBKIT_WEB_VIEW(t->view),local_page,"http://127.0.0.1/");
@@ -127,6 +131,31 @@ static gboolean tick(gpointer ignored){
   worker_select(next);
   assert(next->view==original&&next->navigation_serial==nav);
   assert(gtk_widget_get_mapped(next->view)&&!gtk_widget_get_mapped(first->view));
+  if(reopen){
+   Tab *saved[WORKER_CAPACITY];GtkWidget *views[WORKER_CAPACITY];guint navs[WORKER_CAPACITY];
+   guint count=0;
+   for(unsigned j=0;j<WORKER_CAPACITY;j++)if(worker_tabs[j]&&worker_tabs[j]->view){
+    Tab *t=worker_tabs[j];saved[count]=t;views[count]=t->view;navs[count]=t->navigation_serial;count++;
+   }
+   assert(count==panes);reopen_active=original;
+   gint64 elapsed=0;
+   for(unsigned trial=0;trial<12;trial++){
+    worker_exit();assert(active()==next);
+    gulong handlers[WORKER_CAPACITY];
+    for(unsigned j=0;j<count;j++)handlers[j]=g_signal_connect(views[j],"map",G_CALLBACK(on_reopen_map),NULL);
+    const gint64 begin=g_get_monotonic_time();
+    worker_toggle(NULL,NULL);
+    elapsed+=g_get_monotonic_time()-begin;
+    assert(worker_grid&&worker_lite&&active()==next&&live_views==count);
+    for(unsigned j=0;j<count;j++){
+     g_signal_handler_disconnect(views[j],handlers[j]);
+     assert(saved[j]->view==views[j]&&saved[j]->navigation_serial==navs[j]);
+     assert(gtk_widget_get_mapped(views[j])==(views[j]==original));
+    }
+   }
+   printf("LITE_REOPEN trials=12 views=%u hidden_maps=%u average_reopen_ms=%.3f original_views_preserved=%u\n",count,hidden_maps,elapsed/12000.,count);
+   assert(hidden_maps==0);
+  }
   worker_exit();
   assert(next->view==original&&gtk_widget_get_visible(next->view)&&live_views==panes);
  }else worker_exit();
@@ -137,6 +166,7 @@ static gboolean tick(gpointer ignored){
 int main(int argc,char **argv){
  lite=argc>1&&!strcmp(argv[1],"lite");
  if(argc>2&&!strcmp(argv[2],"one"))panes=1;
+ if(argc>2&&!strcmp(argv[2],"reopen-12")){assert(lite);reopen=TRUE;panes=WORKER_CAPACITY;}
  char *args[]={"aether-grid-pacing","--private","--renderer-report","--software-rendering",NULL};
  setvbuf(stdout,NULL,_IOLBF,0);start=g_get_monotonic_time();g_timeout_add(40,tick,NULL);
  int rc=aether_browser_main(4,args);
