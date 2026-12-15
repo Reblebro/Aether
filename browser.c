@@ -2445,12 +2445,15 @@ static void fleet_only_fresh(GtkWidget *button,gpointer data){
  (void)button;FleetChecks *rows=data;
  for(unsigned i=0;i<rows->count;i++)gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(rows->checks[i]),rows->fresh[i]);
 }
+static gboolean fleet_pending_chat(Tab *t,const char *uri){
+ return t&&t->view&&t->fleet_fresh_used&&fleet_fresh_chat(uri);
+}
 static void fleet_compose(GtkWidget *button,gpointer unused){
  (void)button;(void)unused;
  if(fleet_batch){say("Fleet is already dispatching.");return;}
  if(!worker_grid){say("Open Workers first. Fleet sends only to selected live ChatGPT conversations in the grid.");return;}
  FleetTarget targets[FLEET_LIMIT]={0};FleetChecks rows={0};char ids[FLEET_LIMIT][37];
- unsigned count=0;
+ unsigned count=0,unavailable=0;
  GtkWidget *dialog=gtk_dialog_new_with_buttons("Fleet message",GTK_WINDOW(window),
      GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Cancel",GTK_RESPONSE_CANCEL,"Check readiness",1,"Send selected",GTK_RESPONSE_ACCEPT,NULL);
  gtk_style_context_add_class(gtk_widget_get_style_context(dialog),"fleet-dialog");
@@ -2465,14 +2468,27 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  gtk_box_pack_start(GTK_BOX(content),tip,FALSE,FALSE,0);
  GtkWidget *targets_scroll=gtk_scrolled_window_new(NULL,NULL);
  gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(targets_scroll),GTK_POLICY_NEVER,GTK_POLICY_AUTOMATIC);
- gtk_widget_set_size_request(targets_scroll,-1,155);
+ gtk_widget_set_size_request(targets_scroll,-1,210);
  GtkWidget *recipients=gtk_box_new(GTK_ORIENTATION_VERTICAL,1);
  gtk_container_add(GTK_CONTAINER(targets_scroll),recipients);
  gtk_box_pack_start(GTK_BOX(content),targets_scroll,FALSE,FALSE,0);
  for(int i=0;i<WORKER_CAPACITY&&count<FLEET_LIMIT;++i){
-  Tab *t=worker_tabs[i];if(!t||!t->view||t->failed||wk.loading(t->view))continue;
-  const char *uri=wk.uri(t->view);char id[37]={0};gboolean fresh=fleet_fresh_chat(uri);
-  if(fresh?t->fleet_fresh_used:!fleet_chat_id(uri,id))continue;
+  Tab *t=worker_tabs[i];if(!t)continue;
+  const char *uri=t->view?wk.uri(t->view):t->url;
+  char id[37]={0};gboolean fresh=fleet_fresh_chat(uri),saved=fleet_chat_id(uri,id);
+  const char *blocked=fleet_pending_chat(t,uri)?"waiting for chat link":
+    saved&&(!t->view||t->failed||wk.loading(t->view))?
+      (!t->view?"not loaded":t->failed?"page unavailable":"loading"):NULL;
+  if(blocked){
+   char *label=g_strdup_printf("Worker %d: %s",i+1,blocked);
+   GtkWidget *row=gtk_check_button_new_with_label(label);g_free(label);
+   gtk_widget_set_name(row,"fleet-unavailable-worker");
+   gtk_widget_set_sensitive(row,FALSE);
+   gtk_box_pack_start(GTK_BOX(recipients),row,FALSE,FALSE,0);
+   unavailable++;
+   continue;
+  }
+  if(!t->view||t->failed||wk.loading(t->view)||(!fresh&&!saved))continue;
   gboolean dup=FALSE;
   if(!fresh)for(unsigned j=0;j<count;++j)if(!rows.fresh[j]&&!strcmp(ids[j],id))dup=TRUE;
   if(dup)continue;
@@ -2486,7 +2502,15 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(rows.checks[count]),!fresh);
   gtk_box_pack_start(GTK_BOX(recipients),rows.checks[count],FALSE,FALSE,0);++count;
  }
- if(!count){gtk_widget_destroy(dialog);say("No chat is ready to check or send. Use Load chats for saved worker chats, or open one chat by hand.");return;}
+ if(!count&&!unavailable){gtk_widget_destroy(dialog);say("No chat is ready to check or send. Use Load chats for saved worker chats, or open one chat by hand.");return;}
+ if(unavailable){
+  char *summary=g_strdup_printf("%u workers listed · %u selectable. Check readiness sends nothing. Busy chats are skipped when you send.",count+unavailable,count);
+  gtk_label_set_text(GTK_LABEL(tip),summary);g_free(summary);
+ }
+ if(!count){
+  gtk_dialog_set_response_sensitive(GTK_DIALOG(dialog),1,FALSE);
+  gtk_dialog_set_response_sensitive(GTK_DIALOG(dialog),GTK_RESPONSE_ACCEPT,FALSE);
+ }
  rows.count=count;
  for(unsigned i=0;i<count;++i)if(rows.fresh[i]){
   GtkWidget *only=gtk_button_new_with_label("Select only new chats");
@@ -2562,7 +2586,7 @@ static void worker_lights_render(void){
  for(unsigned i=0;i<WORKER_CAPACITY;i++){
   Tab *t=worker_tabs[i];if(!t||!t->worker_light)continue;
   char id[37];
-  if(worker_status_uri(t)||fleet_chat_id(t->url,id))t->worker_status_assigned=1;
+  if(worker_status_uri(t)||fleet_chat_id(t->url,id)||fleet_pending_chat(t,t->view?wk.uri(t->view):NULL))t->worker_status_assigned=1;
   gboolean known=t->worker_status_assigned;
   int state=known&&t->view&&!t->failed&&!wk.loading(t->view)&&t->worker_status_nav==t->navigation_serial&&
     t->worker_status_when&&now-t->worker_status_when<40*G_USEC_PER_SEC?t->worker_status:WORKER_STATUS_UNKNOWN;
