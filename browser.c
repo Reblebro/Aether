@@ -3269,8 +3269,18 @@ int main(int argc,char **argv){
 #if defined(__linux__) && !defined(TEST_GTK_ABI)
  if(fleet_preview&&!private_mode&&!test_mode)fleet_journal_start();
 #endif
+ #if defined(__linux__) && !defined(TEST_GTK_ABI)
+ /* GTK 3 uses the program name as the Wayland xdg_toplevel app_id.
+  * Keep it identical to the registered .desktop basename. */
+ const char *desktop_id=fleet_preview?"io.github.reblebro.AetherFleet":"io.github.reblebro.SethBrowserV02";
+ g_set_prgname(desktop_id);
+#else
  if(fleet_preview)g_set_prgname("aether-fleet");
+#endif
  perf_mark("startup_begin");if(!gtk_init_check(NULL,NULL)){fputs("GTK display unavailable. Run from graphical desktop.\n",stderr);return 1;}
+#if defined(__linux__) && !defined(TEST_GTK_ABI)
+ gdk_set_program_class(desktop_id);
+#endif
  perf_mark("gtk_ready");char state_dir[PATH_MAX];if(snprintf(state_dir,sizeof state_dir,"%s/seth-browser-v0.2",g_get_user_state_dir())>=(int)sizeof state_dir||snprintf(state_path,sizeof state_path,"%s/tabs.txt",state_dir)>=(int)sizeof state_path||snprintf(data_path,sizeof data_path,"%s/seth-browser-v0.2/webkit",g_get_user_data_dir())>=(int)sizeof data_path||snprintf(cache_path,sizeof cache_path,"%s/seth-browser-v0.2/webkit",g_get_user_cache_dir())>=(int)sizeof cache_path)return 1;
  umask(077);if(!test_mode&&!private_mode&&(g_mkdir_with_parents(state_dir,0700)||g_mkdir_with_parents(data_path,0700)||g_mkdir_with_parents(cache_path,0700)||!private_directory(state_dir)||!private_directory(data_path)||!private_directory(cache_path))){fputs("Unsafe or unavailable profile directories; expected owner-only 0700 directories, not symlinks. No profile data changed.\n",stderr);return 1;}
  if(!private_mode&&!test_mode){
@@ -3291,8 +3301,11 @@ int main(int argc,char **argv){
  char *image_binary=g_file_read_link("/proc/self/exe",NULL);
  if(image_binary){
   char *image_dir=g_path_get_dirname(image_binary);
-  char *icon_path=g_build_filename(image_dir,"aether-64.png",NULL);
-  if(g_file_test(icon_path,G_FILE_TEST_IS_REGULAR))gtk_window_set_icon_from_file(GTK_WINDOW(window),icon_path,NULL);
+  char *icon_path=g_build_filename(image_dir,fleet_preview?"aether-fleet.png":"aether-64.png",NULL);
+  if(g_file_test(icon_path,G_FILE_TEST_IS_REGULAR)){
+   GdkPixbuf *art=gdk_pixbuf_new_from_file_at_scale(icon_path,128,128,TRUE,NULL);
+   if(art){gtk_window_set_icon(GTK_WINDOW(window),art);g_object_unref(art);}
+  }
   g_free(icon_path);g_free(image_dir);g_free(image_binary);
  }
 #endif

@@ -19,7 +19,7 @@ if ! command -v cc >/dev/null || ! command -v make >/dev/null || ! command -v pk
     'sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-0' >&2
   exit 3
 fi
-printf '%s  %s\n' 'e4b9a2e0a1cb157eef254d0811d263563e38910d39d8f21a437cdc1e305881d0' "$src/assets/aether-64.png" | sha256sum --check --status
+[[ $(git -C "$src" hash-object assets/aether-fleet.png) == 54b7a1760ef0ae4cb85e2b669d920ce3e5250517 ]] || { echo "Fleet artwork integrity check failed." >&2; exit 1; }
 make -C "$src" all
 base="${XDG_DATA_HOME:-$HOME/.local/share}/aether-fleet-preview"
 slot="$base/$commit"
@@ -29,7 +29,7 @@ trap 'rm -f -- "$binary_tmp"' EXIT
 install -m 0755 "$src/aether" "$binary_tmp"
 mv -fT -- "$binary_tmp" "$slot/aether"
 trap - EXIT
-install -m 0644 "$src/assets/aether-64.png" "$slot/aether-64.png"
+install -m 0644 "$src/assets/aether-fleet.png" "$slot/aether-fleet.png"
 install -m 0644 "$src/tools/fleet-pop-trace.py" "$slot/fleet-pop-trace.py"
 install -m 0644 "$src/tools/fleet-rolling.py" "$slot/fleet-rolling.py"
 launcher="$(mktemp "$HOME/.local/bin/.aether-fleet.XXXXXX")"
@@ -42,7 +42,7 @@ apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 mkdir -p "$apps"
 desktop_tmp="$(mktemp "$apps/.aether-fleet.XXXXXX.desktop")"
 trap 'rm -f -- "$desktop_tmp"' EXIT
-python3 - "$desktop_tmp" "$HOME/.local/bin/aether-fleet" "$slot/aether-64.png" <<'PY'
+python3 - "$desktop_tmp" "$HOME/.local/bin/aether-fleet" "$slot/aether-fleet.png" <<'PY'
 from pathlib import Path
 import sys
 target, launcher, icon = sys.argv[1:]
@@ -56,10 +56,15 @@ Path(target).write_text(
     "Comment=Open the Aether Fleet preview\n"
     f"Exec={cmd}\n"
     f"Icon={icon}\nTerminal=false\nCategories=Network;WebBrowser;\n"
-    "StartupWMClass=aether-fleet\n",
+    "StartupWMClass=io.github.reblebro.AetherFleet\n",
     encoding="utf-8",
 )
 PY
+chmod 0644 "$desktop_tmp"
+mv -fT -- "$desktop_tmp" "$apps/io.github.reblebro.AetherFleet.desktop"
+# Preserve an old desktop shortcut for existing pins, but do not make a second search hit.
+desktop_tmp="$(mktemp "$apps/.aether-fleet.XXXXXX.desktop")"
+sed '/^\[Desktop Entry\]$/a NoDisplay=true' "$apps/io.github.reblebro.AetherFleet.desktop" > "$desktop_tmp"
 chmod 0644 "$desktop_tmp"
 mv -fT -- "$desktop_tmp" "$apps/aether-fleet.desktop"
 trap - EXIT

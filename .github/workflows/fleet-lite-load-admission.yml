@@ -1,7 +1,7 @@
 name: Fleet Lite load admission
 on:
   push:
-    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration, john/aether-fleet-rolling-diagnostics, john/aether-fleet-studio-controls, john/aether-approved-dock-icon]
+    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration, john/aether-fleet-rolling-diagnostics, john/aether-fleet-studio-controls, john/aether-approved-dock-icon, john/aether-cosmic-fleet-identity]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev librsvg2-common shared-mime-info xvfb xauth libwebkit2gtk-4.1-0 desktop-file-utils
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev librsvg2-common shared-mime-info xvfb xauth libwebkit2gtk-4.1-0 desktop-file-utils weston
       - name: Compare unpaced and paced starts
         run: |
           cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined tools/test-fleet-load-gate.c -o /tmp/fleet-load-test
@@ -32,12 +32,33 @@ jobs:
           export XDG_DATA_HOME="$HOME/.local/share"
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           bash tools/install-fleet-preview.sh "$GITHUB_SHA" --install-only
-          desktop="$XDG_DATA_HOME/applications/aether-fleet.desktop"
+          desktop="$XDG_DATA_HOME/applications/io.github.reblebro.AetherFleet.desktop"
           desktop-file-validate "$desktop"
           icon="$(sed -n 's/^Icon=//p' "$desktop")"
-          cmp -- assets/aether-64.png "$icon"
+          cmp -- assets/aether-fleet.png "$icon"
+          grep -qx NoDisplay=true "$XDG_DATA_HOME/applications/aether-fleet.desktop"
+          grep -qx StartupWMClass=io.github.reblebro.AetherFleet "$desktop"
           test ! -e "$HOME/.local/share/aether/aether"
-          echo "PASS Fleet .desktop points at the exact approved Aether PNG"
+          echo "PASS Fleet .desktop points at the exact Fleet PNG and matches the app ID"
+      - name: Verify real GTK Wayland app IDs
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          export WAYLAND_DISPLAY=aether-ci-wayland
+          weston --backend=headless-backend.so --socket="$WAYLAND_DISPLAY" --idle-time=0 > /tmp/aether-weston.log 2>&1 &
+          weston_pid=$!
+          trap 'kill "$weston_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 80); do [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && break; sleep .1; done
+          test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" || { cat /tmp/aether-weston.log; exit 1; }
+          for pair in 'fleet io.github.reblebro.AetherFleet' 'main io.github.reblebro.SethBrowserV02'; do
+            read -r kind expected <<< "$pair"
+            flags=(--private)
+            if [[ "$kind" == fleet ]]; then flags+=(--fleet-preview); fi
+            rc=0
+            GDK_BACKEND=wayland WAYLAND_DEBUG=client NO_AT_BRIDGE=1 timeout 3 ./aether "${flags[@]}" 2> "/tmp/aether-wayland-$kind.log" || rc=$?
+            [[ "$rc" == 124 ]] || { cat "/tmp/aether-wayland-$kind.log"; exit 1; }
+            grep -F "set_app_id(\"$expected\")" "/tmp/aether-wayland-$kind.log"
+          done
   webkit-events:
     runs-on: ubuntu-26.04
     timeout-minutes: 10

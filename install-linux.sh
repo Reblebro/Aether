@@ -67,6 +67,7 @@ Name=Aether
 Comment=Browse the internet without bloat
 Exec="$HOME/.local/bin/aether"
 Icon=$root/aether-64.png
+StartupWMClass=io.github.reblebro.SethBrowserV02
 Terminal=false
 Categories=Network;WebBrowser;
 Actions=Private;Software;
