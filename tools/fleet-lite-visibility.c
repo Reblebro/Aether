@@ -97,21 +97,32 @@ static gboolean tick(gpointer ignored){
   }
   if(phase==6){
    if(g_get_monotonic_time()-run_started<2500000)return G_SOURCE_CONTINUE;
+   pending++;
+   wk.evaluate(next->view,
+    "(()=>{if(!document.hidden)return 'not hidden';self.resumeFrameMs=-1;"
+    "const onVisibility=()=>{if(document.hidden)return;document.removeEventListener('visibilitychange',onVisibility);"
+    "const visibleAt=performance.now();requestAnimationFrame(()=>{self.resumeFrameMs=performance.now()-visibleAt;self.resumeEpochMs=Date.now()})};"
+    "document.addEventListener('visibilitychange',onVisibility);return 'hidden armed'})()",
+    -1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(1));
+   phase=7;return G_SOURCE_CONTINUE;
+  }
+  if(phase==7){
+   assert(rows[1]&&!strcmp(rows[1],"hidden armed"));
    GdkFrameClock *frame=gtk_widget_get_frame_clock(window);assert(frame);
    g_signal_connect_after(frame,"after-paint",G_CALLBACK(tile_after_paint),NULL);
    selected_epoch_usec=g_get_real_time();selected_clock_usec=g_get_monotonic_time();
    worker_select(next);
    assert(gtk_widget_get_mapped(next->view));
-   run_started=g_get_monotonic_time();phase=7;return G_SOURCE_CONTINUE;
+   run_started=g_get_monotonic_time();phase=8;return G_SOURCE_CONTINUE;
   }
-  if(phase==7){
+  if(phase==8){
    if(g_get_monotonic_time()-run_started<250000)return G_SOURCE_CONTINUE;
    pending++;
    wk.evaluate(next->view,
      "(()=>{const d=document.querySelector('#fixture-draft'),s=document.querySelector('#fixture-scroll');"
      "clearInterval(self.stateTimer);return [d&&d.value,s&&s.scrollTop,self.anchorY,self.backgroundTicks,document.hidden,self.resumeFrameMs,self.resumeEpochMs].join(' ')})()",
      -1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(1));
-   phase=8;return G_SOURCE_CONTINUE;
+   phase=9;return G_SOURCE_CONTINUE;
   }
   unsigned timers;double pos,anchor,resume,epoch;
   char hidden[6],value[24];
@@ -183,10 +194,6 @@ static gboolean tick(gpointer ignored){
     "d.id='fixture-draft';d.value='local-draft';"
     "s.id='fixture-scroll';s.style.height='32px';s.style.overflow='auto';fill.style.height='300px';"
     "s.append(fill);document.body.append(d,s);s.scrollTop=93;self.anchorY=s.scrollTop;self.backgroundTicks=0;"
-    "self.resumeFrameMs=-1;let observedHidden=document.hidden;const onVisibility=()=>{if(document.hidden){observedHidden=true;return}if(!observedHidden)return;"
-    "document.removeEventListener('visibilitychange',onVisibility);const visibleAt=performance.now();"
-    "requestAnimationFrame(()=>{self.resumeFrameMs=performance.now()-visibleAt;self.resumeEpochMs=Date.now()})};"
-    "document.addEventListener('visibilitychange',onVisibility);"
     "self.stateTimer=setInterval(()=>self.backgroundTicks++,100);return 'armed'})()",
     -1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(1));
   phase=5;return G_SOURCE_CONTINUE;
