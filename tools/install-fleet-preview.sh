@@ -3,6 +3,8 @@ set -euo pipefail
 umask 077
 src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 commit="$(git -C "$src" rev-parse HEAD)"
+mode="${2:-}"
+if [[ -n "$mode" && "$mode" != "--install-only" ]]; then exit 2; fi
 if [[ ${1:-} != "$commit" || ! "$commit" =~ ^[a-f0-9]{40}$ ]]; then
   echo 'Expected the exact Fleet preview commit; not installing.' >&2
   exit 2
@@ -29,10 +31,36 @@ trap - EXIT
 install -m 0644 "$src/tools/fleet-pop-trace.py" "$slot/fleet-pop-trace.py"
 launcher="$(mktemp "$HOME/.local/bin/.aether-fleet.XXXXXX")"
 trap 'rm -f -- "$launcher"' EXIT
-printf '#!/usr/bin/env bash\nexec %q "$@"\n' "$slot/aether" > "$launcher"
+printf '#!/usr/bin/env bash\nexec %q --fleet-preview "$@"\n' "$slot/aether" > "$launcher"
 chmod 0755 "$launcher"
 mv -fT -- "$launcher" "$HOME/.local/bin/aether-fleet"
 trap - EXIT
+apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$apps"
+desktop_tmp="$(mktemp "$apps/.aether-fleet.XXXXXX.desktop")"
+trap 'rm -f -- "$desktop_tmp"' EXIT
+python3 - "$desktop_tmp" "$HOME/.local/bin/aether-fleet" <<'PY'
+from pathlib import Path
+import sys
+target, launcher = sys.argv[1:]
+if any(ord(c) < 32 for c in launcher):
+    raise SystemExit("Unsupported control character in launcher path")
+cmd = '"' + ''.join((chr(92) if c in ('"', chr(92), chr(96), '$') else '') + c for c in launcher) + '"'
+cmd = cmd.replace(chr(92), chr(92) * 2).replace('%', '%%')
+Path(target).write_text(
+    "[Desktop Entry]\nType=Application\nName=Aether Fleet\n"
+    "Comment=Open the Aether Fleet preview\n"
+    f"Exec={cmd}\n"
+    "Icon=web-browser\nTerminal=false\nCategories=Network;WebBrowser;\n"
+    "StartupWMClass=aether-fleet\n",
+    encoding="utf-8",
+)
+PY
+chmod 0644 "$desktop_tmp"
+mv -fT -- "$desktop_tmp" "$apps/aether-fleet.desktop"
+trap - EXIT
+printf '%s\n' "Installed Aether Fleet in your app menu."
+if [[ "$mode" == "--install-only" ]]; then exit 0; fi
 mkdir -p "$HOME/Downloads"
 report="$HOME/Downloads/Aether-Fleet-Trace-$(date -u +%Y%m%dT%H%M%SZ)-$$.jsonl"
 printf 'Fleet preview installed separately. Report: %s\n' "$report"

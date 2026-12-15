@@ -17,6 +17,8 @@ int main(int argc,char **argv){
  assert(strstr(FLEET_INSPECT_SCRIPT,"return 'existing draft'"));
  assert(!strstr(FLEET_INSPECT_SCRIPT,"execCommand"));
  char id[37],via[37];
+ assert(!fleet_chat_id("https://chatgpt.com/dots/example",id));
+ assert(!fleet_fresh_chat("https://chatgpt.com/dots/example"));
  assert(fleet_chat_id("https://chatgpt.com/c/e9f32000-dcdf-4d0d-aca7-e4d5c56021e1?x=y",id));
  assert(fleet_chat_id("https://chatgpt.com/g/g-p-abc-john/c/e9f32000-dcdf-4d0d-aca7-e4d5c56021e1",via)&&!strcmp(id,via));
  assert(!fleet_chat_id("https://chatgpt.com.evil.test/c/e9f32000-dcdf-4d0d-aca7-e4d5c56021e1",id));
