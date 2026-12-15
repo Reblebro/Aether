@@ -121,9 +121,9 @@ static gboolean tick(gpointer ignored){
   g_clear_pointer(&rows[1],g_free);
   assert(after_paint_usec>=selected_clock_usec);
   const double first_raf_from_select=epoch-selected_epoch_usec/1000.;
-  assert(first_raf_from_select>=-2.&&first_raf_from_select<500.);
   printf("LITE_SWITCH_FRAME select_to_native_after_paint_ms=%.2f select_to_first_raf_ms=%.2f\n",
          (after_paint_usec-selected_clock_usec)/1000.,first_raf_from_select);
+  assert(first_raf_from_select>=-2.&&first_raf_from_select<500.);
   printf("LITE_STATE draft=preserved scroll=%.2f timers=%u visible_to_first_raf_ms=%.2f\n",pos,timers,resume);
   GtkWidget *original=next->view;
   worker_exit();
@@ -183,7 +183,7 @@ static gboolean tick(gpointer ignored){
     "d.id='fixture-draft';d.value='local-draft';"
     "s.id='fixture-scroll';s.style.height='32px';s.style.overflow='auto';fill.style.height='300px';"
     "s.append(fill);document.body.append(d,s);s.scrollTop=93;self.anchorY=s.scrollTop;self.backgroundTicks=0;"
-    "self.resumeFrameMs=-1;const onVisibility=()=>{if(document.hidden)return;"
+    "self.resumeFrameMs=-1;let observedHidden=document.hidden;const onVisibility=()=>{if(document.hidden){observedHidden=true;return}if(!observedHidden)return;"
     "document.removeEventListener('visibilitychange',onVisibility);const visibleAt=performance.now();"
     "requestAnimationFrame(()=>{self.resumeFrameMs=performance.now()-visibleAt;self.resumeEpochMs=Date.now()})};"
     "document.addEventListener('visibilitychange',onVisibility);"
