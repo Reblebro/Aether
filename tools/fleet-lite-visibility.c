@@ -11,7 +11,8 @@ static gboolean lite,accepted;
 static unsigned panes=6;
 static unsigned used[WORKER_CAPACITY];
 static guint phase,pending,visible_count;
-static gint64 start,run_started;
+static gint64 start,run_started,selected_epoch_usec,selected_clock_usec,after_paint_usec;
+static void tile_after_paint(GdkFrameClock *clock,gpointer data){(void)clock;(void)data;if(selected_clock_usec&&!after_paint_usec)after_paint_usec=g_get_monotonic_time();}
 static char *rows[WORKER_CAPACITY];
 static const char local_page[]=
  "<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'\">"
@@ -96,6 +97,9 @@ static gboolean tick(gpointer ignored){
   }
   if(phase==6){
    if(g_get_monotonic_time()-run_started<2500000)return G_SOURCE_CONTINUE;
+   GdkFrameClock *frame=gtk_widget_get_frame_clock(window);assert(frame);
+   g_signal_connect_after(frame,"after-paint",G_CALLBACK(tile_after_paint),NULL);
+   selected_epoch_usec=g_get_real_time();selected_clock_usec=g_get_monotonic_time();
    worker_select(next);
    assert(gtk_widget_get_mapped(next->view));
    run_started=g_get_monotonic_time();phase=7;return G_SOURCE_CONTINUE;
@@ -105,16 +109,21 @@ static gboolean tick(gpointer ignored){
    pending++;
    wk.evaluate(next->view,
      "(()=>{const d=document.querySelector('#fixture-draft'),s=document.querySelector('#fixture-scroll');"
-     "clearInterval(self.stateTimer);return [d&&d.value,s&&s.scrollTop,self.anchorY,self.backgroundTicks,document.hidden,self.resumeFrameMs].join(' ')})()",
+     "clearInterval(self.stateTimer);return [d&&d.value,s&&s.scrollTop,self.anchorY,self.backgroundTicks,document.hidden,self.resumeFrameMs,self.resumeEpochMs].join(' ')})()",
      -1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(1));
    phase=8;return G_SOURCE_CONTINUE;
   }
-  unsigned timers;double pos,anchor,resume;
+  unsigned timers;double pos,anchor,resume,epoch;
   char hidden[6],value[24];
-  assert(rows[1]&&sscanf(rows[1],"%23s %lf %lf %u %5s %lf",value,&pos,&anchor,&timers,hidden,&resume)==6);
+  assert(rows[1]&&sscanf(rows[1],"%23s %lf %lf %u %5s %lf %lf",value,&pos,&anchor,&timers,hidden,&resume,&epoch)==7);
   fprintf(stderr,"Synthetic retention scroll_before=%.2f scroll_after=%.2f timers=%u hidden=%s\n",anchor,pos,timers,hidden);
   assert(!strcmp(value,"local-draft")&&anchor>=90&&anchor<=96&&pos==anchor&&timers>0&&!strcmp(hidden,"false")&&resume>=0&&resume<500);
   g_clear_pointer(&rows[1],g_free);
+  assert(after_paint_usec>=selected_clock_usec);
+  const double first_raf_from_select=epoch-selected_epoch_usec/1000.;
+  assert(first_raf_from_select>=-2.&&first_raf_from_select<500.);
+  printf("LITE_SWITCH_FRAME select_to_native_after_paint_ms=%.2f select_to_first_raf_ms=%.2f\n",
+         (after_paint_usec-selected_clock_usec)/1000.,first_raf_from_select);
   printf("LITE_STATE draft=preserved scroll=%.2f timers=%u visible_to_first_raf_ms=%.2f\n",pos,timers,resume);
   GtkWidget *original=next->view;
   worker_exit();
@@ -176,7 +185,7 @@ static gboolean tick(gpointer ignored){
     "s.append(fill);document.body.append(d,s);s.scrollTop=93;self.anchorY=s.scrollTop;self.backgroundTicks=0;"
     "self.resumeFrameMs=-1;const onVisibility=()=>{if(document.hidden)return;"
     "document.removeEventListener('visibilitychange',onVisibility);const visibleAt=performance.now();"
-    "requestAnimationFrame(()=>self.resumeFrameMs=performance.now()-visibleAt)};"
+    "requestAnimationFrame(()=>{self.resumeFrameMs=performance.now()-visibleAt;self.resumeEpochMs=Date.now()})};"
     "document.addEventListener('visibilitychange',onVisibility);"
     "self.stateTimer=setInterval(()=>self.backgroundTicks++,100);return 'armed'})()",
     -1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(1));
