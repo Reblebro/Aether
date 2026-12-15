@@ -8,7 +8,16 @@
 #include <assert.h>
 
 static gint64 started,grid_started,opened,send_started;
-static int phase,passed,cold,fresh,shape;
+static int phase,passed,cold,fresh,shape,paced;
+static unsigned paced_clicks;
+static gint64 paced_last, paced_min_gap=G_MAXINT64;
+static void paced_title(WebKitWebView *v,GParamSpec *prop,gpointer unused){
+ (void)prop;(void)unused;
+ if(g_strcmp0(webkit_web_view_get_title(v),"Started"))return;
+ gint64 now=g_get_monotonic_time();
+ if(paced_last)paced_min_gap=MIN(paced_min_gap,now-paced_last);
+ paced_last=now;paced_clicks++;
+}
 static unsigned starts;
 static gint64 resume_started;
 static char *prompt;
@@ -44,6 +53,12 @@ static gboolean type_and_send(gpointer unused){
   assert(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(first)));
  }
  if(!shape)gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(edit)),prompt,-1);
+ if(paced){
+  GtkWidget *pace=find_widget(compose,"fleet-pace-sends",GTK_TYPE_CHECK_BUTTON);assert(pace);
+  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pace),TRUE);
+  for(int i=0;i<WORKER_CAPACITY;i++)
+   g_signal_connect(worker_tabs[i]->view,"notify::title",G_CALLBACK(paced_title),NULL);
+ }
  send_started=g_get_monotonic_time();
  GtkWidget *send=gtk_dialog_get_widget_for_response(GTK_DIALOG(compose),shape?1:GTK_RESPONSE_ACCEPT);
  assert(send&&gtk_widget_is_sensitive(send));gtk_button_clicked(GTK_BUTTON(send));
@@ -150,7 +165,7 @@ static gboolean measure(gpointer unused){
   printf("FLEET_WINDOW dialog_ms=%.1f\n",(opened-grid_ready)/1000.);
   phase=3;return G_SOURCE_CONTINUE;
  }
- if(fleet_batch)return G_SOURCE_CONTINUE;
+ if(fleet_batch){if(paced)assert(fleet_batch->pace&&fleet_batch->active<=1);return G_SOURCE_CONTINUE;}
  if(shape){
   GtkWidget *receipt=by_title("Fleet check: 0 ready, 12 skipped, 0 unknown.");
   assert(receipt);
@@ -171,7 +186,11 @@ static gboolean measure(gpointer unused){
   if(g_strcmp0(wk.title(worker_tabs[i]->view),"Started"))return G_SOURCE_CONTINUE;
  if(fresh)for(int i=0;i<WORKER_CAPACITY;++i)assert(worker_tabs[i]->fleet_fresh_used);
  printf("FLEET_WINDOW send_12_to_fixture_work_started_ms=%.1f bytes=%zu fresh=%d\n",(now-send_started)/1000.,strlen(prompt),fresh);
- assert(now-send_started<12*G_USEC_PER_SEC);
+ assert(now-send_started<(paced?32:12)*G_USEC_PER_SEC);
+ if(paced){
+  assert(paced_clicks==12&&paced_min_gap>=650*1000);
+  printf("FLEET_PACED clicks=%u min_gap_ms=%.1f peak_lanes=1\n",paced_clicks,paced_min_gap/1000.);
+ }
  assert(opened-grid_started<3*G_USEC_PER_SEC);
  g_signal_emit_by_name(receipt,"response",GTK_RESPONSE_CLOSE);
  if(fresh){
@@ -191,6 +210,7 @@ static gboolean measure(gpointer unused){
  passed=1;gtk_main_quit();return G_SOURCE_REMOVE;
 }
 int main(int argc,char **argv){
+ paced=argc==2&&!strcmp(argv[1],"--paced");
  cold=argc==2&&!strcmp(argv[1],"--cold");
  shape=argc==2&&!strcmp(argv[1],"--shape");
  fresh=shape||(argc==2&&!strcmp(argv[1],"--fresh"));

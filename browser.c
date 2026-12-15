@@ -2242,13 +2242,16 @@ struct FleetBatch {
  FleetTarget target[FLEET_LIMIT];
  FleetSend work[FLEET_LIMIT];
  unsigned count,next,active,finished,clicked,skipped,unknown,ready,pump;
- gboolean inspect,replace_drafts;
+ gboolean inspect,replace_drafts,pace;
  GtkWidget *results;
  char *body64;
 };
 static FleetBatch *fleet_batch;
 static gboolean fleet_pump(gpointer data);
-static void fleet_schedule(FleetBatch *b){if(!b->pump)b->pump=g_idle_add(fleet_pump,b);}
+enum { FLEET_PACE_MS=750 };
+static void fleet_schedule(FleetBatch *b,unsigned delay_ms){
+ if(!b->pump)b->pump=delay_ms?g_timeout_add(delay_ms,fleet_pump,b):g_idle_add(fleet_pump,b);
+}
 static void fleet_result(FleetSend *send,const char *result){
  FleetBatch *b=send->batch;
  const unsigned row=b->target[send->index].worker;
@@ -2285,7 +2288,7 @@ static void fleet_result(FleetSend *send,const char *result){
  }
  g_free(line);
  b->finished++;b->active--;
- fleet_schedule(b);
+ fleet_schedule(b,b->pace&&b->next<b->count?FLEET_PACE_MS:0);
 }
 static gboolean fleet_expire(gpointer data){
  FleetSend *send=data;send->timer=0;send->expired=TRUE;g_cancellable_cancel(send->cancel);return G_SOURCE_REMOVE;
@@ -2415,10 +2418,11 @@ static gboolean fleet_pump(gpointer data){
  FleetBatch *b=data;b->pump=0;
  /* Three isolated views can prepare while others are waiting on their
   * editor. Keep per-target timeouts and never retry an ambiguous click. */
- while(b->active<3&&b->next<b->count){
+ while(b->active<(b->pace?1u:3u)&&b->next<b->count){
   unsigned i=b->next++;
   FleetSend *send=&b->work[i];send->batch=b;send->index=i;b->active++;
   fleet_evaluate(send,FALSE);
+  if(b->pace)break; /* A skipped target can finish synchronously. */
  }
  if(b->finished<b->count)return G_SOURCE_REMOVE;
  if(b->pump)g_source_remove(b->pump);
@@ -2525,6 +2529,10 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  gtk_widget_set_name(replace,"fleet-replace-drafts");
  gtk_widget_set_tooltip_text(replace,"Sending replaces the old unsent text. Leave unchecked to skip drafts. Check selected never edits chats.");
  gtk_box_pack_start(GTK_BOX(content),replace,FALSE,FALSE,0);
+ GtkWidget *pace=gtk_check_button_new_with_label("Space out sends (one at a time)");
+ gtk_widget_set_name(pace,"fleet-pace-sends");
+ gtk_widget_set_tooltip_text(pace,"Wait briefly after each local result. This does not confirm delivery or retry a timed-out send.");
+ gtk_box_pack_start(GTK_BOX(content),pace,FALSE,FALSE,0);
  gtk_widget_show_all(dialog);gtk_widget_grab_focus(edit);
  FleetBatch *b=NULL;
  int choice;
@@ -2536,7 +2544,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
   if((choice!=1&&(empty||strlen(msg)>FLEET_MAX_BYTES))||!selected){
    gtk_label_set_text(GTK_LABEL(tip),"Choose at least one chat and enter a message of up to " FLEET_MAX_BYTES_LABEL " (UTF-8).");g_free(msg);continue;
   }
-  b=g_new0(FleetBatch,1);b->inspect=choice==1;b->replace_drafts=!b->inspect&&gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(replace));b->body64=b->inspect?g_strdup(""):g_base64_encode((const guchar*)msg,strlen(msg));g_free(msg);
+  b=g_new0(FleetBatch,1);b->inspect=choice==1;b->pace=!b->inspect&&gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(pace));b->replace_drafts=!b->inspect&&gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(replace));b->body64=b->inspect?g_strdup(""):g_base64_encode((const guchar*)msg,strlen(msg));g_free(msg);
   for(unsigned i=0;i<count;++i)if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(rows.checks[i]))){
    GObject *page=g_weak_ref_get(&targets[i].page);
    FleetTarget *dst=&b->target[b->count++];g_weak_ref_init(&dst->page,page);
@@ -2563,7 +2571,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  g_signal_connect_swapped(receipt,"response",G_CALLBACK(gtk_widget_destroy),receipt);
  g_signal_connect(receipt,"delete-event",G_CALLBACK(fleet_receipt_delete),NULL);
  gtk_widget_show_all(receipt);
- fleet_schedule(b);
+ fleet_schedule(b,0);
 }
 /* Read a single already-resident top document at a time. This never
  * navigates, reveals, focuses, sends to, or recreates a WebKit view. */
