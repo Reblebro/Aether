@@ -8,7 +8,9 @@
 #include <assert.h>
 
 static gint64 started,grid_started,opened,send_started;
-static int phase,passed;
+static int phase,passed,cold;
+static unsigned starts;
+static gint64 resume_started;
 static char *prompt;
 
 static GtkWidget *find_widget(GtkWidget *root,const char *name,GType type){
@@ -39,35 +41,56 @@ static gboolean type_and_send(gpointer unused){
  assert(send&&gtk_widget_is_sensitive(send));gtk_button_clicked(GTK_BUTTON(send));
  return G_SOURCE_REMOVE;
 }
-static gboolean measure(gpointer unused){
- (void)unused;
- const gint64 now=g_get_monotonic_time();
- if(now-started>30*G_USEC_PER_SEC){fprintf(stderr,"Fleet window stalled at phase %d\n",phase);gtk_main_quit();return G_SOURCE_REMOVE;}
- if(!phase){
-  assert(private_mode&&engine());
-  for(unsigned i=0;i<WORKER_CAPACITY;++i){
-   Tab *t=i?new_tab(NULL,0):active();
-   assert(t&&wake(t));
-   char *url=g_strdup_printf("https://chatgpt.com/c/e9f32000-dcdf-4d0d-aca7-e4d5c56021e%u",i);
-   webkit_web_view_load_html(WEBKIT_WEB_VIEW(t->view),
+static void fixture_load(void *view,const char *url){
+ assert(fleet_chat_id(url,(char[37]){0}));
+ starts++;
+ webkit_web_view_load_html(WEBKIT_WEB_VIEW(view),
     "<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; script-src 'unsafe-inline'\"><title>Ready</title>"
     "<form><div id=prompt-textarea contenteditable=true></div><button type=button disabled data-testid=send-button>Send</button></form>"
     "<script>const e=document.querySelector('#prompt-textarea'),b=document.querySelector('button');"
     "let due;let clicks=0;e.oninput=()=>{clearTimeout(due);due=setTimeout(()=>b.disabled=false,100)};"
     "b.onclick=()=>{const s=e.innerText.trimEnd();++clicks;"
     "document.title=clicks===1&&s.startsWith('Continue the work.\\n')&&s.endsWith('End of prompt.')&&s.length>2500?'Started':'Invalid';};</script>",url);
+ }
+static gboolean measure(gpointer unused){
+ (void)unused;
+ const gint64 now=g_get_monotonic_time();
+ if(now-started>30*G_USEC_PER_SEC){fprintf(stderr,"Fleet window stalled at phase %d\n",phase);gtk_main_quit();return G_SOURCE_REMOVE;}
+ if(!phase){
+  assert(private_mode&&engine());
+  if(cold){browser_prefs[P_AUTO_RESUME]=0;wk.load=fixture_load;}
+  for(unsigned i=0;i<WORKER_CAPACITY;++i){
+   Tab *t=i?new_tab(NULL,0):active();
+   assert(t);
+   char *url=g_strdup_printf("https://chatgpt.com/c/e9f32000-dcdf-4d0d-aca7-e4d5c56021e%u",i);
+   if(cold){
+    g_strlcpy(t->url,url,sizeof t->url);t->dormant=1;
+   }else{assert(wake(t));fixture_load(t->view,url);}
    g_free(url);
   }
   phase=1;return G_SOURCE_CONTINUE;
+ }
+ if(phase==1&&cold&&!resume_started){
+  assert(!starts&&live_views==0);
+  GtkWidget *titlebar=gtk_window_get_titlebar(GTK_WINDOW(window));
+  GtkWidget *load=find_widget(titlebar,"fleet-resume-button",GTK_TYPE_BUTTON);assert(load&&!gtk_widget_get_visible(load));
+  gtk_button_clicked(GTK_BUTTON(worker_button));assert(gtk_widget_get_visible(load));
+  gtk_button_clicked(GTK_BUTTON(load));assert(fleet_resume_source);
+  gtk_button_clicked(GTK_BUTTON(worker_button));assert(!fleet_resume_source&&!starts&&!gtk_widget_get_visible(load));
+  gtk_button_clicked(GTK_BUTTON(worker_button));
+  resume_started=g_get_monotonic_time();
+  gtk_button_clicked(GTK_BUTTON(load));assert(fleet_resume_source);
  }
  if(phase==1){
   for(int i=0;i<WORKER_CAPACITY;++i){
    GtkWidget *p=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i);
    Tab *t=g_object_get_data(G_OBJECT(p),"tab");
-   if(!t||wk.loading(t->view)||g_strcmp0(wk.title(t->view),"Ready"))return G_SOURCE_CONTINUE;
+   if(!t||!t->view||wk.loading(t->view)||g_strcmp0(wk.title(t->view),"Ready"))return G_SOURCE_CONTINUE;
   }
   grid_started=g_get_monotonic_time();
-  gtk_button_clicked(GTK_BUTTON(worker_button));phase=2;return G_SOURCE_CONTINUE;
+  if(!cold)gtk_button_clicked(GTK_BUTTON(worker_button));
+  else{assert(starts==8&&!fleet_resume_source);printf("FLEET_WINDOW cold_resume_8_ms=%.1f\n",(grid_started-resume_started)/1000.);}
+  phase=2;return G_SOURCE_CONTINUE;
  }
  if(phase==2){
   for(int i=0;i<WORKER_CAPACITY;++i){
@@ -95,7 +118,9 @@ static gboolean measure(gpointer unused){
  g_signal_emit_by_name(receipt,"response",GTK_RESPONSE_CLOSE);
  passed=1;gtk_main_quit();return G_SOURCE_REMOVE;
 }
-int main(void){
+int main(int argc,char **argv){
+ cold=argc==2&&!strcmp(argv[1],"--cold");
+ setvbuf(stdout,NULL,_IOLBF,0);
  char *args[]={"aether-fleet-window-test","--private",NULL};
  GString *p=g_string_new("Continue the work.\n");
  for(int i=0;i<48;++i)g_string_append(p,"Keep the changes reversible and measure each improvement.\n");

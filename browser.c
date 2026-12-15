@@ -75,7 +75,7 @@ static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_S
 typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 #ifndef TEST_GTK_ABI
 #define WORKER_CAPACITY 8
-static GtkWidget *worker_grid,*worker_button;
+static GtkWidget *worker_grid,*worker_button,*fleet_resume_button;
 static Tab *worker_tabs[WORKER_CAPACITY],*worker_active;
 static gboolean worker_building;
 static void worker_exit(void);
@@ -1910,8 +1910,76 @@ static void worker_select_click(GtkWidget *w,gpointer data){
  if(renderer_report)for(int i=0;i<WORKER_CAPACITY;i++)if(worker_tabs[i]==t)
   fprintf(stderr,"AETHER_WORKER_SELECTED slot=%d focused=%d\n",i+1,t->view&&gtk_widget_has_focus(t->view));
 }
+typedef struct{
+ GWeakRef page;
+ char *url;
+ char id[37];
+ guint nav;
+} FleetResumeTarget;
+typedef struct{
+ FleetResumeTarget targets[WORKER_CAPACITY];
+ unsigned count,next,started,skipped;
+} FleetResumeQueue;
+static guint fleet_resume_source;
+static void fleet_resume_free(gpointer data){
+ FleetResumeQueue *q=data;
+ for(unsigned i=0;i<q->count;i++){g_weak_ref_clear(&q->targets[i].page);g_free(q->targets[i].url);}
+ g_free(q);
+}
+static void fleet_resume_cancel(void){
+ if(fleet_resume_source){g_source_remove(fleet_resume_source);fleet_resume_source=0;}
+ if(fleet_resume_button){gtk_widget_set_sensitive(fleet_resume_button,TRUE);gtk_button_set_label(GTK_BUTTON(fleet_resume_button),"Load chats");}
+}
+static gboolean fleet_chat_live(const char *id){
+ for(unsigned i=0;i<WORKER_CAPACITY;i++){
+  Tab *t=worker_tabs[i];char other[37];
+  if(t&&t->view&&(fleet_chat_id(wk.uri(t->view),other)||fleet_chat_id(t->url,other))&&!strcmp(other,id))return TRUE;
+ }
+ return FALSE;
+}
+static gboolean fleet_resume_step(gpointer data){
+ FleetResumeQueue *q=data;
+ FleetResumeTarget *item=&q->targets[q->next++];
+ GObject *page=g_weak_ref_get(&item->page);
+ Tab *t=page?g_object_get_data(page,"tab"):NULL;
+ if(worker_grid&&t&&t->worker_body&&!t->view&&t->dormant&&t->navigation_serial==item->nav&&
+    !strcmp(t->url,item->url)&&gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page)>=0&&
+    !fleet_chat_live(item->id)&&renderer_budget_available()&&wake(t))q->started++;
+ else q->skipped++;
+ if(page)g_object_unref(page);
+ if(q->next<q->count)return G_SOURCE_CONTINUE;
+ fleet_resume_source=0;
+ gtk_widget_set_sensitive(fleet_resume_button,TRUE);
+ gtk_button_set_label(GTK_BUTTON(fleet_resume_button),"Load chats");
+ char message[128];g_snprintf(message,sizeof message,"Started %u saved chat loads; skipped %u. Open Fleet once the chats are ready.",q->started,q->skipped);say(message);
+ return G_SOURCE_REMOVE;
+}
+static void fleet_resume_click(GtkWidget *w,gpointer unused){
+ (void)w;(void)unused;
+ if(!worker_grid||worker_building||fleet_resume_source)return;
+ FleetResumeQueue *q=g_new0(FleetResumeQueue,1);
+ for(unsigned i=0;i<WORKER_CAPACITY;i++){
+  Tab *t=worker_tabs[i];char id[37];
+  if(!t||t->view||!t->dormant||!fleet_chat_id(t->url,id)||fleet_chat_live(id))continue;
+  gboolean dup=FALSE;
+  for(unsigned j=0;j<q->count;j++)if(!strcmp(id,q->targets[j].id)){dup=TRUE;break;}
+  if(dup)continue;
+  FleetResumeTarget *dst=&q->targets[q->count++];
+  g_weak_ref_init(&dst->page,G_OBJECT(t->page));dst->url=g_strdup(t->url);
+  memcpy(dst->id,id,sizeof id);dst->nav=t->navigation_serial;
+ }
+ if(!q->count){fleet_resume_free(q);say("No suspended saved ChatGPT conversations in this grid.");return;}
+ if(!renderer_budget_available()){fleet_resume_free(q);renderer_budget_notice();return;}
+ /* One view start per short tick keeps GTK responsive. No reload of live
+  * views, no retry, no automatic message, and nothing outside this grid. */
+ gtk_button_set_label(GTK_BUTTON(fleet_resume_button),"Loading chats…");
+ gtk_widget_set_sensitive(fleet_resume_button,FALSE);
+ fleet_resume_source=g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE,100,fleet_resume_step,q,fleet_resume_free);
+}
 static void worker_exit(void){
  if(!worker_grid)return;
+ fleet_resume_cancel();
+ if(fleet_resume_button)gtk_widget_hide(fleet_resume_button);
  Tab *selected=active();
  GtkWidget *grid=worker_grid;worker_grid=NULL;worker_active=NULL;worker_building=TRUE;gtk_widget_show(notebook);
  for(int i=0;i<WORKER_CAPACITY;i++){
@@ -2176,6 +2244,7 @@ static void worker_toggle(GtkWidget *w,gpointer data){
  g_signal_connect_after(worker_grid,"size-allocate",G_CALLBACK(worker_geometry),NULL);
  gtk_widget_hide(notebook);gtk_widget_show_all(worker_grid);
  gtk_button_set_label(GTK_BUTTON(worker_button),"Tabs");
+ if(fleet_resume_button)gtk_widget_show(fleet_resume_button);
  worker_building=FALSE;worker_highlight();refresh(active());
  if(renderer_report)fprintf(stderr,"AETHER_WORKERS enter slots=%d live=%u\n",MIN(n,WORKER_CAPACITY),live_views);
 }
@@ -2690,7 +2759,11 @@ static gboolean poll_live_theme(gpointer unused){
  return G_SOURCE_REMOVE;
 }
 #endif
-static void quit(GtkWidget *w,gpointer d){(void)w;(void)d;auto_resume_ready=FALSE;cancel_auto_resume();if(launch_source){g_source_remove(launch_source);launch_source=0;}gtk_main_quit();}
+static void quit(GtkWidget *w,gpointer d){(void)w;(void)d;
+#ifndef TEST_GTK_ABI
+ if(fleet_resume_source){g_source_remove(fleet_resume_source);fleet_resume_source=0;}
+#endif
+ auto_resume_ready=FALSE;cancel_auto_resume();if(launch_source){g_source_remove(launch_source);launch_source=0;}gtk_main_quit();}
 #ifndef TEST_GTK_ABI
 static gboolean cancel_test_settings(gpointer data){
  gboolean *found=data;GList *windows=gtk_window_list_toplevels();
@@ -2901,6 +2974,12 @@ int main(int argc,char **argv){
  gtk_widget_set_name(fleet_button,"fleet-compose-button");
  gtk_widget_set_tooltip_text(fleet_button,"Compose one message for the selected ChatGPT worker chats");
  g_signal_connect(fleet_button,"clicked",G_CALLBACK(fleet_compose),NULL);gtk_header_bar_pack_end(GTK_HEADER_BAR(header),fleet_button);
+ fleet_resume_button=gtk_button_new_with_label("Load chats");
+ gtk_widget_set_name(fleet_resume_button,"fleet-resume-button");
+ gtk_widget_set_no_show_all(fleet_resume_button,TRUE);
+ gtk_widget_set_tooltip_text(fleet_resume_button,"Load suspended saved ChatGPT conversations in this grid without sending anything");
+ g_signal_connect(fleet_resume_button,"clicked",G_CALLBACK(fleet_resume_click),NULL);
+ gtk_header_bar_pack_end(GTK_HEADER_BAR(header),fleet_resume_button);
  settings_header=header;settings_nav=bar;settings_tools=tools;settings_actions=actions;settings_stop=stop_button;settings_home=home_button;settings_go=go;
  settings_tab_menu=button(actions,"⋯",G_CALLBACK(tab_menu_clicked),NULL);gtk_widget_set_tooltip_text(settings_tab_menu,"Tab actions");
  if(!private_mode){gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),NULL);gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(header),FALSE);}

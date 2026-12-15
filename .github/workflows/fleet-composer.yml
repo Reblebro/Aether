@@ -1,7 +1,7 @@
 name: Aether Linux fleet composer
 on:
   push:
-    branches: [john/aether-fleet-window-timing]
+    branches: [john/aether-fleet-cold-start]
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,3 +30,4 @@ jobs:
           cc -std=c11 -O2 -Wall -Wextra -Werror tools/fleet-window-fixture.c core.c -o /tmp/aether-fleet-window $(pkg-config --cflags --libs webkit2gtk-4.1) -ldl
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
           timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window
+          timeout 45s xvfb-run -a env NO_AT_BRIDGE=1 /tmp/aether-fleet-window --cold
