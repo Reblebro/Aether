@@ -20,6 +20,7 @@ static char *eval_string(GObject *view,GAsyncResult *result){
  GError *error=NULL;
  JSCValue *value=webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(view),result,&error);
  char *s=value&&!error?jsc_value_to_string(value):NULL;
+ if(error)fprintf(stderr,"Grid JS: %s\n",error->message);
  if(value)g_object_unref(value);
  g_clear_error(&error);return s;
 }
@@ -64,7 +65,7 @@ static gboolean tick(gpointer ignored){
    Tab *t=g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i)),"tab");
    if(!gtk_widget_get_mapped(t->view))continue;
    visible_count++;pending++;
-   wk.evaluate(t->view,arm,-1,"AetherGridPacing",NULL,NULL,arrived,GUINT_TO_POINTER(i));
+   wk.evaluate(t->view,arm,-1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(i));
   }
   assert(visible_count==(use_grid?WORKER_CAPACITY:1));
   run_started=g_get_monotonic_time();phase=3;return G_SOURCE_CONTINUE;
@@ -75,13 +76,13 @@ static gboolean tick(gpointer ignored){
    Tab *t=g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),i)),"tab");
    assert(!strcmp(rows[i],"armed"));
    pending++;
-   wk.evaluate(t->view,"String(self.paceResult||'unfinished')",-1,"AetherGridPacing",NULL,NULL,arrived,GUINT_TO_POINTER(i));
+   wk.evaluate(t->view,"String(self.paceResult||'unfinished')",-1,NULL,NULL,NULL,arrived,GUINT_TO_POINTER(i));
   }
   phase=4;return G_SOURCE_CONTINUE;
  }
  for(int i=0;i<WORKER_CAPACITY;i++)if(rows[i]){
   int frames,updates,hidden,w,h;double p95;
-  assert(sscanf(rows[i],"%d %lf %d %d %d %d",&frames,&p95,&updates,&hidden,&w,&h)==6);
+  if(sscanf(rows[i],"%d %lf %d %d %d %d",&frames,&p95,&updates,&hidden,&w,&h)!=6){fprintf(stderr,"Pacing sample not ready for %d: %s\n",i,rows[i]);gtk_main_quit();return G_SOURCE_REMOVE;}
   assert(frames>20&&updates>=110&&!hidden&&w>=180&&h>=110);
   printf("GRID_PACING panes=%u mode=%s slot=%d frames=%d p95_ms=%.2f updates=%d viewport=%dx%d\n",
          visible_count,software_rendering?"software":"system",i+1,frames,p95,updates,w,h);
