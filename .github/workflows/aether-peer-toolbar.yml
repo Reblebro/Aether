@@ -1,0 +1,26 @@
+name: Aether Peers toolbar
+on:
+  push:
+    branches: [john/aether-peer-toolbar]
+permissions:
+  contents: read
+jobs:
+  gui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-3-dev python3-tk xvfb xauth xdotool
+      - name: Verify companion local bridge and toolbar launch
+        run: |
+          python3 -B -m unittest discover -s tools/peer -v
+          bash -n install-linux.sh tools/install-fleet-preview.sh
+          make all
+          root="$(mktemp -d)"
+          install -m 700 aether "$root/aether"
+          install -d -m 700 "$root/peer"
+          install -m 600 tools/peer/peer_chat.py tools/peer/omnilink.py "$root/peer/"
+          xvfb-run -a bash -euc '
+            NO_AT_BRIDGE=1 AETHER_OFFLINE_TEST_PEER_ENTRY=1 "$1/aether" --self-test-ui
+            timeout 12s xdotool search --sync --onlyvisible --name "Peer Chat Preview"
+          ' _ "$root"
