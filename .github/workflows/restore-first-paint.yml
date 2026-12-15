@@ -1,0 +1,48 @@
+name: Aether restart first draw
+on:
+  push:
+    branches: [john/aether-restore-first-draw]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  first-draw:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3 libgtk-3-dev libwebkit2gtk-4.1-0 xvfb xauth openbox librsvg2-common shared-mime-info adwaita-icon-theme
+      - name: Add a measurement-only draw marker to the exact baseline
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/aether-before" ec3bb0a301e0e353213263d1c26a1c73257b795f
+          python3 - "$RUNNER_TEMP/aether-before/browser.c" <<'PYBASE'
+          import sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          s=p.read_text()
+          pos=s.index('int main(int argc,char **argv){')
+          s=s[:pos]+'''static gboolean measure_first_draw(GtkWidget *w,cairo_t *c,gpointer v){
+            (void)w;(void)c;(void)v;static gboolean drawn;
+            if(!drawn){drawn=TRUE;perf_mark("first_draw");}return FALSE;
+          }
+          '''+s[pos:]
+          s=s.replace(' perf_mark("shell_built");gtk_widget_show_all(window);',
+             ' g_signal_connect(window,"draw",G_CALLBACK(measure_first_draw),NULL);\n perf_mark("shell_built");gtk_widget_show_all(window);')
+          p.write_text(s)
+          PYBASE
+          make -C "$RUNNER_TEMP/aether-before" all
+          make core-test render-test checkpoint-test all
+      - name: Verify window draws before renderer starts and only active tab restores
+        run: |
+          test -z "${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS+x}"
+          bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -ec '
+            openbox >/tmp/aether-first-draw-wm.log 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            sleep 1
+            python3 -B tools/resume-first-paint-real.py "$RUNNER_TEMP/aether-before/aether" ./aether
+          '

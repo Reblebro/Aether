@@ -1872,6 +1872,31 @@ static gboolean launch_selected(gpointer data){
  else if(!t->placeholder)home(t);
  return G_SOURCE_REMOVE;
 }
+static GtkWidget *paint_resume_page;
+static gboolean shell_has_drawn;
+static gboolean dispatch_paint_resume(gpointer unused){
+ (void)unused;launch_source=0;
+ GtkWidget *page=g_steal_pointer(&paint_resume_page);
+ if(page){launch_selected(page);g_object_unref(page);}
+ return G_SOURCE_REMOVE;
+}
+static gboolean shell_first_draw(GtkWidget *w,cairo_t *cr,gpointer unused){
+ (void)w;(void)cr;(void)unused;
+ if(shell_has_drawn)return FALSE;
+ shell_has_drawn=TRUE;perf_mark("first_draw");
+ if(paint_resume_page){
+  if(launch_source)g_source_remove(launch_source);
+  launch_source=g_idle_add_full(G_PRIORITY_DEFAULT_IDLE,dispatch_paint_resume,NULL,NULL);
+ }
+ return FALSE;
+}
+static void queue_paint_resume(Tab *t){
+ t->defer_home=1;paint_resume_page=g_object_ref(t->page);
+ /* The draw callback queues a low-priority dispatch after painting.
+  * A bounded fallback also restores the tab if the window is minimized. */
+ if(shell_has_drawn)launch_source=g_idle_add_full(G_PRIORITY_DEFAULT_IDLE,dispatch_paint_resume,NULL,NULL);
+ else{launch_source=g_timeout_add_full(G_PRIORITY_LOW,400,dispatch_paint_resume,NULL,NULL);gtk_widget_queue_draw(window);}
+}
 #endif
 #ifndef TEST_GTK_ABI
 /* Only the content widgets move. Notebook pages remain the canonical tab
@@ -2500,7 +2525,11 @@ static gboolean poll_live_theme(gpointer unused){
  return G_SOURCE_REMOVE;
 }
 #endif
-static void quit(GtkWidget *w,gpointer d){(void)w;(void)d;auto_resume_ready=FALSE;cancel_auto_resume();if(launch_source){g_source_remove(launch_source);launch_source=0;}gtk_main_quit();}
+static void quit(GtkWidget *w,gpointer d){(void)w;(void)d;
+#if !defined(TEST_GTK_ABI) && !defined(AETHER_WEB_TEST)
+ g_clear_object(&paint_resume_page);
+#endif
+ auto_resume_ready=FALSE;cancel_auto_resume();if(launch_source){g_source_remove(launch_source);launch_source=0;}gtk_main_quit();}
 #ifndef TEST_GTK_ABI
 static gboolean cancel_test_settings(gpointer data){
  gboolean *found=data;GList *windows=gtk_window_list_toplevels();
@@ -2736,13 +2765,22 @@ int main(int argc,char **argv){
  #if !defined(TEST_GTK_ABI) && !defined(AETHER_WEB_TEST)
  if(!private_mode&&!test_mode&&!perf_single)update_install(header);
 #endif
+#if !defined(TEST_GTK_ABI) && !defined(AETHER_WEB_TEST)
+ if(perf_trace||resume_after_update)g_signal_connect(window,"draw",G_CALLBACK(shell_first_draw),NULL);
+#endif
  perf_mark("shell_built");gtk_widget_show_all(window);refresh(selected);gtk_widget_grab_focus(address);perf_mark("shell_shown");
 #ifndef TEST_GTK_ABI
  if(!test_mode){if(browser_prefs[P_FULLSCREEN])gtk_window_fullscreen(GTK_WINDOW(window));else if(browser_prefs[P_MAXIMIZED])gtk_window_maximize(GTK_WINDOW(window));}
 #endif
  session_ready=!private_mode&&!test_mode&&!perf_single;auto_resume_ready=TRUE;
  if(restored&&!initial){
-  if(resume_after_update&&selected&&selected->dormant&&secure_web_url(selected->url)){if(wake(selected))refresh(selected);else if(!selected->placeholder)home(selected);}
+  if(resume_after_update&&selected&&selected->dormant&&secure_web_url(selected->url)){
+#if !defined(TEST_GTK_ABI) && !defined(AETHER_WEB_TEST)
+   queue_paint_resume(selected);
+#else
+   if(wake(selected))refresh(selected);else if(!selected->placeholder)home(selected);
+#endif
+  }
   else if(auto_resume_eligible(selected))queue_auto_resume(selected);
   else{if(selected&&!selected->view&&!selected->placeholder)home(selected);say("Previous tabs restored in standby; select Resume tab to load a page.");}
  }
