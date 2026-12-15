@@ -11,11 +11,12 @@ static int fixture_system_mem_low(void);
 #include <assert.h>
 #include <webkit2/webkit2.h>
 
-enum Mode { FULL, LITE, STALL, CANCEL, PRESSURE, REENTER };
+enum Mode { FULL, LITE, STALL, CANCEL, PRESSURE, REENTER, CLOSE_PENDING };
 enum { TARGETS=6, LOCAL_DELAY_MS=1300 };
 static enum Mode mode;
 static gboolean began, exited_grid, passed;
-static unsigned starts, finished, peak, ticks;
+static unsigned starts, finished, abandoned, peak, ticks;
+static gint64 closed_at, resumed_at;
 static gint64 started, exited_us, tick_previous;
 static gint64 heartbeat_us[1200];
 static size_t heartbeats;
@@ -46,9 +47,10 @@ static void delayed_local_load(void *view,const char *url){
  char id[37];
  assert(fleet_chat_id(url,id)&&starts<TARGETS);
  starts++;
- if(starts-finished>peak)peak=starts-finished;
+ if(starts-finished-abandoned>peak)peak=starts-finished-abandoned;
+ if(mode==CLOSE_PENDING&&starts==3)resumed_at=g_get_monotonic_time();
  g_signal_connect(view,"load-changed",G_CALLBACK(observed_finish),NULL);
- if(mode!=STALL)
+ if(mode!=STALL&&(mode!=CLOSE_PENDING||starts>=3))
   g_timeout_add_full(G_PRIORITY_DEFAULT,LOCAL_DELAY_MS,local_finish,
                      g_object_ref(view),g_object_unref);
 }
@@ -75,6 +77,25 @@ static gboolean tick(gpointer unused){
   tick_previous=g_get_monotonic_time();
   return G_SOURCE_CONTINUE;
  }
+ if(mode==CLOSE_PENDING&&!exited_grid&&starts==2){
+  assert(fleet_resume_in_flight()==2&&finished==0);
+  before_exit=targets[1]->view;
+  browser_prefs[P_CONFIRM]=0; /* Closing a synthetic tab is intentional here. */
+  close_specific(targets[0]);targets[0]=NULL;abandoned=1;
+  closed_at=g_get_monotonic_time();
+  assert(!worker_grid&&!fleet_resume_source&&live_views==1);
+  gtk_button_clicked(GTK_BUTTON(worker_button));
+  assert(worker_grid&&worker_lite&&targets[1]->view==before_exit);
+  assert(fleet_resume_in_flight()==1);
+  gtk_button_clicked(GTK_BUTTON(fleet_resume_button));assert(fleet_resume_source);
+  exited_grid=TRUE;
+ }
+ if(mode==CLOSE_PENDING&&exited_grid&&starts>=3&&resumed_at>0&&finished==0&&
+    !g_object_get_data(G_OBJECT(before_exit),"fixture-released")){
+  g_object_set_data(G_OBJECT(before_exit),"fixture-released",GINT_TO_POINTER(1));
+  assert(fleet_resume_in_flight()==2);
+  local_finish(before_exit);
+ }
  if(mode==REENTER&&!exited_grid&&starts==2){
   assert(fleet_resume_source);
   before_exit=targets[0]->view;
@@ -95,6 +116,12 @@ static gboolean tick(gpointer unused){
  }else if(mode==PRESSURE){
   if(fleet_resume_source||finished<2)return G_SOURCE_CONTINUE;
   assert(starts==2&&finished==2&&live_views==2&&elapsed<15000);
+ }else if(mode==CLOSE_PENDING){
+  if(fleet_resume_source||finished<TARGETS-1)return G_SOURCE_CONTINUE;
+  assert(starts==TARGETS&&finished==TARGETS-1&&peak==2&&live_views==TARGETS-1);
+  assert(!fleet_resume_in_flight()&&targets[1]->view==before_exit&&resumed_at>closed_at);
+  printf("CLOSE_PENDING started=%u finished=%u closed=%u peak=%u next_start_ms=%.3f survivor_preserved=1\n",
+         starts,finished,abandoned,peak,(resumed_at-closed_at)/1000.);
  }else if(mode==STALL){
   if(fleet_resume_source)return G_SOURCE_CONTINUE;
   assert(starts==2&&finished==0&&elapsed>=15000);
@@ -123,6 +150,7 @@ int main(int argc,char **argv){
  else if(!strcmp(argv[1],"cancel"))mode=CANCEL;
  else if(!strcmp(argv[1],"pressure"))mode=PRESSURE;
  else if(!strcmp(argv[1],"reenter"))mode=REENTER;
+ else if(!strcmp(argv[1],"close-pending"))mode=CLOSE_PENDING;
  else assert(!strcmp(argv[1],"full"));
  char *args[]={"aether-load-fixture","--private","--software-rendering",NULL};
  started=g_get_monotonic_time();g_timeout_add(20,tick,NULL);
