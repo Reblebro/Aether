@@ -11,12 +11,13 @@ static int fixture_system_mem_low(void);
 #include <assert.h>
 #include <webkit2/webkit2.h>
 
-enum Mode { FULL, LITE, STALL, CANCEL, PRESSURE, REENTER, CLOSE_PENDING };
+enum Mode { FULL, LITE, STALL, CANCEL, PRESSURE, REENTER, CLOSE_PENDING, RECOVER_PRESSURE };
 enum { TARGETS=6, LOCAL_DELAY_MS=1300 };
 static enum Mode mode;
 static gboolean began, exited_grid, passed;
 static unsigned starts, finished, abandoned, peak, ticks;
-static gint64 closed_at, resumed_at;
+static gint64 closed_at, resumed_at, memory_clear_at, recovery_click_at;
+static GtkWidget *pre_recovery[2];
 static gint64 started, exited_us, tick_previous;
 static gint64 heartbeat_us[1200];
 static size_t heartbeats;
@@ -26,7 +27,7 @@ static int gap_cmp(const void *a,const void *b){
 }
 static Tab *targets[TARGETS];
 static GtkWidget *before_exit;
-static int fixture_system_mem_low(void){return mode==PRESSURE&&starts>=2;}
+static int fixture_system_mem_low(void){return (mode==PRESSURE||mode==RECOVER_PRESSURE)&&starts>=2&&!memory_clear_at;}
 static const char html[]=
  "<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy "
  "content=\"default-src 'none'\"><title>Local Fleet load</title><main>Offline fixture</main>";
@@ -113,6 +114,27 @@ static gboolean tick(gpointer unused){
   }
   if(!exited_grid||now-exited_us<1900000||finished<2)return G_SOURCE_CONTINUE;
   assert(starts==2&&targets[0]->view==before_exit);
+ }else if(mode==RECOVER_PRESSURE){
+  if(!memory_clear_at){
+   if(fleet_resume_source||finished<2)return G_SOURCE_CONTINUE;
+   assert(starts==2&&finished==2&&live_views==2&&elapsed<15000);
+   for(unsigned i=0;i<2;i++)pre_recovery[i]=targets[i]->view;
+   memory_clear_at=g_get_monotonic_time();
+   return G_SOURCE_CONTINUE;
+  }
+  if(!recovery_click_at){
+   assert(starts==2&&!fleet_resume_source);
+   for(unsigned i=2;i<TARGETS;i++)assert(!targets[i]->view&&targets[i]->dormant);
+   if(now-memory_clear_at<900000)return G_SOURCE_CONTINUE;
+   recovery_click_at=g_get_monotonic_time();
+   gtk_button_clicked(GTK_BUTTON(fleet_resume_button));assert(fleet_resume_source);
+   return G_SOURCE_CONTINUE;
+  }
+  if(fleet_resume_source||finished<TARGETS)return G_SOURCE_CONTINUE;
+  assert(starts==TARGETS&&finished==TARGETS&&peak==2&&live_views==TARGETS&&!fleet_resume_in_flight());
+  assert(targets[0]->view==pre_recovery[0]&&targets[1]->view==pre_recovery[1]);
+  printf("PRESSURE_RECOVERY initial=2 idle_ms=%.3f recovered=4 peak=%u original_views_preserved=2\n",
+         (recovery_click_at-memory_clear_at)/1000.,peak);
  }else if(mode==PRESSURE){
   if(fleet_resume_source||finished<2)return G_SOURCE_CONTINUE;
   assert(starts==2&&finished==2&&live_views==2&&elapsed<15000);
@@ -149,6 +171,7 @@ int main(int argc,char **argv){
  else if(!strcmp(argv[1],"stall"))mode=STALL;
  else if(!strcmp(argv[1],"cancel"))mode=CANCEL;
  else if(!strcmp(argv[1],"pressure"))mode=PRESSURE;
+ else if(!strcmp(argv[1],"pressure-recovery"))mode=RECOVER_PRESSURE;
  else if(!strcmp(argv[1],"reenter"))mode=REENTER;
  else if(!strcmp(argv[1],"close-pending"))mode=CLOSE_PENDING;
  else assert(!strcmp(argv[1],"full"));
