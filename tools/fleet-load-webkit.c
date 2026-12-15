@@ -11,7 +11,7 @@ static int fixture_system_mem_low(void);
 #include <assert.h>
 #include <webkit2/webkit2.h>
 
-enum Mode { FULL, LITE, STALL, CANCEL, PRESSURE };
+enum Mode { FULL, LITE, STALL, CANCEL, PRESSURE, REENTER };
 enum { TARGETS=6, LOCAL_DELAY_MS=1300 };
 static enum Mode mode;
 static gboolean began, exited_grid, passed;
@@ -75,6 +75,14 @@ static gboolean tick(gpointer unused){
   tick_previous=g_get_monotonic_time();
   return G_SOURCE_CONTINUE;
  }
+ if(mode==REENTER&&!exited_grid&&starts==2){
+  assert(fleet_resume_source);
+  before_exit=targets[0]->view;
+  gtk_button_clicked(GTK_BUTTON(worker_button));assert(!worker_grid&&!fleet_resume_source);
+  gtk_button_clicked(GTK_BUTTON(worker_button));assert(worker_grid&&worker_lite&&targets[0]->view==before_exit);
+  gtk_button_clicked(GTK_BUTTON(fleet_resume_button));assert(fleet_resume_source);
+  exited_grid=TRUE;
+ }
  if(mode==CANCEL){
   if(!exited_grid&&starts==2){
    assert(fleet_resume_source);
@@ -94,6 +102,7 @@ static gboolean tick(gpointer unused){
  }else{
   if(fleet_resume_source||finished<TARGETS)return G_SOURCE_CONTINUE;
   assert(starts==TARGETS&&live_views==TARGETS);
+  if(mode==REENTER)printf("REENTER_LOADS starts=%u finishes=%u peak=%u original_view_preserved=%d\n",starts,finished,peak,targets[0]->view==before_exit);
   assert(peak==(mode==FULL?TARGETS:2));
  }
  for(unsigned i=starts;i<TARGETS;i++)assert(!targets[i]->view&&targets[i]->dormant);
@@ -113,6 +122,7 @@ int main(int argc,char **argv){
  else if(!strcmp(argv[1],"stall"))mode=STALL;
  else if(!strcmp(argv[1],"cancel"))mode=CANCEL;
  else if(!strcmp(argv[1],"pressure"))mode=PRESSURE;
+ else if(!strcmp(argv[1],"reenter"))mode=REENTER;
  else assert(!strcmp(argv[1],"full"));
  char *args[]={"aether-load-fixture","--private","--software-rendering",NULL};
  started=g_get_monotonic_time();g_timeout_add(20,tick,NULL);
