@@ -2758,7 +2758,8 @@ static void worker_toggle(GtkWidget *w,gpointer data){
  gtk_grid_set_row_homogeneous(GTK_GRID(worker_grid),TRUE);
  gtk_grid_set_column_homogeneous(GTK_GRID(worker_grid),TRUE);
  gtk_grid_set_row_spacing(GTK_GRID(worker_grid),4);gtk_grid_set_column_spacing(GTK_GRID(worker_grid),4);
- gtk_box_pack_start(GTK_BOX(gtk_widget_get_parent(notebook)),worker_grid,TRUE,TRUE,0);gtk_widget_show(worker_grid);
+ /* Build offscreen so Lite's hidden WebKit views never map during reparenting. */
+ gtk_box_pack_start(GTK_BOX(gtk_widget_get_parent(notebook)),worker_grid,TRUE,TRUE,0);
  for(int i=0;i<WORKER_CAPACITY&&i<n;i++){
   GtkWidget *page=gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook),(selected+i)%n);
   Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(!t)continue;worker_tabs[i]=t;
@@ -2814,13 +2815,14 @@ static void worker_toggle(GtkWidget *w,gpointer data){
   if(t->view){worker_move(t->view,t->worker_body);worker_compact_zoom(t);}else home(t);
  }
  g_signal_connect_after(worker_grid,"size-allocate",G_CALLBACK(worker_geometry),NULL);
+ worker_highlight();
  gtk_widget_hide(notebook);gtk_widget_show_all(worker_grid);
  gtk_button_set_label(GTK_BUTTON(worker_button),"Tabs");setting_visible(worker_button,TRUE);
  if(fleet_resume_button)gtk_widget_show(fleet_resume_button);
  if(worker_lite_button)gtk_widget_show(worker_lite_button);
  if(worker_status_menu&&worker_lights_enabled){gtk_widget_show(worker_status_menu);worker_light_next=0;worker_lights_render();
   worker_light_clock=g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE,1800,worker_lights_tick,NULL,NULL);}
- worker_building=FALSE;worker_highlight();resize_apply_all();refresh(active());
+ worker_building=FALSE;resize_apply_all();refresh(active());
  if(renderer_report)fprintf(stderr,"AETHER_WORKERS enter slots=%d live=%u\n",MIN(n,WORKER_CAPACITY),live_views);
 }
 #endif
