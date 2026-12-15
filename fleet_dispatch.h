@@ -41,7 +41,7 @@ static inline int fleet_chat_id(const char *url,char out[37]){
  "const visibleFields=p=>Array.from(p.querySelectorAll(fields)).filter(e=>visible(e)&&(e.tagName==='TEXTAREA'||e.isContentEditable));" \
  "const context=e=>{const fixed=e.closest(known);if(fixed)return fixed;let p=e.parentElement;" \
  "for(let i=0;p&&i<7&&p!==document.body&&p!==document.documentElement;i++,p=p.parentElement){" \
- "if(visibleFields(p).length===1&&p.querySelector(chrome))return p;}return null};" \
+ "if(visibleFields(p).length===1&&p.querySelector('button#composer-plus-btn,button[data-testid=composer-plus-btn],button#composer-submit-button'))return p;}return null};" \
  "const promptNamed=e=>['placeholder','aria-placeholder','aria-label','data-placeholder'].some(a=>promptLabel(e.getAttribute(a)))||" \
  "Array.from(e.querySelectorAll('[data-placeholder]')).some(x=>promptLabel(x.getAttribute('data-placeholder')));" \
  "let es=Array.from(document.querySelectorAll('#prompt-textarea,[data-testid=prompt-textarea]')).filter(visible);" \
