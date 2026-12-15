@@ -107,7 +107,7 @@ def collect(cmd, commit, path, reader, writer):
             publish = now + 10
     # Drain only the final bounded burst from this session.
     reader.setblocking(False)
-    for _ in range(WINDOW):
+    for _ in range(1024):
         try:
             row = decode(reader.recv(129))
         except OSError:
