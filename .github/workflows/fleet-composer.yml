@@ -1,7 +1,7 @@
 name: Aether Linux fleet composer
 on:
   push:
-    branches: [john/aether-fleet-submit-control]
+    branches: [john/aether-fleet-submit-control, john/aether-fleet-fresh-roster]
   workflow_dispatch:
 permissions:
   contents: read
