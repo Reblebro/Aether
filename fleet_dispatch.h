@@ -7,7 +7,7 @@
 #define FLEET_MAX_BYTES 12000
 /* Only existing conversations on the real origin. Canonicalize project and
  * direct links by conversation UUID to avoid dispatching twice to one chat. */
-static int fleet_chat_id(const char *url,char out[37]){
+static inline int fleet_chat_id(const char *url,char out[37]){
  static const char prefix[]="https://chatgpt.com/";
  if(!url||strncmp(url,prefix,sizeof prefix-1))return 0;
  const char *p=url+sizeof prefix-1;
