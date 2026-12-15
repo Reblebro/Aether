@@ -72,12 +72,12 @@ static void perf_mark(const char *event){if(perf_trace)fprintf(stderr,"AETHER_PE
 static gboolean perf_tick(gpointer unused){(void)unused;gint64 now=g_get_monotonic_time();double gap=(now-perf_last_tick)/1000.;perf_last_tick=now;if(gap>80.)fprintf(stderr,"AETHER_PERF main_gap ms=%.3f gap_ms=%.3f\n",(now-perf_origin)/1000.,gap);return G_SOURCE_CONTINUE;}
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used;double worker_saved_zoom;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button,*worker_cover;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used,worker_fleet_visible;double worker_saved_zoom;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 #ifndef TEST_GTK_ABI
 #define WORKER_CAPACITY FLEET_LIMIT
-static GtkWidget *worker_grid,*worker_button,*fleet_resume_button;
+static GtkWidget *worker_grid,*worker_button,*fleet_resume_button,*worker_lite_button;
 static Tab *worker_tabs[WORKER_CAPACITY],*worker_active;
-static gboolean worker_building;
+static gboolean worker_building,worker_lite;
 static void worker_exit(void);
 static void worker_select(Tab *t);
 static void worker_toggle(GtkWidget *w,gpointer data);
@@ -408,6 +408,21 @@ static gboolean draw_core(GtkWidget *w,cairo_t *cr,gpointer data){
 }
 #endif
 static unsigned long home_builds=0, direct_launches=0;
+#ifndef TEST_GTK_ABI
+#define WORKER_LITE_LOAD_LIMIT 6u
+static gboolean worker_lite_room(void){
+ return !worker_grid||!worker_lite||live_views<WORKER_LITE_LOAD_LIMIT;
+}
+static void worker_apply_visibility(Tab *t){
+ if(!t||!t->worker_body||!t->worker_cover)return;
+ gboolean hide=t->view&&worker_lite&&!t->worker_fleet_visible&&t!=worker_active;
+ if(t->view){
+  gtk_widget_set_no_show_all(t->view,hide);
+  gtk_widget_set_visible(t->view,!hide);
+ }
+ gtk_widget_set_visible(t->worker_cover,hide);
+}
+#endif
 static GtkWidget *tab_content(Tab *t){return t->worker_body?t->worker_body:t->page;}
 static void home(Tab *t){
  if(t->view||t->placeholder)return;
@@ -506,6 +521,12 @@ static gboolean apply_page_effects(GtkWidget *view,int mode){
 }
 static int wake(Tab *t){
  if(t->view)return 1;
+#ifndef TEST_GTK_ABI
+ if(t->worker_body&&!worker_lite_room()){
+  say("Fleet Lite: six live tabs are already open. Return to Tabs to suspend an idle tab, or turn Lite off.");
+  return 0;
+ }
+#endif
  if(!renderer_budget_available()){renderer_budget_notice();return 0;}
  if(!engine())return 0;
  perf_mark("view_begin");GtkWidget *v=wk.view_new(wk.ctx);perf_mark("view_created");if(!v){say("Could not create renderer.");return 0;}
@@ -574,7 +595,11 @@ static int wake(Tab *t){
  }
  if(!apply_page_effects(v,browser_prefs[P_PAGE_EFFECTS]))fprintf(stderr,"Aether: optional webpage effects policy unavailable.\n");
  perf_mark("view_configured");attach_view(t,v);
- gtk_widget_show_all(v);perf_mark("view_attached");
+ gtk_widget_show_all(v);
+#ifndef TEST_GTK_ABI
+ worker_apply_visibility(t);
+#endif
+ perf_mark("view_attached");
  if(t->session){wk.session_restore(v,t->session);wk.session_unref(t->session);t->session=NULL;void *item=wk.current_item(wk.history(v));if(item)wk.go_item(v,item);else if(*t->url)wk.load(v,t->url);}
  else if(*t->url)wk.load(v,t->url);
  refresh(t);return 1;
@@ -1909,6 +1934,7 @@ static void worker_move(GtkWidget *child,GtkWidget *target){
 static void worker_highlight(void){
  Tab *selected=active();
  for(int i=0;i<WORKER_CAPACITY;i++)if(worker_tabs[i]){
+  worker_apply_visibility(worker_tabs[i]);
   GtkStyleContext *style=gtk_widget_get_style_context(worker_tabs[i]->worker_select_button);
   if(worker_tabs[i]==selected)gtk_style_context_add_class(style,"suggested-action");
   else gtk_style_context_remove_class(style,"suggested-action");
@@ -1927,6 +1953,13 @@ static void worker_select_click(GtkWidget *w,gpointer data){
  if(t->view){gtk_window_set_focus(GTK_WINDOW(window),t->view);gtk_widget_grab_focus(t->view);}
  if(renderer_report)for(int i=0;i<WORKER_CAPACITY;i++)if(worker_tabs[i]==t)
   fprintf(stderr,"AETHER_WORKER_SELECTED slot=%d focused=%d\n",i+1,t->view&&gtk_widget_has_focus(t->view));
+}
+static void worker_lite_toggle(GtkToggleButton *button,gpointer unused){
+ (void)unused;worker_lite=gtk_toggle_button_get_active(button);
+ if(worker_grid)worker_highlight();
+ if(perf_trace)fprintf(stderr,"AETHER_FLEET lite_mode enabled=%u live=%u\n",(unsigned)worker_lite,live_views);
+ if(worker_lite&&live_views>WORKER_LITE_LOAD_LIMIT)
+  say("Fleet Lite hides live tiles without closing them. Your current live tabs stay open.");
 }
 static void worker_open_full(GtkWidget *button,gpointer data){
  (void)button;Tab *t=data;
@@ -1967,7 +2000,7 @@ static gboolean fleet_resume_step(gpointer data){
  Tab *t=page?g_object_get_data(page,"tab"):NULL;
  if(worker_grid&&t&&t->worker_body&&!t->view&&t->dormant&&t->navigation_serial==item->nav&&
     !strcmp(t->url,item->url)&&gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page)>=0&&
-    !fleet_chat_live(item->id)&&renderer_budget_available()&&wake(t))q->started++;
+    !fleet_chat_live(item->id)&&renderer_budget_available()&&worker_lite_room()&&wake(t))q->started++;
  else q->skipped++;
  if(page)g_object_unref(page);
  if(q->next<q->count)return G_SOURCE_CONTINUE;
@@ -1995,6 +2028,7 @@ static void fleet_resume_click(GtkWidget *w,gpointer unused){
  }
  if(!q->count){fleet_resume_free(q);say("No suspended saved ChatGPT conversations in this grid.");return;}
  if(!renderer_budget_available()){fleet_resume_free(q);renderer_budget_notice();return;}
+ if(!worker_lite_room()){fleet_resume_free(q);say("Fleet Lite: at the six-live-tab limit. Existing chats are unchanged.");return;}
  /* One view start per short tick keeps GTK responsive. No reload of live
   * views, no retry, no automatic message, and nothing outside this grid. */
  gtk_button_set_label(GTK_BUTTON(fleet_resume_button),"Loading chats…");
@@ -2007,6 +2041,7 @@ static void worker_exit(void){
  if(!worker_grid)return;
  fleet_resume_cancel();
  if(fleet_resume_button)gtk_widget_hide(fleet_resume_button);
+ if(worker_lite_button)gtk_widget_hide(worker_lite_button);
  Tab *selected=active();
  GtkWidget *grid=worker_grid;worker_grid=NULL;worker_active=NULL;worker_building=TRUE;gtk_widget_show(notebook);
  for(int i=0;i<WORKER_CAPACITY;i++){
@@ -2014,8 +2049,9 @@ static void worker_exit(void){
   if(t->view){
    if(t->worker_saved_zoom>0)wk.zoom_set(t->view,t->worker_saved_zoom);
    worker_move(t->view,t->page);
+   gtk_widget_set_no_show_all(t->view,FALSE);gtk_widget_show(t->view);
   }
-  t->worker_saved_zoom=0;
+  t->worker_saved_zoom=0;t->worker_cover=NULL;
   if(t->placeholder){gtk_widget_destroy(t->placeholder);t->placeholder=NULL;}
   t->worker_body=t->worker_title=t->worker_select_button=NULL;worker_tabs[i]=NULL;
  }
@@ -2071,6 +2107,12 @@ static void fleet_result(FleetSend *send,const char *result){
  FleetBatch *b=send->batch;
  const unsigned row=b->target[send->index].worker;
  unsigned reason=0;
+ GObject *worker_page=g_weak_ref_get(&b->target[send->index].page);
+ if(worker_page){
+  Tab *t=g_object_get_data(worker_page,"tab");
+  if(t){t->worker_fleet_visible=0;worker_apply_visibility(t);}
+  g_object_unref(worker_page);
+ }
  const char *const reasons[]={"editor not found","more than one editor","editor is not editable","composer container not found","close the ChatGPT overlay","chat busy","attachment present","existing draft","editor not focused","insert not confirmed","draft changed","send unavailable; draft left","page changed or expired", "ready to stage"};
  for(unsigned i=0;i<G_N_ELEMENTS(reasons);i++)if(!strcmp(result,reasons[i]))reason=i+1;
  if(perf_trace)fprintf(stderr,"AETHER_FLEET worker_done ms=%.3f worker=%u clicked=%u unknown=%u reason=%u\n",
@@ -2106,7 +2148,9 @@ static GtkWidget *fleet_target_view(FleetTarget *target){
  GtkWidget *v=NULL;
  if(gtk_notebook_page_num(GTK_NOTEBOOK(notebook),GTK_WIDGET(page))>=0&&t&&t->view&&
     !t->failed&&!wk.loading(t->view)&&t->navigation_serial==target->nav&&
-    !g_strcmp0(wk.uri(t->view),target->uri)&&(!fleet_fresh_chat(target->uri)||!t->fleet_fresh_used))v=g_object_ref(t->view);
+    !g_strcmp0(wk.uri(t->view),target->uri)&&(!fleet_fresh_chat(target->uri)||!t->fleet_fresh_used)){
+  t->worker_fleet_visible=1;worker_apply_visibility(t);v=g_object_ref(t->view);
+ }
  g_object_unref(page);return v;
 }
 static const char *fleet_known_result(const char *s){
@@ -2367,6 +2411,11 @@ static void worker_toggle(GtkWidget *w,gpointer data){
   Tab *t=g_object_get_data(G_OBJECT(page),"tab");if(!t)continue;worker_tabs[i]=t;
   GtkWidget *card=gtk_box_new(GTK_ORIENTATION_VERTICAL,2),*head=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4);
   t->worker_body=gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
+  t->worker_cover=gtk_button_new_with_label("Live · select to view");
+  gtk_widget_set_no_show_all(t->worker_cover,TRUE);
+  gtk_button_set_relief(GTK_BUTTON(t->worker_cover),GTK_RELIEF_NONE);
+  g_signal_connect(t->worker_cover,"clicked",G_CALLBACK(worker_select_click),t);
+  gtk_box_pack_start(GTK_BOX(t->worker_body),t->worker_cover,TRUE,TRUE,0);
   char number[20];snprintf(number,sizeof number,"W%02d",i+1);
   t->worker_select_button=gtk_button_new_with_label(number);
   t->worker_title=gtk_label_new(gtk_label_get_text(GTK_LABEL(t->label)));
@@ -2395,6 +2444,7 @@ static void worker_toggle(GtkWidget *w,gpointer data){
  gtk_widget_hide(notebook);gtk_widget_show_all(worker_grid);
  gtk_button_set_label(GTK_BUTTON(worker_button),"Tabs");
  if(fleet_resume_button)gtk_widget_show(fleet_resume_button);
+ if(worker_lite_button)gtk_widget_show(worker_lite_button);
  worker_building=FALSE;worker_highlight();refresh(active());
  if(renderer_report)fprintf(stderr,"AETHER_WORKERS enter slots=%d live=%u\n",MIN(n,WORKER_CAPACITY),live_views);
 }
@@ -2451,7 +2501,11 @@ static void default_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab
 static void auto_plus(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=new_tab(NULL,1);if(t){t->intent=AETHER_AUTO_TEXT;t->software=0;refresh(t);gtk_widget_grab_focus(address);say(calibrated_text?"Auto text: local calibration selected software for new views.":"Auto text: no accepted calibration; system default.");}}
 static void nav_action(GtkWidget *w,gpointer d){(void)w;Tab *t=active();if(!t||!t->view)return;int op=(int)(long)d;if(op==1)wk.back(t->view);else if(op==2)wk.forward(t->view);else if(op==3)wk.reload(t->view);else wk.stop(t->view);}
 static int confirm(const char *text){GtkWidget *dlg=gtk_message_dialog_new(GTK_WINDOW(window),GTK_DIALOG_MODAL,GTK_MESSAGE_WARNING,GTK_BUTTONS_OK_CANCEL,"%s",text);int r=gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);return r==GTK_RESPONSE_OK;}
-static void release_view(Tab *t){cancel_tab_info(t);if(!t->view)return;GtkWidget *v=t->view;t->view=NULL;g_assert(live_views>0);live_views--;g_signal_handlers_disconnect_by_data(v,t);gtk_widget_destroy(v);}
+static void release_view(Tab *t){cancel_tab_info(t);if(!t->view)return;GtkWidget *v=t->view;t->view=NULL;g_assert(live_views>0);live_views--;g_signal_handlers_disconnect_by_data(v,t);gtk_widget_destroy(v);
+#ifndef TEST_GTK_ABI
+ worker_apply_visibility(t);
+#endif
+}
 static void sleep_tab(GtkWidget *w,gpointer d){(void)w;(void)d;Tab *t=active();if(!t||!t->view)return;if(active_downloads){say("Wait for active downloads before suspending tabs.");return;}if(wk.audio(t->view)||wk.loading(t->view)){say("Wait for loading/audio to stop before sleeping this tab.");return;}if(!*t->url){say("No restorable HTTP(S) address.");return;}
  if(!confirm("Suspend this tab? Running scripts, unsaved forms and media state may be lost. Navigation history is retained where WebKit supports it."))return;
  if(active_downloads||wk.audio(t->view)||wk.loading(t->view)){say("Tab became active while confirming. Sleep cancelled.");return;}
@@ -3024,6 +3078,11 @@ static gboolean ui_test(gpointer d){(void)d;
  worker_toggle(NULL,NULL);assert(worker_grid&&gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))==WORKER_CAPACITY&&!wk.handle);
  for(int j=0;j<WORKER_CAPACITY;j++)assert(worker_tabs[j]&&worker_tabs[j]->worker_body&&worker_tabs[j]->placeholder);
  worker_select(worker_tabs[3]);assert(active()==worker_tabs[3]);
+ gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(worker_lite_button),TRUE);
+ assert(worker_lite&&worker_lite_room());
+ live_views=WORKER_LITE_LOAD_LIMIT;assert(!worker_lite_room());live_views=0;
+ for(int j=0;j<WORKER_CAPACITY;j++)assert(worker_tabs[j]->placeholder&&!gtk_widget_get_visible(worker_tabs[j]->worker_cover));
+ gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(worker_lite_button),FALSE);
  worker_exit();assert(!worker_grid&&gtk_widget_get_visible(notebook)&&!wk.handle);
  gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook),0);
  while(gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook))>1){
@@ -3131,6 +3190,11 @@ int main(int argc,char **argv){
  gtk_widget_set_tooltip_text(fleet_resume_button,"Load suspended saved ChatGPT conversations in this grid without sending anything");
  g_signal_connect(fleet_resume_button,"clicked",G_CALLBACK(fleet_resume_click),NULL);
  gtk_header_bar_pack_end(GTK_HEADER_BAR(header),fleet_resume_button);
+ worker_lite_button=gtk_toggle_button_new_with_label("Lite");
+ gtk_widget_set_no_show_all(worker_lite_button,TRUE);
+ gtk_widget_set_tooltip_text(worker_lite_button,"Hide background tile rendering and cap new grid loads at six live tabs. Does not suspend existing chats.");
+ g_signal_connect(worker_lite_button,"toggled",G_CALLBACK(worker_lite_toggle),NULL);
+ gtk_header_bar_pack_end(GTK_HEADER_BAR(header),worker_lite_button);
  settings_header=header;settings_nav=bar;settings_tools=tools;settings_actions=actions;settings_stop=stop_button;settings_home=home_button;settings_go=go;
  settings_tab_menu=button(actions,"⋯",G_CALLBACK(tab_menu_clicked),NULL);gtk_widget_set_tooltip_text(settings_tab_menu,"Tab actions");
  if(!private_mode){gtk_header_bar_set_subtitle(GTK_HEADER_BAR(header),NULL);gtk_header_bar_set_has_subtitle(GTK_HEADER_BAR(header),FALSE);}
