@@ -34,14 +34,23 @@ static inline int fleet_chat_id(const char *url,char out[37]){
 #define FLEET_SCRIPT_START "(()=>{const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));const url=dec('%s'),body=dec('%s');if(location.origin!=='https://chatgpt.com'||location.href!==url||Date.now()>%lld)return 'page changed or expired';"
 #define FLEET_COMPOSER \
 "const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible';" \
-"const es=Array.from(document.querySelectorAll('#prompt-textarea,[data-testid=prompt-textarea]')).filter(visible);" \
-"if(es.length!==1)return es.length?'more than one editor':'editor not found';const ed=es[0];" \
-"const box=ed.tagName==='TEXTAREA'&&!ed.readOnly&&!ed.disabled;if(!box&&!ed.isContentEditable)return 'editor is not editable';" \
-"const form=ed.closest('form,[data-type=unified-composer],[data-testid=composer],[data-testid=composer-container]')||" \
-"(()=>{let p=ed.parentElement;for(let i=0;p&&i<7&&p!==document.body;i++,p=p.parentElement){" \
-"if(p.querySelectorAll('#prompt-textarea,[data-testid=prompt-textarea]').length===1&&p.querySelector('button#composer-plus-btn,button[data-testid=composer-plus-btn]'))return p;}return null})();" \
-"if(!form)return 'composer container not found';" \
-"if(Array.from(document.querySelectorAll('dialog[open],[role=dialog][aria-modal=true]')).some(d=>visible(d)&&!d.contains(ed)))return 'close the ChatGPT overlay';" \
+ "const known='form,[data-type=unified-composer],[data-testid=composer],[data-testid=composer-container]';" \
+ "const chrome='button#composer-plus-btn,button[data-testid=composer-plus-btn],button#composer-submit-button,button[data-testid=send-button]';" \
+ "const fields='textarea,[contenteditable]:not([contenteditable=false])';" \
+ "const promptLabel=t=>/^(ask chatgpt|message chatgpt|send a message|type a message|message)([.…  ]*)$/i.test((t||'').trim());" \
+ "const visibleFields=p=>Array.from(p.querySelectorAll(fields)).filter(e=>visible(e)&&(e.tagName==='TEXTAREA'||e.isContentEditable));" \
+ "const context=e=>{const fixed=e.closest(known);if(fixed)return fixed;let p=e.parentElement;" \
+ "for(let i=0;p&&i<7&&p!==document.body&&p!==document.documentElement;i++,p=p.parentElement){" \
+ "if(visibleFields(p).length===1&&p.querySelector(chrome))return p;}return null};" \
+ "const promptNamed=e=>['placeholder','aria-placeholder','aria-label','data-placeholder'].some(a=>promptLabel(e.getAttribute(a)))||" \
+ "Array.from(e.querySelectorAll('[data-placeholder]')).some(x=>promptLabel(x.getAttribute('data-placeholder')));" \
+ "let es=Array.from(document.querySelectorAll('#prompt-textarea,[data-testid=prompt-textarea]')).filter(visible);" \
+ "if(!es.length)es=visibleFields(document).filter(e=>{const root=context(e);return root&&((promptNamed(e)&&(root.querySelector(chrome)||root.matches('[data-type=unified-composer],[data-testid=composer],[data-testid=composer-container]')))||" \
+ "(root.matches('[data-type=unified-composer],[data-testid=composer],[data-testid=composer-container]')&&visibleFields(root).length===1&&!!root.querySelector(chrome)))});" \
+ "if(es.length!==1)return es.length?'more than one editor':'editor not found';const ed=es[0];" \
+ "const box=ed.tagName==='TEXTAREA'&&!ed.readOnly&&!ed.disabled;if(!box&&!ed.isContentEditable)return 'editor is not editable';" \
+ "const form=context(ed);if(!form||(!ed.matches('#prompt-textarea,[data-testid=prompt-textarea]')&&visibleFields(form).length!==1))return 'composer container not found';" \
+ "if(Array.from(document.querySelectorAll('dialog[open],[role=dialog][aria-modal=true]')).some(d=>visible(d)&&!d.contains(ed)))return 'close the ChatGPT overlay';" \
 "const raw=()=>box?ed.value:ed.textContent;const read=()=>(box?ed.value:ed.innerText).replace(/\\r\\n/g,'\\n').replace(/\\u00a0/g,' ');" \
 "const same=()=>box?read()===body:read().replace(/\\n+$/g,'')===body.replace(/\\n+$/g,'')||raw()===body;" \
 "if(document.querySelector('[data-testid=stop-button]'))return 'chat busy';" \

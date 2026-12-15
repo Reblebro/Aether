@@ -2034,7 +2034,7 @@ typedef struct {
 typedef struct FleetBatch FleetBatch;
 typedef struct {
  FleetBatch *batch;
- unsigned index,timer;
+ unsigned index,timer,discovery_retries;
  GCancellable *cancel;
  void *world_script,*world_manager;
  void (*remove_script)(void*,void*),(*unref_script)(void*);
@@ -2132,7 +2132,7 @@ static void fleet_evaluate(FleetSend *send,gboolean click){
  FleetTarget *t=&b->target[send->index];
  GtkWidget *v=fleet_target_view(t);
  if(!v){fleet_result(send,"tab changed, closed, or loading");return;}
- if(!click&&!fleet_install_world(send,v)){g_object_unref(v);fleet_result(send,"isolated editor unavailable");return;}
+ if(!click&&!send->world_script&&!fleet_install_world(send,v)){g_object_unref(v);fleet_result(send,"isolated editor unavailable");return;}
  char *uri=g_base64_encode((const guchar*)t->uri,strlen(t->uri));
  char *js=g_strdup_printf(click?FLEET_CLICK_SCRIPT:b->inspect?FLEET_INSPECT_SCRIPT:FLEET_STAGE_SCRIPT,uri,b->body64,
      (long long)(g_get_real_time()/1000+4800));
@@ -2146,12 +2146,17 @@ static void fleet_evaluate(FleetSend *send,gboolean click){
  g_free(js);g_object_unref(v);
 }
 static gboolean fleet_do_click(gpointer data){fleet_evaluate(data,TRUE);return G_SOURCE_REMOVE;}
+static gboolean fleet_rediscover(gpointer data){fleet_evaluate(data,FALSE);return G_SOURCE_REMOVE;}
 static void fleet_staged(GObject *view,GAsyncResult *result,gpointer data){
  FleetSend *send=data;char *s=fleet_script_result(view,result);
  gboolean staged=!send->expired&&!g_strcmp0(s,"staged");
+ gboolean absent=!send->expired&&(!g_strcmp0(s,"editor not found")||!g_strcmp0(s,"editor is not editable"));
  const char *out=send->expired?"delivery unknown":fleet_known_result(s);
  fleet_clear_eval(send);g_free(s);
  if(staged)g_timeout_add(250,fleet_do_click,send);
+ /* These outcomes occur before any draft mutation. Give late editors a
+  * bounded chance to hydrate; do not retry any send or ambiguous result. */
+ else if(absent&&send->discovery_retries<2){send->discovery_retries++;g_timeout_add(300,fleet_rediscover,send);}
  else fleet_result(send,out);
 }
 static gboolean fleet_pump(gpointer data){
