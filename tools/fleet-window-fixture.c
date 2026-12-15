@@ -59,7 +59,7 @@ static void fixture_load(void *view,const char *url){
     "<script>const e=document.querySelector('[data-local-editor]'),b=document.querySelector('button');"
     "let due;let clicks=0;e.oninput=()=>{clearTimeout(due);due=setTimeout(()=>b.disabled=false,100)};"
     "b.onclick=()=>{const s=e.innerText.trimEnd();++clicks;"
-    "document.title=clicks===1&&s===atob('%s')?'Started':'Invalid';};</script>",shape?"aria-placeholder=\"Search\"":fresh?"<div>":"<form>",fresh?"aria-placeholder=\"Ask ChatGPT anything\"":"id=prompt-textarea",fresh?"</div><form hidden></form>":"</form>",encoded);
+    "document.title=clicks===1&&s===atob('%s')?'Started':'Invalid';};</script>",fresh?"<div>":"<form>",shape?"aria-placeholder=\"Search\"":fresh?"aria-placeholder=\"Ask ChatGPT anything\"":"id=prompt-textarea",fresh?"</div><form hidden></form>":"</form>",encoded);
  webkit_web_view_load_html(WEBKIT_WEB_VIEW(view),html,url);
  g_free(encoded);g_free(html);
  }
