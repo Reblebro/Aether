@@ -53,6 +53,8 @@ static gboolean tick(gpointer ignored){
  if(g_get_monotonic_time()-start>22*G_USEC_PER_SEC){fputs("Frame pacing fixture timed out\n",stderr);gtk_main_quit();return G_SOURCE_REMOVE;}
  if(!phase){
   assert(private_mode&&engine());
+  /* Simulate twelve tabs resident before switching to Workers. */
+  browser_prefs[P_LIVE_LIMIT]=0;
   for(unsigned i=0;i<panes;i++){
    Tab *t=i?new_tab(NULL,0):active();assert(t&&wake(t));
    webkit_web_view_load_html(WEBKIT_WEB_VIEW(t->view),local_page,"http://127.0.0.1/");
@@ -96,6 +98,7 @@ static gboolean tick(gpointer ignored){
   if(!used[i]){
    unsigned frames,timers;
    assert(sscanf(rows[i],"true %u %u",&frames,&timers)==2);
+   assert(frames==0);
    printf("HIDDEN_CALLBACKS slot=%u frames=%u interval_ticks=%u\n",i+1,frames,timers);
    g_free(rows[i]);continue;
   }
@@ -137,6 +140,7 @@ static gboolean tick(gpointer ignored){
 int main(int argc,char **argv){
  lite=argc>1&&!strcmp(argv[1],"lite");
  if(argc>2&&!strcmp(argv[2],"one"))panes=1;
+ if(argc>2&&!strcmp(argv[2],"twelve")){assert(lite);panes=WORKER_CAPACITY;}
  char *args[]={"aether-grid-pacing","--private","--renderer-report","--software-rendering",NULL};
  setvbuf(stdout,NULL,_IOLBF,0);start=g_get_monotonic_time();g_timeout_add(40,tick,NULL);
  int rc=aether_browser_main(4,args);

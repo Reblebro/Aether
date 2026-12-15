@@ -1,7 +1,7 @@
 name: Fleet Lite renderer resources
 on:
   push:
-    branches: ['john/aether-lite-visibility-fixture', 'john/aether-fleet-performance-integration']
+    branches: ['john/aether-lite-visibility-fixture', 'john/aether-fleet-performance-integration', 'john/aether-fleet-lite-twelve-fixture']
 permissions:
   contents: read
 jobs:
@@ -17,4 +17,6 @@ jobs:
           make update_helpers.h fleet-test
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
           cc -std=c11 -O2 -Wall -Wextra -Werror tools/fleet-lite-visibility.c core.c -o /tmp/lite-visibility $(pkg-config --cflags --libs webkit2gtk-4.1) -ldl
-          xvfb-run -a -s '-screen 0 1280x800x24' bash -c 'openbox >/tmp/wm.log 2>&1 & python3 tools/fleet-render-resources.py /tmp/lite-visibility'
+          if [ "$GITHUB_REF_NAME" = john/aether-fleet-lite-twelve-fixture ]; then mode=--lite-capacity; else mode=; fi
+          export mode
+          xvfb-run -a -s '-screen 0 1280x800x24' bash -c 'openbox >/tmp/wm.log 2>&1 & python3 tools/fleet-render-resources.py /tmp/lite-visibility $mode'

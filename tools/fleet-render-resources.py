@@ -78,7 +78,7 @@ def measure_pss(rows):
 
 
 def measure(exe, mode):
-    opts = {"one": ["full", "one"], "six": ["full"], "lite": ["lite"]}
+    opts = {"one": ["full", "one"], "six": ["full"], "lite": ["lite"], "lite12": ["lite", "twelve"]}
     events = Queue()
     with subprocess.Popen([exe, *opts[mode]], stdout=subprocess.PIPE, text=True,
                           bufsize=1) as child:
@@ -163,8 +163,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("fixture")
     p.add_argument("--repeats", type=int, default=3, choices=range(1, 6))
+    p.add_argument("--lite-capacity", action="store_true")
     opts = p.parse_args()
-    modes = ["one", "six", "lite"]
+    modes = ["lite", "lite12"] if opts.lite_capacity else ["one", "six", "lite"]
     rows = defaultdict(list)
     # Rotate ordering so warm caches and runner drift aren't tied to a mode.
     for repetition in range(opts.repeats):
