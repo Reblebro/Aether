@@ -14,6 +14,7 @@ function read(options = {}) {
   }}};
   const prompt = {getAttribute: attr => attr === 'data-message-author-role' ? 'user' : options.badKey ? 'private text' : key};
   const root = {querySelector(sel) {
+    if (sel.includes('conversation-turn-error')) return options.explicitError ? {} : null;
     if (sel.includes('role=alert')) return options.error ? {} : null;
     assert.match(sel, /stop-button/);
     return options.busy ? {} : null;
@@ -24,6 +25,7 @@ function read(options = {}) {
 }
 assert.equal(read(), 'finished '+key);
 assert.equal(read({busy:true}), 'working');
+assert.equal(read({explicitError:true,busy:true}), 'error');
 for(const options of [{error:true,busy:true},{noMain:true},{blank:true},{userLast:true},{streaming:true},{noCopy:true},{missingTurn:true},{badKey:true},{loading:true},{url:url+'?other=1'},{origin:'https://example.com'}])
   assert.equal(read(options),'unknown',JSON.stringify(options));
 console.log('PASS worker lights distinguish final reply, running, unreadable, and wrong navigation');

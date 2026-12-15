@@ -2468,7 +2468,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
 }
 /* Read a single already-resident top document at a time. This never
  * navigates, reveals, focuses, sends to, or recreates a WebKit view. */
-enum { WORKER_STATUS_UNKNOWN,WORKER_STATUS_BUSY,WORKER_STATUS_FINISHED };
+enum { WORKER_STATUS_UNKNOWN,WORKER_STATUS_BUSY,WORKER_STATUS_FINISHED,WORKER_STATUS_ERROR };
 typedef struct {
  GWeakRef page; char *uri; guint nav,timer,epoch;
  GCancellable *cancel;
@@ -2493,10 +2493,10 @@ static void worker_lights_render(void){
     t->worker_status_when&&now-t->worker_status_when<40*G_USEC_PER_SEC?t->worker_status:WORKER_STATUS_UNKNOWN;
   if(known)assigned++;
   if(state==WORKER_STATUS_FINISHED)finished++;
-  const char *label=state==WORKER_STATUS_FINISHED?"●":state==WORKER_STATUS_BUSY?"💬":"○";
+  const char *label=state==WORKER_STATUS_FINISHED?"●":state==WORKER_STATUS_BUSY?"💬":state==WORKER_STATUS_ERROR?"!":"○";
   if(g_strcmp0(label,gtk_label_get_text(GTK_LABEL(t->worker_light)))){
-   gtk_label_set_markup(GTK_LABEL(t->worker_light),state==WORKER_STATUS_FINISHED?"<span foreground='#59db91'>●</span>":label);
-   const char *tip=state==WORKER_STATUS_FINISHED?"Latest reply finished":state==WORKER_STATUS_BUSY?"Chat is working":"Not checked or not confirmed";
+   gtk_label_set_markup(GTK_LABEL(t->worker_light),state==WORKER_STATUS_FINISHED?"<span foreground='#59db91'>●</span>":state==WORKER_STATUS_ERROR?"<span foreground='#ff757e'>!</span>":label);
+   const char *tip=state==WORKER_STATUS_FINISHED?"Latest reply finished":state==WORKER_STATUS_BUSY?"Chat is working":state==WORKER_STATUS_ERROR?"Chat reported an error; nothing was retried":"Not checked or not confirmed";
    gtk_widget_set_tooltip_text(t->worker_light,tip);
    atk_object_set_name(gtk_widget_get_accessible(t->worker_light),tip);
   }
@@ -2522,7 +2522,9 @@ static void worker_light_done(GObject *view,GAsyncResult *result,gpointer data){
     t->navigation_serial==probe->nav&&!g_strcmp0(wk.uri(t->view),probe->uri)){
   t->worker_status_nav=probe->nav;t->worker_status_when=g_get_monotonic_time();
   t->worker_status=WORKER_STATUS_UNKNOWN;
-  if(!g_strcmp0(answer,"working")){
+  if(!g_strcmp0(answer,"error")){
+   t->worker_status=WORKER_STATUS_ERROR;
+  }else if(!g_strcmp0(answer,"working")){
    t->worker_status=WORKER_STATUS_BUSY;t->worker_status_seen_busy=1;
   }else if(answer&&strlen(answer)==45&&g_str_has_prefix(answer,"finished ")&&g_uuid_string_is_valid(answer+9)){
    const char *key=answer+9;

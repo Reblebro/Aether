@@ -3,7 +3,9 @@
 /* Read the latest reply's completion controls; never return message text. */
 #define FLEET_STATUS_SCRIPT "(()=>{const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));" \
 "if(location.origin!=='https://chatgpt.com'||location.href!==dec('%s')||document.readyState!=='complete')return 'unknown';" \
-"const root=document.querySelector('main');if(!root||root.querySelector('[role=alert],[data-testid*=rate-limit],[data-testid*=error]'))return 'unknown';" \
+"const root=document.querySelector('main');if(!root)return 'unknown';" \
+"if(root.querySelector('[data-testid=conversation-turn-error],[data-testid=rate-limit-error],[data-testid=conversation-error],[data-testid=error-message]'))return 'error';" \
+"if(root.querySelector('[role=alert],[data-testid*=rate-limit],[data-testid*=error]'))return 'unknown';" \
 "const busy='button[data-testid=stop-button],button[aria-label=\"Stop generating\" i]';" \
 "if(root.querySelector(busy))return 'working';" \
 "const messages=root.querySelectorAll('[data-message-author-role=user],[data-message-author-role=assistant]');" \
