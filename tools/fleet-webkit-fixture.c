@@ -84,6 +84,12 @@ static void run_page(const char *initial,const char *stage_expected,gboolean cha
  check(v,"document.querySelector('output').textContent",NULL,"0");
  if(!strcmp(stage_expected,"staged")){
   if(change_draft)check(v,"document.querySelector('#prompt-textarea,[data-e2e]').textContent='different'; 'ok'",NULL,"ok");
+  if(variant==10){
+   check(v,"document.querySelector('button').removeAttribute('data-testid'); document.querySelector('button').setAttribute('aria-label','Start voice'); 'ok'",NULL,"ok");
+   check(v,click,world,"waiting for send control");
+   check(v,"document.querySelector('output').textContent",NULL,"0");
+   check(v,"document.querySelector('button').setAttribute('aria-label','Send prompt'); 'ok'",NULL,"ok");
+  }
   check(v,click,world,change_draft?"draft changed":"send clicked");
   check(v,"document.querySelector('output').textContent",NULL,change_draft?"0":"1");
   check(v,click,world,"draft changed");

@@ -2034,7 +2034,7 @@ typedef struct {
 typedef struct FleetBatch FleetBatch;
 typedef struct {
  FleetBatch *batch;
- unsigned index,timer,discovery_retries;
+ unsigned index,timer,discovery_retries,send_checks;
  GCancellable *cancel;
  void *world_script,*world_manager;
  void (*remove_script)(void*,void*),(*unref_script)(void*);
@@ -2096,7 +2096,7 @@ static GtkWidget *fleet_target_view(FleetTarget *target){
 static const char *fleet_known_result(const char *s){
  static const char *const allowed[]={"page changed or expired","editor not found","more than one editor","editor is not editable","composer container not found","close the ChatGPT overlay","ready to stage","chat busy",
   "attachment present","existing draft","editor not focused","insert not confirmed","draft changed",
-  "send unavailable; draft left","send clicked",NULL};
+  "send unavailable; draft left","multiple send controls; draft left","send clicked",NULL};
  for(unsigned i=0;allowed[i];++i)if(!g_strcmp0(s,allowed[i]))return allowed[i];
  return "delivery unknown";
 }
@@ -2106,10 +2106,23 @@ static char *fleet_script_result(GObject *view,GAsyncResult *result){
  char *out=!error&&value&&read?read(value):NULL;
  g_clear_error(&error);if(value)g_object_unref(value);return out;
 }
+static gboolean fleet_do_click(gpointer data);
 static void fleet_clicked(GObject *view,GAsyncResult *result,gpointer data){
  FleetSend *send=data;char *s=fleet_script_result(view,result);
- const char *out=send->expired?"delivery unknown":fleet_known_result(s);
- fleet_clear_eval(send);g_free(s);fleet_result(send,out);
+ gboolean waiting=!send->expired&&!g_strcmp0(s,"waiting for send control");
+ const char *out=waiting?"send unavailable; draft left":send->expired?"delivery unknown":fleet_known_result(s);
+ fleet_clear_eval(send);g_free(s);
+ /* Only a positive no-click receipt permits another readiness check. Never
+  * repeat a click or a request with an unconfirmed outcome. */
+ if(waiting&&send->send_checks<6){g_timeout_add(200,fleet_do_click,send);return;}
+ if(!strcmp(out,"send clicked")||!strcmp(out,"delivery unknown")){
+  FleetTarget *t=&send->batch->target[send->index];
+  if(fleet_fresh_chat(t->uri)){
+   GObject *page=g_weak_ref_get(&t->page);
+   if(page){Tab *owner=g_object_get_data(page,"tab");if(owner&&owner->navigation_serial==t->nav)owner->fleet_fresh_used=1;g_object_unref(page);}
+  }
+ }
+ fleet_result(send,out);
 }
 static void fleet_staged(GObject *view,GAsyncResult *result,gpointer data);
 static gboolean fleet_install_world(FleetSend *send,GtkWidget *view){
@@ -2137,10 +2150,7 @@ static void fleet_evaluate(FleetSend *send,gboolean click){
  char *js=g_strdup_printf(click?FLEET_CLICK_SCRIPT:b->inspect?FLEET_INSPECT_SCRIPT:FLEET_STAGE_SCRIPT,uri,b->body64,
      (long long)(g_get_real_time()/1000+4800));
  g_free(uri);
- if(click&&fleet_fresh_chat(t->uri)){
-  GObject *page=g_weak_ref_get(&t->page);
-  if(page){Tab *owner=g_object_get_data(page,"tab");if(owner)owner->fleet_fresh_used=1;g_object_unref(page);}
- }
+ if(click)send->send_checks++;
  send->expired=FALSE;send->cancel=g_cancellable_new();send->timer=g_timeout_add(5000,fleet_expire,send);
  wk.evaluate(v,js,-1,"AetherFleetDispatch",NULL,send->cancel,click?fleet_clicked:fleet_staged,send);
  g_free(js);g_object_unref(v);

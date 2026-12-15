@@ -55,11 +55,11 @@ static void fixture_load(void *view,const char *url){
  char *encoded=g_base64_encode((const guchar*)prompt,strlen(prompt));
  char *html=g_strdup_printf(
     "<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; script-src 'unsafe-inline'\"><title>Ready</title>"
-    "%s<div data-local-editor %s contenteditable=true></div><button type=button disabled data-testid=send-button>Send</button>%s"
+    "%s<div data-local-editor %s contenteditable=true></div><button type=button disabled %s>Send</button>%s"
     "<script>const e=document.querySelector('[data-local-editor]'),b=document.querySelector('button');"
-    "let due;let clicks=0;e.oninput=()=>{clearTimeout(due);due=setTimeout(()=>b.disabled=false,100)};"
+    "let due;let clicks=0;e.oninput=()=>{clearTimeout(due);due=setTimeout(()=>b.disabled=false,%d)};"
     "b.onclick=()=>{const s=e.innerText.trimEnd();++clicks;"
-    "document.title=clicks===1&&s===atob('%s')?'Started':'Invalid';};</script>",fresh?"<div>":"<form>",shape?"aria-placeholder=\"Search\"":fresh?"aria-placeholder=\"Ask ChatGPT anything\"":"id=prompt-textarea",fresh?"</div><form hidden></form>":"</form>",encoded);
+    "document.title=clicks===1&&s===atob('%s')?'Started':'Invalid';};</script>",fresh?"<div>":"<form>",shape?"aria-placeholder=\"Search\"":fresh?"aria-placeholder=\"Ask ChatGPT anything\"":"id=prompt-textarea",fresh?"aria-label=\"Send prompt\"":"data-testid=send-button",fresh?"</div><form hidden></form>":"</form>",fresh?675:100, encoded);
  webkit_web_view_load_html(WEBKIT_WEB_VIEW(view),html,url);
  g_free(encoded);g_free(html);
  }

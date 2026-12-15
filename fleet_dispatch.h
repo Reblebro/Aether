@@ -91,7 +91,16 @@ static inline int fleet_chat_id(const char *url,char out[37]){
 "const lines=body.split(String.fromCharCode(10));for(let i=0;i<lines.length;i++){if(i)document.execCommand('insertLineBreak');if(lines[i])document.execCommand('insertText',false,lines[i]);}}" \
 "if(!same())return 'insert not confirmed';globalThis.__aetherFleetEditor=ed;globalThis.__aetherFleetContainer=form;return 'staged';})()"
 #define FLEET_CLICK_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER \
-"const old=globalThis.__aetherFleetEditor,oldForm=globalThis.__aetherFleetContainer;delete globalThis.__aetherFleetEditor;delete globalThis.__aetherFleetContainer;" \
-"if(old!==ed||oldForm!==form||!same())return 'draft changed';" \
-"const bs=form.querySelectorAll('button[data-testid=send-button]');if(bs.length!==1||!visible(bs[0])||bs[0].disabled||bs[0].getAttribute('aria-disabled')==='true')return 'send unavailable; draft left';bs[0].click();return 'send clicked';})()"
+"const old=globalThis.__aetherFleetEditor,oldForm=globalThis.__aetherFleetContainer;" \
+"const clear=()=>{delete globalThis.__aetherFleetEditor;delete globalThis.__aetherFleetContainer};" \
+"if(old!==ed||!oldForm?.isConnected||!oldForm.contains(ed)||!same()){clear();return 'draft changed';}" \
+"const controls='button[data-testid=send-button],button[aria-label=\"Send prompt\" i],button[aria-label=\"Send message\" i],button#composer-submit-button[aria-label=\"Send\" i]';" \
+"let candidates=[];let scope=null;for(let b=oldForm,i=0;b&&i<5&&!b.matches('html,body,main,header,aside,nav,[role=main]');b=b.parentElement,i++){" \
+"if(visibleFields(b).some(other=>other!==ed))break;" \
+"const found=Array.from(b.querySelectorAll(controls)).filter(visible);" \
+"if(found.length){candidates=found;scope=b;break;}}" \
+"if(candidates.length>1){clear();return 'multiple send controls; draft left';}" \
+"if(!candidates.length||candidates[0].disabled||candidates[0].getAttribute('aria-disabled')==='true')return 'waiting for send control';" \
+"if(scope.querySelector('[data-testid*=attachment-preview],[data-testid*=file-preview]')||Array.from(scope.querySelectorAll('input[type=file]')).some(i=>i.files?.length)){clear();return 'attachment present';}" \
+"clear();candidates[0].click();return 'send clicked';})()"
 #endif
