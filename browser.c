@@ -9,6 +9,7 @@
 #include <gtk/gtk.h>
 #include "checkpoint_worker.h"
 #include "fleet_dispatch.h"
+#include "fleet_load_gate.h"
 #endif
 #include <dlfcn.h>
 #include <stdio.h>
@@ -72,7 +73,7 @@ static void perf_mark(const char *event){if(perf_trace)fprintf(stderr,"AETHER_PE
 static gboolean perf_tick(gpointer unused){(void)unused;gint64 now=g_get_monotonic_time();double gap=(now-perf_last_tick)/1000.;perf_last_tick=now;if(gap>80.)fprintf(stderr,"AETHER_PERF main_gap ms=%.3f gap_ms=%.3f\n",(now-perf_origin)/1000.,gap);return G_SOURCE_CONTINUE;}
 static unsigned long info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes;
 static void scheduler_receipt(void){if(scheduler_report)fprintf(stderr,"AETHER_SCHED info=%lu flush=%lu coalesced=%lu cancelled=%lu tooltip_changes=%lu tooltip_skips=%lu entry_changes=%lu entry_skips=%lu sensitivity_changes=%lu sensitivity_skips=%lu session_requests=%lu session_writes=%lu\n",info_events,info_flushes,info_coalesced,info_cancelled,tooltip_changes,tooltip_skips,entry_changes,entry_skips,sensitivity_changes,sensitivity_skips,session_requests,session_writes);}
-typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button,*worker_cover;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used,worker_fleet_visible;double worker_saved_zoom;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
+typedef struct {GtkWidget *page,*label,*tab_box,*indicator,*placeholder,*view,*opener_page,*worker_body,*worker_title,*worker_select_button,*worker_cover;void *session;char url[URL_MAX], remembered_title[256];int alias;int dormant;int failed;int software;int site_software;int intent;int media_observed;char effective[32];guint info_idle;guint navigation_serial, load_finish_serial;int popup;int pinned;int defer_home;unsigned blocked_popups,blocked_navigation;int fleet_fresh_used,worker_fleet_visible;double worker_saved_zoom;int chrome_valid_cache,chrome_width,chrome_height,chrome_gap,chrome_chars,chrome_min_chars,chrome_titles,chrome_closes;} Tab;
 #ifndef TEST_GTK_ABI
 #define WORKER_CAPACITY FLEET_LIMIT
 static GtkWidget *worker_grid,*worker_button,*fleet_resume_button,*worker_lite_button;
@@ -315,7 +316,7 @@ static gboolean perf_page_sample(gpointer unused){
  perf_eval_pending=TRUE;wk.evaluate(t->view,script,-1,"AetherPerformanceDiagnostics",NULL,NULL,perf_page_result,NULL);
  return G_SOURCE_CONTINUE;
 }
-static void load_changed(void *v,int event,gpointer data){(void)v;Tab *t=data;if(event==0){t->failed=0;t->fleet_fresh_used=0;t->navigation_serial++;}
+static void load_changed(void *v,int event,gpointer data){(void)v;Tab *t=data;if(event==0){t->failed=0;t->fleet_fresh_used=0;t->navigation_serial++;}else if(event==3)t->load_finish_serial++;
  if(active()==t){if(perf_trace&&event>=0&&event<=3){const char *stages[]={"load_started","load_redirected","load_committed","load_finished"};perf_mark(stages[event]);}connection_status(t);}
 }
 static gboolean decide_policy(void *v,void *decision,int type,gpointer data){
@@ -1970,16 +1971,20 @@ typedef struct{
  GWeakRef page;
  char *url;
  char id[37];
- guint nav;
+ guint nav,finish_at_start;
+ GWeakRef started_view;
+ gboolean in_flight;
 } FleetResumeTarget;
 typedef struct{
  FleetResumeTarget targets[WORKER_CAPACITY];
- unsigned count,next,started,skipped;
+ unsigned count,next,started,skipped,deferred,peak_in_flight;
+ gboolean paced;
+ FleetLoadGate gate;
 } FleetResumeQueue;
 static guint fleet_resume_source;
 static void fleet_resume_free(gpointer data){
  FleetResumeQueue *q=data;
- for(unsigned i=0;i<q->count;i++){g_weak_ref_clear(&q->targets[i].page);g_free(q->targets[i].url);}
+ for(unsigned i=0;i<q->count;i++){g_weak_ref_clear(&q->targets[i].page);if(q->targets[i].in_flight)g_weak_ref_clear(&q->targets[i].started_view);g_free(q->targets[i].url);}
  g_free(q);
 }
 static void fleet_resume_cancel(void){
@@ -1993,29 +1998,66 @@ static gboolean fleet_chat_live(const char *id){
  }
  return FALSE;
 }
+static unsigned fleet_resume_in_flight(FleetResumeQueue *q){
+ unsigned pending=0;
+ /* Include loads left running by an earlier batch or started manually. */
+ for(unsigned i=0;i<WORKER_CAPACITY;i++){
+  Tab *t=worker_tabs[i];if(t&&t->view&&wk.loading(t->view))pending++;
+ }
+ for(unsigned i=0;i<q->next;i++){
+  FleetResumeTarget *item=&q->targets[i];if(!item->in_flight)continue;
+  GObject *page=g_weak_ref_get(&item->page),*view=g_weak_ref_get(&item->started_view);
+  Tab *t=page&&gtk_notebook_page_num(GTK_NOTEBOOK(notebook),GTK_WIDGET(page))>=0?g_object_get_data(page,"tab"):NULL;
+  if(t&&view&&t->view==GTK_WIDGET(view)){
+   if(wk.loading(view))goto next;
+   if(t->load_finish_serial==item->finish_at_start){pending++;goto next;}
+  }
+  g_weak_ref_clear(&item->started_view);item->in_flight=FALSE;
+next:
+  if(view)g_object_unref(view);
+  if(page)g_object_unref(page);
+ }
+ return pending;
+}
 static gboolean fleet_resume_step(gpointer data){
  FleetResumeQueue *q=data;
+ unsigned pending=q->paced?fleet_resume_in_flight(q):0;
+ /* Wait for actual load completion in Lite. A stall leaves untouched
+  * targets suspended; it never closes or retries a renderer. */
+ if(q->paced&&renderer_budget_available()&&worker_lite_room()){
+  enum FleetLoadDecision d=fleet_load_decide(&q->gate,pending,g_get_monotonic_time()/1000);
+  if(d==FLEET_LOAD_WAIT)return G_SOURCE_CONTINUE;
+  if(d==FLEET_LOAD_DEFER){q->deferred=q->count-q->next;goto done;}
+ }
  FleetResumeTarget *item=&q->targets[q->next++];
  GObject *page=g_weak_ref_get(&item->page);
- Tab *t=page?g_object_get_data(page,"tab"):NULL;
+ Tab *t=page&&gtk_notebook_page_num(GTK_NOTEBOOK(notebook),GTK_WIDGET(page))>=0?g_object_get_data(page,"tab"):NULL;
  if(worker_grid&&t&&t->worker_body&&!t->view&&t->dormant&&t->navigation_serial==item->nav&&
-    !strcmp(t->url,item->url)&&gtk_notebook_page_num(GTK_NOTEBOOK(notebook),t->page)>=0&&
-    !fleet_chat_live(item->id)&&renderer_budget_available()&&worker_lite_room()&&wake(t))q->started++;
- else q->skipped++;
+    !strcmp(t->url,item->url)&&!fleet_chat_live(item->id)&&renderer_budget_available()&&worker_lite_room()){
+  item->finish_at_start=t->load_finish_serial;
+  if(wake(t)){
+   q->started++;
+   if(q->paced){g_weak_ref_init(&item->started_view,G_OBJECT(t->view));item->in_flight=TRUE;q->peak_in_flight=MAX(q->peak_in_flight,pending+1);}
+  }else q->skipped++;
+ }else q->skipped++;
  if(page)g_object_unref(page);
  if(q->next<q->count)return G_SOURCE_CONTINUE;
+done:;
  fleet_resume_source=0;
- if(perf_trace)fprintf(stderr,"AETHER_FLEET loads_started ms=%.3f started=%u skipped=%u\n",
-  (g_get_monotonic_time()-perf_origin)/1000.,q->started,q->skipped);
+ if(perf_trace)fprintf(stderr,"AETHER_FLEET loads_started ms=%.3f started=%u skipped=%u deferred=%u peak_in_flight=%u paced=%u\n",
+  (g_get_monotonic_time()-perf_origin)/1000.,q->started,q->skipped,q->deferred,q->peak_in_flight,(unsigned)q->paced);
  gtk_widget_set_sensitive(fleet_resume_button,TRUE);
  gtk_button_set_label(GTK_BUTTON(fleet_resume_button),"Load chats");
- char message[128];g_snprintf(message,sizeof message,"Started %u saved chat loads; skipped %u. Open Fleet once the chats are ready.",q->started,q->skipped);say(message);
+ char message[192];
+ if(q->deferred)g_snprintf(message,sizeof message,"Started %u saved chat loads; skipped %u. %u still suspended because loads are slow. No retry was made.",q->started,q->skipped,q->deferred);
+ else g_snprintf(message,sizeof message,"Started %u saved chat loads; skipped %u. Open Fleet once the chats are ready.",q->started,q->skipped);
+ say(message);
  return G_SOURCE_REMOVE;
 }
 static void fleet_resume_click(GtkWidget *w,gpointer unused){
  (void)w;(void)unused;
  if(!worker_grid||worker_building||fleet_resume_source)return;
- FleetResumeQueue *q=g_new0(FleetResumeQueue,1);
+ FleetResumeQueue *q=g_new0(FleetResumeQueue,1);q->paced=worker_lite;
  for(unsigned i=0;i<WORKER_CAPACITY;i++){
   Tab *t=worker_tabs[i];char id[37];
   if(!t||t->view||!t->dormant||!fleet_chat_id(t->url,id)||fleet_chat_live(id))continue;
@@ -2029,8 +2071,8 @@ static void fleet_resume_click(GtkWidget *w,gpointer unused){
  if(!q->count){fleet_resume_free(q);say("No suspended saved ChatGPT conversations in this grid.");return;}
  if(!renderer_budget_available()){fleet_resume_free(q);renderer_budget_notice();return;}
  if(!worker_lite_room()){fleet_resume_free(q);say("Fleet Lite: at the six-live-tab limit. Existing chats are unchanged.");return;}
- /* One view start per short tick keeps GTK responsive. No reload of live
-  * views, no retry, no automatic message, and nothing outside this grid. */
+ /* One start per idle-priority tick; Lite also bounds overlapping starts.
+  * No live reload, retry, automatic message, or non-grid work. */
  gtk_button_set_label(GTK_BUTTON(fleet_resume_button),"Loading chats…");
  gtk_widget_set_sensitive(fleet_resume_button,FALSE);
  if(perf_trace)fprintf(stderr,"AETHER_FLEET loads_requested ms=%.3f targets=%u\n",
