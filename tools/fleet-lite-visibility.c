@@ -1,5 +1,6 @@
 /* CI-only pacing fixture. Each WebKit view receives the same fixed-size
  * local document; no live profile, remote resources, or fleet dispatch. */
+#define AETHER_VISIBILITY_FIXTURE 1
 #define main aether_browser_main
 #include "../browser.c"
 #undef main
@@ -107,6 +108,20 @@ static gboolean tick(gpointer ignored){
  }
  if(lite&&panes>1){
   Tab *first=worker_tabs[0],*next=worker_tabs[1];
+  guint first_nav=first->navigation_serial,next_nav=next->navigation_serial;
+  unsigned before=worker_highlight_visits;
+  for(unsigned i=0;i<24;i++){
+   Tab *selected=i%2?first:next;
+   worker_select(selected);
+   for(unsigned j=0;j<WORKER_CAPACITY;j++){
+    Tab *slot=worker_tabs[j];assert(slot);
+    assert(gtk_style_context_has_class(gtk_widget_get_style_context(slot->worker_select_button),"suggested-action")== (slot==selected));
+    if(slot->view)assert(gtk_widget_get_mapped(slot->view)==(slot==selected));
+   }
+  }
+  assert(worker_highlight_visits-before==48);
+  assert(first->navigation_serial==first_nav&&next->navigation_serial==next_nav);
+  printf("LITE_SELECTION switches=24 old_visits=%u current_visits=%u\n",24u*WORKER_CAPACITY,worker_highlight_visits-before);
   GtkWidget *original=next->view;
   guint nav=next->navigation_serial;
   worker_select(next);

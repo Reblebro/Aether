@@ -112,7 +112,7 @@ def measure(exe, mode):
                             break
                         if line.startswith("RESOURCE_WINDOW_BEGIN"):
                             begin = time.monotonic()
-                        if line.startswith(("GRID_PACING", "LITE_VISIBILITY", "HIDDEN_CALLBACKS")):
+                        if line.startswith(("GRID_PACING", "LITE_VISIBILITY", "HIDDEN_CALLBACKS", "LITE_SELECTION")):
                             print(line.rstrip(), flush=True)
                 except Empty:
                     pass
