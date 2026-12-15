@@ -3117,12 +3117,6 @@ static gboolean image_paste_shortcut(GdkEventKey *event){
 }
 static gboolean image_key(GtkWidget *view,GdkEventKey *event,gpointer data){
  (void)data;
- if(resize_active){
-  if(e->keyval==GDK_KEY_Escape){resize_mode(FALSE);return TRUE;}
-  if(e->keyval==GDK_KEY_Return||e->keyval==GDK_KEY_KP_Enter){resize_exact();return TRUE;}
-  if((e->state&(GDK_CONTROL_MASK|GDK_SHIFT_MASK))==(GDK_CONTROL_MASK|GDK_SHIFT_MASK)&&(e->keyval==GDK_KEY_s||e->keyval==GDK_KEY_S)){chrome_edit(NULL,NULL);return TRUE;}
-  if(e->keyval!=GDK_KEY_Tab&&e->keyval!=GDK_KEY_ISO_Left_Tab)return TRUE;
- }
  if(browser_prefs[P_PASTE]&&active()&&active()->view==view&&image_paste_shortcut(event)){
   paste_image();return TRUE;
  }
@@ -3130,6 +3124,12 @@ static gboolean image_key(GtkWidget *view,GdkEventKey *event,gpointer data){
 }
 static gboolean shortcuts(GtkWidget *w,GdkEventKey *e,gpointer d){(void)w;(void)d;
 #ifndef TEST_GTK_ABI
+ if(resize_active){
+  if(e->keyval==GDK_KEY_Escape){resize_mode(FALSE);return TRUE;}
+  if(e->keyval==GDK_KEY_Return||e->keyval==GDK_KEY_KP_Enter){resize_exact();return TRUE;}
+  if((e->state&(GDK_CONTROL_MASK|GDK_SHIFT_MASK))==(GDK_CONTROL_MASK|GDK_SHIFT_MASK)&&(e->keyval==GDK_KEY_s||e->keyval==GDK_KEY_S)){chrome_edit(NULL,NULL);return TRUE;}
+  if(e->keyval!=GDK_KEY_Tab&&e->keyval!=GDK_KEY_ISO_Left_Tab)return TRUE;
+ }
  if(browser_prefs[P_PASTE]&&active()&&active()->view&&page_focus(active()->view)&&image_paste_shortcut(e)){paste_image();return TRUE;}
  #ifndef AETHER_WEB_TEST
  if(update_button&&(e->state&(GDK_CONTROL_MASK|GDK_SHIFT_MASK|GDK_MOD1_MASK))==(GDK_CONTROL_MASK|GDK_SHIFT_MASK)&&(e->keyval==GDK_KEY_u||e->keyval==GDK_KEY_U)){update_click(update_button,NULL);return TRUE;}

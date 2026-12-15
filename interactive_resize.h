@@ -162,6 +162,8 @@ static void resize_begin(GtkGestureDrag *gesture,double x,double y,gpointer unus
  if(!resize_active){gtk_gesture_set_state(GTK_GESTURE(gesture),GTK_EVENT_SEQUENCE_DENIED);return;}
  GtkWidget *header_hit=resize_hit(settings_header,x,y);
  GtkWidget *target=header_hit?header_hit:resize_hit(gtk_bin_get_child(GTK_BIN(window)),x,y);
+ GdkRectangle grip;if(target!=resize_button&&resize_bounds(resize_selected,&grip)&&
+   x>=grip.x+grip.width-10&&x<grip.x+grip.width&&y>=grip.y+grip.height-10&&y<grip.y+grip.height)target=resize_selected;
  /* The exit button remains a real button. Title-bar window controls
   * also retain their normal close/maximize behavior. */
  if(!target||target==resize_button||(!header_hit&&gtk_widget_get_toplevel(target)!=window)){
