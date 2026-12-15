@@ -1,7 +1,7 @@
 name: Aether Linux fleet composer
 on:
   push:
-    branches: [john/aether-fleet-pop-preview]
+    branches: [john/aether-fleet-composer-compat]
   workflow_dispatch:
 permissions:
   contents: read

@@ -2043,7 +2043,8 @@ typedef struct {
 struct FleetBatch {
  FleetTarget target[FLEET_LIMIT];
  FleetSend work[FLEET_LIMIT];
- unsigned count,next,active,finished,clicked,skipped,unknown,pump;
+ unsigned count,next,active,finished,clicked,skipped,unknown,ready,pump;
+ gboolean inspect;
  GtkWidget *results;
  char *body64;
 };
@@ -2053,14 +2054,18 @@ static void fleet_schedule(FleetBatch *b){if(!b->pump)b->pump=g_idle_add(fleet_p
 static void fleet_result(FleetSend *send,const char *result){
  FleetBatch *b=send->batch;
  const unsigned row=b->target[send->index].worker;
- if(perf_trace)fprintf(stderr,"AETHER_FLEET worker_done ms=%.3f worker=%u clicked=%u unknown=%u\n",
-  (g_get_monotonic_time()-perf_origin)/1000.,row,(unsigned)!strcmp(result,"send clicked"),(unsigned)!strcmp(result,"delivery unknown"));
+ unsigned reason=0;
+ const char *const reasons[]={"editor not found","more than one editor","editor is not editable","composer container not found","close the ChatGPT overlay","chat busy","attachment present","existing draft","editor not focused","insert not confirmed","draft changed","send unavailable; draft left","page changed or expired", "ready to stage"};
+ for(unsigned i=0;i<G_N_ELEMENTS(reasons);i++)if(!strcmp(result,reasons[i]))reason=i+1;
+ if(perf_trace)fprintf(stderr,"AETHER_FLEET worker_done ms=%.3f worker=%u clicked=%u unknown=%u reason=%u\n",
+  (g_get_monotonic_time()-perf_origin)/1000.,row,(unsigned)!strcmp(result,"send clicked"),(unsigned)!strcmp(result,"delivery unknown"),reason);
  if(send->world_script){
   send->remove_script(send->world_manager,send->world_script);send->unref_script(send->world_script);
   g_object_unref(send->world_manager);send->world_script=send->world_manager=NULL;
  }
  if(!strcmp(result,"send clicked"))b->clicked++;
  else if(!strcmp(result,"delivery unknown"))b->unknown++;
+ else if(b->inspect&&!strcmp(result,"ready to stage"))b->ready++;
  else b->skipped++;
  char *line=g_strdup_printf("Worker %u: %s\n",row,result);
  if(b->results){
@@ -2089,7 +2094,7 @@ static GtkWidget *fleet_target_view(FleetTarget *target){
  g_object_unref(page);return v;
 }
 static const char *fleet_known_result(const char *s){
- static const char *const allowed[]={"page changed or expired","composer unavailable","chat busy",
+ static const char *const allowed[]={"page changed or expired","editor not found","more than one editor","editor is not editable","composer container not found","close the ChatGPT overlay","ready to stage","chat busy",
   "attachment present","existing draft","editor not focused","insert not confirmed","draft changed",
   "send unavailable; draft left","send clicked",NULL};
  for(unsigned i=0;allowed[i];++i)if(!g_strcmp0(s,allowed[i]))return allowed[i];
@@ -2129,7 +2134,7 @@ static void fleet_evaluate(FleetSend *send,gboolean click){
  if(!v){fleet_result(send,"tab changed, closed, or loading");return;}
  if(!click&&!fleet_install_world(send,v)){g_object_unref(v);fleet_result(send,"isolated editor unavailable");return;}
  char *uri=g_base64_encode((const guchar*)t->uri,strlen(t->uri));
- char *js=g_strdup_printf(click?FLEET_CLICK_SCRIPT:FLEET_STAGE_SCRIPT,uri,b->body64,
+ char *js=g_strdup_printf(click?FLEET_CLICK_SCRIPT:b->inspect?FLEET_INSPECT_SCRIPT:FLEET_STAGE_SCRIPT,uri,b->body64,
      (long long)(g_get_real_time()/1000+4800));
  g_free(uri);
  if(click&&fleet_fresh_chat(t->uri)){
@@ -2161,8 +2166,8 @@ static gboolean fleet_pump(gpointer data){
  if(b->finished<b->count)return G_SOURCE_REMOVE;
  if(b->pump)g_source_remove(b->pump);
  GtkWidget *dialog=b->results?gtk_widget_get_toplevel(b->results):NULL;
- char *s=g_strdup_printf("Fleet: %u send clicks, %u skipped, %u unknown. Check each chat for delivery.",
-     b->clicked,b->skipped,b->unknown);
+ char *s=b->inspect?g_strdup_printf("Fleet check: %u ready, %u skipped, %u unknown. Nothing sent.",b->ready,b->skipped,b->unknown):
+  g_strdup_printf("Fleet: %u send clicks, %u skipped, %u unknown. Check each chat for delivery.",b->clicked,b->skipped,b->unknown);
  if(perf_trace)fprintf(stderr,"AETHER_FLEET batch_done ms=%.3f clicked=%u skipped=%u unknown=%u\n",
   (g_get_monotonic_time()-perf_origin)/1000.,b->clicked,b->skipped,b->unknown);
  say(s);
@@ -2190,7 +2195,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  FleetTarget targets[FLEET_LIMIT]={0};FleetChecks rows={0};char ids[FLEET_LIMIT][37];
  unsigned count=0;
  GtkWidget *dialog=gtk_dialog_new_with_buttons("Fleet message",GTK_WINDOW(window),
-     GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Cancel",GTK_RESPONSE_CANCEL,"Send selected",GTK_RESPONSE_ACCEPT,NULL);
+     GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Cancel",GTK_RESPONSE_CANCEL,"Check selected",1,"Send selected",GTK_RESPONSE_ACCEPT,NULL);
  gtk_window_set_default_size(GTK_WINDOW(dialog),500,420);
  GtkWidget *content=gtk_dialog_get_content_area(GTK_DIALOG(dialog));
  gtk_container_set_border_width(GTK_CONTAINER(content),12);
@@ -2234,15 +2239,16 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  gtk_widget_set_size_request(scroll,-1,120);gtk_box_pack_start(GTK_BOX(content),scroll,TRUE,TRUE,0);
  gtk_widget_show_all(dialog);gtk_widget_grab_focus(edit);
  FleetBatch *b=NULL;
- while(gtk_dialog_run(GTK_DIALOG(dialog))==GTK_RESPONSE_ACCEPT){
+ int choice;
+ while((choice=gtk_dialog_run(GTK_DIALOG(dialog)))==GTK_RESPONSE_ACCEPT||choice==1){
   GtkTextBuffer *buf=gtk_text_view_get_buffer(GTK_TEXT_VIEW(edit));GtkTextIter begin,end;
   gtk_text_buffer_get_bounds(buf,&begin,&end);char *msg=gtk_text_buffer_get_text(buf,&begin,&end,FALSE);
   char *trimmed=g_strdup(msg);g_strstrip(trimmed);gboolean empty=!*trimmed;g_free(trimmed);unsigned selected=0;
   for(unsigned i=0;i<count;++i)if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(rows.checks[i])))++selected;
-  if(empty||strlen(msg)>FLEET_MAX_BYTES||!selected){
+  if((choice!=1&&(empty||strlen(msg)>FLEET_MAX_BYTES))||!selected){
    gtk_label_set_text(GTK_LABEL(tip),"Choose at least one chat and enter a message of up to " FLEET_MAX_BYTES_LABEL " (UTF-8).");g_free(msg);continue;
   }
-  b=g_new0(FleetBatch,1);b->body64=g_base64_encode((const guchar*)msg,strlen(msg));g_free(msg);
+  b=g_new0(FleetBatch,1);b->inspect=choice==1;b->body64=b->inspect?g_strdup(""):g_base64_encode((const guchar*)msg,strlen(msg));g_free(msg);
   for(unsigned i=0;i<count;++i)if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(rows.checks[i]))){
    GObject *page=g_weak_ref_get(&targets[i].page);
    FleetTarget *dst=&b->target[b->count++];g_weak_ref_init(&dst->page,page);
@@ -2255,7 +2261,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  gtk_widget_destroy(dialog);
  if(!b)return;
  fleet_batch=b;
- if(perf_trace)fprintf(stderr,"AETHER_FLEET batch_start ms=%.3f targets=%u\n",(g_get_monotonic_time()-perf_origin)/1000.,b->count);
+ if(perf_trace)fprintf(stderr,"AETHER_FLEET batch_start ms=%.3f targets=%u inspect=%u\n",(g_get_monotonic_time()-perf_origin)/1000.,b->count,(unsigned)b->inspect);
  GtkWidget *receipt=gtk_dialog_new_with_buttons("Fleet dispatch",GTK_WINDOW(window),
      GTK_DIALOG_MODAL|GTK_DIALOG_DESTROY_WITH_PARENT,"Close",GTK_RESPONSE_CLOSE,NULL);
  gtk_window_set_default_size(GTK_WINDOW(receipt),550,195);

@@ -32,7 +32,30 @@ static inline int fleet_chat_id(const char *url,char out[37]){
  * Payloads are base64, and the click phase rechecks the exact document,
  * original editor, and exact inserted text. No site API or tokens are used. */
 #define FLEET_SCRIPT_START "(()=>{const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));const url=dec('%s'),body=dec('%s');if(location.origin!=='https://chatgpt.com'||location.href!==url||Date.now()>%lld)return 'page changed or expired';"
-#define FLEET_COMPOSER "const ed=document.querySelector('#prompt-textarea');const form=ed?.closest('form');if(!form||!ed.isContentEditable)return 'composer unavailable';const read=()=>ed.innerText.replace(/\\r\\n/g,'\\n').replace(/\\u00a0/g,' ');const same=()=>read().replace(/\\n+$/g,'')===body.replace(/\\n+$/g,'')||ed.textContent===body;const busy=()=>!!document.querySelector('[data-testid=stop-button]');const blocked=()=>!!form.querySelector('[data-testid*=attachment-preview],[data-testid*=file-preview]')||Array.from(form.querySelectorAll('input[type=file]')).some(i=>i.files?.length);if(busy())return 'chat busy';if(blocked())return 'attachment present';"
-#define FLEET_STAGE_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER "if(read().trim()||ed.textContent.trim())return 'existing draft';ed.focus({preventScroll:true});if(document.activeElement!==ed)return 'editor not focused';const range=document.createRange();range.selectNodeContents(ed);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);const lines=body.split(String.fromCharCode(10));for(let i=0;i<lines.length;i++){if(i)document.execCommand('insertLineBreak');if(lines[i])document.execCommand('insertText',false,lines[i]);}if(!same())return 'insert not confirmed';globalThis.__aetherFleetEditor=ed;return 'staged';})()"
-#define FLEET_CLICK_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER "const old=globalThis.__aetherFleetEditor;delete globalThis.__aetherFleetEditor;if(old!==ed||!same())return 'draft changed';const bs=form.querySelectorAll('button[data-testid=send-button]');if(bs.length!==1||bs[0].disabled||bs[0].getAttribute('aria-disabled')==='true')return 'send unavailable; draft left';bs[0].click();return 'send clicked';})()"
+#define FLEET_COMPOSER \
+"const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible';" \
+"const es=Array.from(document.querySelectorAll('#prompt-textarea,[data-testid=prompt-textarea]')).filter(visible);" \
+"if(es.length!==1)return es.length?'more than one editor':'editor not found';const ed=es[0];" \
+"const box=ed.tagName==='TEXTAREA'&&!ed.readOnly&&!ed.disabled;if(!box&&!ed.isContentEditable)return 'editor is not editable';" \
+"const form=ed.closest('form,[data-type=unified-composer],[data-testid=composer],[data-testid=composer-container]')||" \
+"(()=>{let p=ed.parentElement;for(let i=0;p&&i<7&&p!==document.body;i++,p=p.parentElement){" \
+"if(p.querySelectorAll('#prompt-textarea,[data-testid=prompt-textarea]').length===1&&p.querySelector('button#composer-plus-btn,button[data-testid=composer-plus-btn]'))return p;}return null})();" \
+"if(!form)return 'composer container not found';" \
+"if(Array.from(document.querySelectorAll('dialog[open],[role=dialog][aria-modal=true]')).some(d=>visible(d)&&!d.contains(ed)))return 'close the ChatGPT overlay';" \
+"const raw=()=>box?ed.value:ed.textContent;const read=()=>(box?ed.value:ed.innerText).replace(/\\r\\n/g,'\\n').replace(/\\u00a0/g,' ');" \
+"const same=()=>box?read()===body:read().replace(/\\n+$/g,'')===body.replace(/\\n+$/g,'')||raw()===body;" \
+"if(document.querySelector('[data-testid=stop-button]'))return 'chat busy';" \
+"if(form.querySelector('[data-testid*=attachment-preview],[data-testid*=file-preview]')||Array.from(form.querySelectorAll('input[type=file]')).some(i=>i.files?.length))return 'attachment present';"
+#define FLEET_EMPTY "if(read().trim()||raw().trim())return 'existing draft';"
+#define FLEET_INSPECT_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER FLEET_EMPTY "return 'ready to stage';})()"
+#define FLEET_STAGE_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER FLEET_EMPTY \
+"ed.focus({preventScroll:true});if(document.activeElement!==ed)return 'editor not focused';" \
+"if(box){ed.setSelectionRange(0,ed.value.length);document.execCommand('insertText',false,body);}" \
+"else{const range=document.createRange();range.selectNodeContents(ed);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);" \
+"const lines=body.split(String.fromCharCode(10));for(let i=0;i<lines.length;i++){if(i)document.execCommand('insertLineBreak');if(lines[i])document.execCommand('insertText',false,lines[i]);}}" \
+"if(!same())return 'insert not confirmed';globalThis.__aetherFleetEditor=ed;globalThis.__aetherFleetContainer=form;return 'staged';})()"
+#define FLEET_CLICK_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER \
+"const old=globalThis.__aetherFleetEditor,oldForm=globalThis.__aetherFleetContainer;delete globalThis.__aetherFleetEditor;delete globalThis.__aetherFleetContainer;" \
+"if(old!==ed||oldForm!==form||!same())return 'draft changed';" \
+"const bs=form.querySelectorAll('button[data-testid=send-button]');if(bs.length!==1||!visible(bs[0])||bs[0].disabled||bs[0].getAttribute('aria-disabled')==='true')return 'send unavailable; draft left';bs[0].click();return 'send clicked';})()"
 #endif

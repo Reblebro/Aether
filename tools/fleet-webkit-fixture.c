@@ -28,7 +28,7 @@ static void loaded(WebKitWebView *view,WebKitLoadEvent ev,gpointer ignored){
 }
 static const char *origin="https://chatgpt.com/c/e9f32000-dcdf-4d0d-aca7-e4d5c56021e1";
 static const char *world="AetherFleetDispatch";
-static void run_page(const char *initial,const char *stage_expected,gboolean change_draft){
+static void run_page(const char *initial,const char *stage_expected,gboolean change_draft,int variant){
  WebKitWebContext *ctx=webkit_web_context_new_ephemeral();
  GtkWidget *win=gtk_window_new(GTK_WINDOW_TOPLEVEL);
  WebKitWebView *v=WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(ctx));
@@ -39,10 +39,15 @@ static void run_page(const char *initial,const char *stage_expected,gboolean cha
  webkit_user_content_manager_add_script(manager,script);
  gtk_widget_show_all(win);
  g_signal_connect(v,"load-changed",G_CALLBACK(loaded),NULL);
+ const char *begin=variant==1?"<div data-type=unified-composer>":variant==3?"<div><button id=composer-plus-btn>Attach</button>":variant==4?"<div>":"<form>";
+ const char *end=variant==1||variant==3||variant==4?"</div>":"</form>";
+ char *edit=variant==2?g_strdup_printf("<textarea id=prompt-textarea>%s</textarea>",initial):
+    g_strdup_printf("<div id=prompt-textarea contenteditable=true>%s</div>",initial);
  char *html=g_strdup_printf(
-   "<!doctype html><meta charset=utf-8><form><div id=prompt-textarea contenteditable=true>%s</div>"
-   "<button type=button data-testid=send-button>Send</button></form><output>0</output>"
-   "<script>document.querySelector('button').onclick=()=>document.querySelector('output').textContent=String(+document.querySelector('output').textContent+1)</script>",initial);
+   "<!doctype html><meta charset=utf-8>%s%s"
+   "<button type=button data-testid=send-button>Send</button>%s<output>0</output>"
+   "<script>document.querySelector('[data-testid=send-button]').onclick=()=>document.querySelector('output').textContent=String(+document.querySelector('output').textContent+1)</script>",begin,edit,end);
+ g_free(edit);
  webkit_web_view_load_html(v,html,origin);g_free(html);
  guint id=g_timeout_add_seconds(12,loop_timeout,NULL);g_main_loop_run(loop);g_source_remove(id);
  assert(!strcmp(webkit_web_view_get_uri(v),origin));
@@ -52,11 +57,12 @@ static void run_page(const char *initial,const char *stage_expected,gboolean cha
  long long deadline=(long long)(g_get_real_time()/1000+15000);
  char *stage=g_strdup_printf(FLEET_STAGE_SCRIPT,uri64,body64,deadline);
  char *click=g_strdup_printf(FLEET_CLICK_SCRIPT,uri64,body64,deadline);
- if(!strcmp(stage_expected,"staged")){
-  gchar **parts=g_strsplit(stage,"return 'insert not confirmed';",2);
-  char *debug=g_strjoinv("return JSON.stringify([read(),ed.textContent,ed.innerHTML]);",parts);
-  check(v,debug,world,stage_expected);g_free(debug);g_strfreev(parts);
- }else check(v,stage,world,stage_expected);
+ char *inspect=g_strdup_printf(FLEET_INSPECT_SCRIPT,uri64,body64,deadline);
+ check(v,inspect,world,!strcmp(stage_expected,"staged")?"ready to stage":stage_expected);
+ check(v,"(document.querySelector('#prompt-textarea').value||document.querySelector('#prompt-textarea').innerText||'').trim()?'nonempty':'empty'",NULL,
+       !strcmp(stage_expected,"existing draft")?"nonempty":"empty");
+ g_free(inspect);
+ check(v,stage,world,stage_expected);
  check(v,"document.querySelector('output').textContent",NULL,"0");
  if(!strcmp(stage_expected,"staged")){
   if(change_draft)check(v,"document.querySelector('#prompt-textarea').textContent='different'; 'ok'",NULL,"ok");
@@ -71,8 +77,12 @@ static void run_page(const char *initial,const char *stage_expected,gboolean cha
 }
 int main(int argc,char **argv){
  gtk_init(&argc,&argv);loop=g_main_loop_new(NULL,FALSE);
- run_page("<p><br></p>","staged",FALSE);
- run_page("leave my draft here","existing draft",FALSE);
- run_page("","staged",TRUE);
- g_main_loop_unref(loop);puts("PASS real WebKit staged send, preserved draft, changed editor rejection and click replay refusal");
+ run_page("<p><br></p>","staged",FALSE,0);
+ run_page("leave my draft here","existing draft",FALSE,0);
+ run_page("","staged",TRUE,0);
+ run_page("","staged",FALSE,1);
+ run_page("","staged",FALSE,2);
+ run_page("","staged",FALSE,3);
+ run_page("","composer container not found",FALSE,4);
+ g_main_loop_unref(loop);puts("PASS WebKit checks are read-only; supported composer variants send; unsafe scope, changed drafts and replay refused");
 }
