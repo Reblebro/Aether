@@ -1,7 +1,7 @@
 name: Fleet Lite load admission
 on:
   push:
-    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration, john/aether-fleet-rolling-diagnostics, john/aether-fleet-studio-controls, john/aether-approved-dock-icon]
+    branches: [john/aether-lite-load-admission, john/aether-fleet-performance-integration, john/aether-fleet-rolling-diagnostics, john/aether-fleet-studio-controls, john/aether-approved-dock-icon, john/aether-fleet-exit-probe]
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,4 +51,4 @@ jobs:
           make update_helpers.h
           bwrap --unshare-user --unshare-net --ro-bind / / -- /bin/true
           cc -std=c11 -O2 -Wall -Wextra -Werror tools/fleet-load-webkit.c core.c -o /tmp/fleet-load-webkit $(pkg-config --cflags --libs webkit2gtk-4.1) -ldl
-          xvfb-run -a -s '-screen 0 1280x800x24' bash -c 'openbox >/tmp/wm.log 2>&1 & for mode in full lite lite full full lite stall cancel pressure; do /tmp/fleet-load-webkit "$mode" || exit; done'
+          xvfb-run -a -s '-screen 0 1280x800x24' bash -c 'openbox >/tmp/wm.log 2>&1 & for mode in full lite stall cancel cancel cancel cancel pressure; do /tmp/fleet-load-webkit "$mode" || exit; done'

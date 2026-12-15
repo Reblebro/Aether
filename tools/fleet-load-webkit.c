@@ -19,6 +19,8 @@ static unsigned starts, finished, peak, ticks;
 static gint64 started, exited_us, tick_previous;
 static gint64 heartbeat_us[1200];
 static size_t heartbeats;
+static gint64 exit_sync_us, before_exit_max_us, after_exit_max_us, cross_exit_gap_us;
+static gboolean first_tick_after_exit;
 static int gap_cmp(const void *a,const void *b){
  gint64 x=*(const gint64 *)a,y=*(const gint64 *)b;
  return (x>y)-(x<y);
@@ -56,7 +58,12 @@ static gboolean tick(gpointer unused){
  (void)unused;
  ticks++;
  gint64 now=g_get_monotonic_time(),elapsed=(now-started)/1000;
- if(tick_previous&&heartbeats<G_N_ELEMENTS(heartbeat_us))heartbeat_us[heartbeats++]=now-tick_previous;
+ if(tick_previous&&heartbeats<G_N_ELEMENTS(heartbeat_us)){
+  gint64 gap=now-tick_previous;heartbeat_us[heartbeats++]=gap;
+  if(!exited_grid)before_exit_max_us=MAX(before_exit_max_us,gap);
+  else if(!first_tick_after_exit){first_tick_after_exit=TRUE;cross_exit_gap_us=gap;}
+  else after_exit_max_us=MAX(after_exit_max_us,gap);
+ }
  tick_previous=now;
  if(elapsed>22000){fprintf(stderr,"Local load fixture timed out: starts=%u finishes=%u\n",starts,finished);gtk_main_quit();return G_SOURCE_REMOVE;}
  if(!began){
@@ -79,11 +86,14 @@ static gboolean tick(gpointer unused){
   if(!exited_grid&&starts==2){
    assert(fleet_resume_source);
    before_exit=targets[0]->view;
+   gint64 click=g_get_monotonic_time();
    gtk_button_clicked(GTK_BUTTON(worker_button));assert(!worker_grid&&!fleet_resume_source);
-   exited_grid=TRUE;exited_us=now;
+   exited_grid=TRUE;exited_us=g_get_monotonic_time();exit_sync_us=exited_us-click;
   }
   if(!exited_grid||now-exited_us<1900000||finished<2)return G_SOURCE_CONTINUE;
   assert(starts==2&&targets[0]->view==before_exit);
+  printf("GTK_CANCEL_PHASE exit_sync_ms=%.3f pre_ms=%.3f cross_ms=%.3f post_ms=%.3f\n",
+         exit_sync_us/1000.,before_exit_max_us/1000.,cross_exit_gap_us/1000.,after_exit_max_us/1000.);
  }else if(mode==PRESSURE){
   if(fleet_resume_source||finished<2)return G_SOURCE_CONTINUE;
   assert(starts==2&&finished==2&&live_views==2&&elapsed<15000);
