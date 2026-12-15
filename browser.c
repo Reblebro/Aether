@@ -2044,7 +2044,7 @@ struct FleetBatch {
  FleetTarget target[FLEET_LIMIT];
  FleetSend work[FLEET_LIMIT];
  unsigned count,next,active,finished,clicked,skipped,unknown,ready,pump;
- gboolean inspect;
+ gboolean inspect,replace_drafts;
  GtkWidget *results;
  char *body64;
 };
@@ -2152,7 +2152,9 @@ static void fleet_evaluate(FleetSend *send,gboolean click){
  if(!v){fleet_result(send,"tab changed, closed, or loading");return;}
  if(!click&&!send->world_script&&!fleet_install_world(send,v)){g_object_unref(v);fleet_result(send,"isolated editor unavailable");return;}
  char *uri=g_base64_encode((const guchar*)t->uri,strlen(t->uri));
- char *js=g_strdup_printf(click?FLEET_CLICK_SCRIPT:b->inspect?FLEET_INSPECT_SCRIPT:FLEET_STAGE_SCRIPT,uri,b->body64,
+ const char *script=click?FLEET_CLICK_SCRIPT:b->inspect?FLEET_INSPECT_SCRIPT:
+                    b->replace_drafts?FLEET_REPLACE_SCRIPT:FLEET_STAGE_SCRIPT;
+ char *js=g_strdup_printf(script,uri,b->body64,
      (long long)(g_get_real_time()/1000+4800));
  g_free(uri);
  if(click)send->send_checks++;
@@ -2243,7 +2245,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  GtkWidget *content=gtk_dialog_get_content_area(GTK_DIALOG(dialog));
  gtk_container_set_border_width(GTK_CONTAINER(content),12);
  gtk_box_set_spacing(GTK_BOX(content),6);
- GtkWidget *tip=gtk_label_new("Send one message to the checked chats. Busy chats and existing drafts are skipped.");
+ GtkWidget *tip=gtk_label_new("Send one message to the checked chats. Busy chats are skipped.");
  gtk_label_set_line_wrap(GTK_LABEL(tip),TRUE);gtk_label_set_xalign(GTK_LABEL(tip),0);
  gtk_box_pack_start(GTK_BOX(content),tip,FALSE,FALSE,0);
  GtkWidget *targets_scroll=gtk_scrolled_window_new(NULL,NULL);
@@ -2280,6 +2282,10 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
  GtkWidget *edit=gtk_text_view_new();gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(edit),GTK_WRAP_WORD_CHAR);
  GtkWidget *scroll=gtk_scrolled_window_new(NULL,NULL);gtk_container_add(GTK_CONTAINER(scroll),edit);
  gtk_widget_set_size_request(scroll,-1,120);gtk_box_pack_start(GTK_BOX(content),scroll,TRUE,TRUE,0);
+ GtkWidget *replace=gtk_check_button_new_with_label("Replace existing drafts in selected chats");
+ gtk_widget_set_name(replace,"fleet-replace-drafts");
+ gtk_widget_set_tooltip_text(replace,"Sending replaces the old unsent text. Leave unchecked to skip drafts. Check selected never edits chats.");
+ gtk_box_pack_start(GTK_BOX(content),replace,FALSE,FALSE,0);
  gtk_widget_show_all(dialog);gtk_widget_grab_focus(edit);
  FleetBatch *b=NULL;
  int choice;
@@ -2291,7 +2297,7 @@ static void fleet_compose(GtkWidget *button,gpointer unused){
   if((choice!=1&&(empty||strlen(msg)>FLEET_MAX_BYTES))||!selected){
    gtk_label_set_text(GTK_LABEL(tip),"Choose at least one chat and enter a message of up to " FLEET_MAX_BYTES_LABEL " (UTF-8).");g_free(msg);continue;
   }
-  b=g_new0(FleetBatch,1);b->inspect=choice==1;b->body64=b->inspect?g_strdup(""):g_base64_encode((const guchar*)msg,strlen(msg));g_free(msg);
+  b=g_new0(FleetBatch,1);b->inspect=choice==1;b->replace_drafts=!b->inspect&&gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(replace));b->body64=b->inspect?g_strdup(""):g_base64_encode((const guchar*)msg,strlen(msg));g_free(msg);
   for(unsigned i=0;i<count;++i)if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(rows.checks[i]))){
    GObject *page=g_weak_ref_get(&targets[i].page);
    FleetTarget *dst=&b->target[b->count++];g_weak_ref_init(&dst->page,page);

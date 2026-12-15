@@ -84,12 +84,14 @@ static inline int fleet_chat_id(const char *url,char out[37]){
 "if(form.querySelector('[data-testid*=attachment-preview],[data-testid*=file-preview]')||Array.from(form.querySelectorAll('input[type=file]')).some(i=>i.files?.length))return 'attachment present';"
 #define FLEET_EMPTY "if(read().trim()||raw().trim())return 'existing draft';"
 #define FLEET_INSPECT_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER FLEET_EMPTY "return 'ready to stage';})()"
-#define FLEET_STAGE_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER FLEET_EMPTY \
+#define FLEET_INSERT_SCRIPT \
 "ed.focus({preventScroll:true});if(document.activeElement!==ed)return 'editor not focused';" \
 "if(box){ed.setSelectionRange(0,ed.value.length);document.execCommand('insertText',false,body);}" \
 "else{const range=document.createRange();range.selectNodeContents(ed);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);" \
 "const lines=body.split(String.fromCharCode(10));for(let i=0;i<lines.length;i++){if(i)document.execCommand('insertLineBreak');if(lines[i])document.execCommand('insertText',false,lines[i]);}}" \
 "if(!same())return 'insert not confirmed';globalThis.__aetherFleetEditor=ed;globalThis.__aetherFleetContainer=form;return 'staged';})()"
+#define FLEET_STAGE_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER FLEET_EMPTY FLEET_INSERT_SCRIPT
+#define FLEET_REPLACE_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER FLEET_INSERT_SCRIPT
 #define FLEET_CLICK_SCRIPT FLEET_SCRIPT_START FLEET_COMPOSER \
 "const old=globalThis.__aetherFleetEditor,oldForm=globalThis.__aetherFleetContainer;" \
 "const clear=()=>{delete globalThis.__aetherFleetEditor;delete globalThis.__aetherFleetContainer};" \
