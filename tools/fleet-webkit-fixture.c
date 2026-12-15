@@ -39,8 +39,8 @@ static void run_page(const char *initial,const char *stage_expected,gboolean cha
  webkit_user_content_manager_add_script(manager,script);
  gtk_widget_show_all(win);
  g_signal_connect(v,"load-changed",G_CALLBACK(loaded),NULL);
- const char *begin=variant==1?"<div data-type=unified-composer>":variant==3?"<div><button id=composer-plus-btn>Attach</button>":variant==4||variant==6?"<div>":"<form>";
- const char *end=variant==1||variant==3||variant==4||variant==6?"</div>":"</form>";
+ const char *begin=variant==1?"<div data-type=unified-composer>":variant==3?"<div><button id=composer-plus-btn>Attach</button>":variant==4||variant==6||variant>=10?"<div>":"<form>";
+ const char *end=variant==1||variant==3||variant==4||variant==6||variant>=10?"</div><form hidden></form>":"</form>";
  char *edit=variant==2?g_strdup_printf("<textarea id=prompt-textarea>%s</textarea>",initial):
     g_strdup_printf("<div id=prompt-textarea contenteditable=true>%s</div>",initial);
  if(variant>=5){
@@ -49,7 +49,10 @@ static void run_page(const char *initial,const char *stage_expected,gboolean cha
   else if(variant==6)edit=g_strdup("<textarea data-e2e placeholder='Ask ChatGPT'></textarea><textarea placeholder='Search'></textarea>");
   else if(variant==7)edit=g_strdup("<div contenteditable data-e2e><p data-placeholder='Ask ChatGPT'><br></p></div>");
   else if(variant==8)edit=g_strdup("<textarea data-e2e placeholder='Search'></textarea>");
-  else edit=g_strdup("<div id=prompt-textarea contenteditable data-e2e></div><div role=dialog aria-modal=true>Overlay</div>");
+  else if(variant==9)edit=g_strdup("<div id=prompt-textarea contenteditable data-e2e></div><div role=dialog aria-modal=true>Overlay</div>");
+  else if(variant==10)edit=g_strdup("<textarea data-e2e placeholder='Ask ChatGPT anything'></textarea>");
+  else if(variant==11)edit=g_strdup("<div role=textbox aria-label='Ask ChatGPT'><div contenteditable data-e2e></div></div>");
+  else edit=g_strdup("<div role=textbox aria-label='Ask ChatGPT' data-e2e> </div>");
  }
  char *html=g_strdup_printf(
    "<!doctype html><meta charset=utf-8>%s%s"
@@ -100,9 +103,12 @@ int main(int argc,char **argv){
  run_page("","staged",FALSE,3);
  run_page("","composer container not found",FALSE,4);
  run_page("","staged",FALSE,5);
- run_page("","editor not found",FALSE,6);
+ run_page("","composer container not found",FALSE,6);
  run_page("","staged",FALSE,7);
  run_page("","editor not found",FALSE,8);
  run_page("","close the ChatGPT overlay",FALSE,9);
+ run_page("","staged",FALSE,10);
+ run_page("","staged",FALSE,11);
+ run_page("","editor is not editable",FALSE,12);
  g_main_loop_unref(loop);puts("PASS WebKit checks are read-only; supported composer variants send; unsafe scope, changed drafts and replay refused");
 }

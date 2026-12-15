@@ -57,15 +57,27 @@ static inline int fleet_chat_id(const char *url,char out[37]){
  "const context=e=>{const fixed=e.closest(known);if(fixed)return fixed;let p=e.parentElement;" \
  "for(let i=0;p&&i<7&&p!==document.body&&p!==document.documentElement;i++,p=p.parentElement){" \
  "if(visibleFields(p).length===1&&p.querySelector('button#composer-plus-btn,button[data-testid=composer-plus-btn],button#composer-submit-button'))return p;}return null};" \
- "const promptNamed=e=>['placeholder','aria-placeholder','aria-label','data-placeholder'].some(a=>promptLabel(e.getAttribute(a)))||" \
+ "const names=['placeholder','aria-placeholder','aria-label','data-placeholder'];" \
+ "const isAsk=t=>/^ask chatgpt(?:$|[^a-z0-9])/i.test((t||'').trim());" \
+ "const labelled=e=>names.some(a=>isAsk(e.getAttribute(a)));" \
+ "const promptNamed=e=>names.some(a=>promptLabel(e.getAttribute(a)))||" \
  "Array.from(e.querySelectorAll('[data-placeholder]')).some(x=>promptLabel(x.getAttribute('data-placeholder')));" \
+ "const isWritable=e=>e.tagName==='TEXTAREA'?!e.readOnly&&!e.disabled:e.isContentEditable;" \
+ "const askFields=Array.from(document.querySelectorAll(fields+',[role=textbox]')).filter(e=>visible(e)&&labelled(e));" \
+ "const askEditors=Array.from(new Set(askFields.flatMap(e=>isWritable(e)?[e]:visibleFields(e).filter(isWritable))));" \
+ "const local=e=>{let scope=null,p=e.parentElement;for(let i=0;p&&i<5&&!p.matches('body,html,main,header,nav,aside,[role=main]');i++,p=p.parentElement){" \
+ "if(visibleFields(p).some(other=>other!==e))break;scope=p;}return scope;};" \
  "let es=Array.from(document.querySelectorAll('#prompt-textarea,[data-testid=prompt-textarea]')).filter(visible);" \
  "if(!es.length)es=visibleFields(document).filter(e=>{const root=context(e);return root&&((promptNamed(e)&&(root.querySelector(chrome)||root.matches('[data-type=unified-composer],[data-testid=composer],[data-testid=composer-container]')))||" \
  "(root.matches('[data-type=unified-composer],[data-testid=composer],[data-testid=composer-container]')&&visibleFields(root).length===1&&!!root.querySelector(chrome)))});" \
+ "if(!es.length&&askFields.length>1)return 'more than one editor';" \
+ "if(!es.length&&askFields.length===1){if(!askEditors.length)return 'editor is not editable';es=askEditors;}" \
  "if(es.length!==1)return es.length?'more than one editor':'editor not found';const ed=es[0];" \
- "const box=ed.tagName==='TEXTAREA'&&!ed.readOnly&&!ed.disabled;if(!box&&!ed.isContentEditable)return 'editor is not editable';" \
- "const form=context(ed);if(!form||(!ed.matches('#prompt-textarea,[data-testid=prompt-textarea]')&&visibleFields(form).length!==1))return 'composer container not found';" \
- "if(Array.from(document.querySelectorAll('dialog[open],[role=dialog][aria-modal=true]')).some(d=>visible(d)&&!d.contains(ed)))return 'close the ChatGPT overlay';" \
+ "const box=ed.tagName==='TEXTAREA'&&!ed.readOnly&&!ed.disabled;if(!isWritable(ed))return 'editor is not editable';" \
+ "const direct=ed.matches('#prompt-textarea,[data-testid=prompt-textarea]');" \
+ "const form=context(ed)||(!direct&&askFields.length===1&&askEditors.length===1&&askEditors[0]===ed&&visibleFields(document).length===1?local(ed):null);" \
+ "if(!form||(!direct&&visibleFields(form).length!==1))return 'composer container not found';" \
+  "if(Array.from(document.querySelectorAll('dialog[open],[role=dialog][aria-modal=true]')).some(d=>visible(d)&&!d.contains(ed)))return 'close the ChatGPT overlay';" \
 "const raw=()=>box?ed.value:ed.textContent;const read=()=>(box?ed.value:ed.innerText).replace(/\\r\\n/g,'\\n').replace(/\\u00a0/g,' ');" \
 "const same=()=>box?read()===body:read().replace(/\\n+$/g,'')===body.replace(/\\n+$/g,'')||raw()===body;" \
 "if(document.querySelector('[data-testid=stop-button]'))return 'chat busy';" \
