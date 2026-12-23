@@ -1,6 +1,6 @@
 # Aether
 
-A lightweight native browser for Linux and Windows.
+A lightweight native browser for Linux and Windows. Soon to work with Voramnia when Voramnia is up and running.
 
 **[Download current preview](https://github.com/Reblebro/Aether/releases)** · [Stable Linux](https://github.com/Reblebro/Aether/releases/tag/v0.2.13)
 
